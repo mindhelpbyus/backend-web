@@ -307,8 +307,8 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>🏥 Patient API Explorer</h1>
-            <p>Interactive testing tool for the Patient Management API</p>
+            <h1>🏥 Healthcare API Explorer</h1>
+            <p>Interactive testing tool for the Healthcare Management API</p>
         </div>
 
         <div class="auth-section">
@@ -421,6 +421,73 @@
                             <div>
                                 <div class="api-path">/patients/{patientId}/reviews</div>
                                 <div class="api-description">Add patient review</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="api-section">
+                    <h3>👨‍⚕️ Doctor Management</h3>
+                    <div class="api-item" onclick="selectAPI('getDoctors')">
+                        <div class="api-header">
+                            <span class="method-badge method-get">GET</span>
+                            <div>
+                                <div class="api-path">/doctors</div>
+                                <div class="api-description">Get all doctors</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('createDoctor')">
+                        <div class="api-header">
+                            <span class="method-badge method-post">POST</span>
+                            <div>
+                                <div class="api-path">/doctors</div>
+                                <div class="api-description">Create a new doctor (admin only)</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('getDoctorById')">
+                        <div class="api-header">
+                            <span class="method-badge method-get">GET</span>
+                            <div>
+                                <div class="api-path">/doctors/{doctorId}</div>
+                                <div class="api-description">Get doctor by ID</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('updateDoctor')">
+                        <div class="api-header">
+                            <span class="method-badge method-put">PUT</span>
+                            <div>
+                                <div class="api-path">/doctors/{doctorId}</div>
+                                <div class="api-description">Update doctor information</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('deleteDoctor')">
+                        <div class="api-header">
+                            <span class="method-badge method-delete">DELETE</span>
+                            <div>
+                                <div class="api-path">/doctors/{doctorId}</div>
+                                <div class="api-description">Delete doctor (admin only)</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('getDoctorByEmail')">
+                        <div class="api-header">
+                            <span class="method-badge method-get">GET</span>
+                            <div>
+                                <div class="api-path">/doctors/by-email</div>
+                                <div class="api-description">Find doctor by email</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('getDoctorBySpecialization')">
+                        <div class="api-header">
+                            <span class="method-badge method-get">GET</span>
+                            <div>
+                                <div class="api-path">/doctors/by-specialization</div>
+                                <div class="api-description">Find doctors by specialization</div>
                             </div>
                         </div>
                     </div>
@@ -594,6 +661,184 @@
                     <button class="btn" onclick="executeAPI('addReview')">Add Review</button>
                 </div>
 
+                <!-- Get Doctors Form -->
+                <div id="getDoctors-form" class="test-form">
+                    <h2>👨‍⚕️ Get All Doctors</h2>
+                    <button class="btn" onclick="executeAPI('getDoctors')">Get All Doctors</button>
+                </div>
+
+                <!-- Create Doctor Form -->
+                <div id="createDoctor-form" class="test-form">
+                    <h2>👨‍⚕️ Create Doctor</h2>
+                    <p><strong>Note:</strong> This endpoint requires admin privileges.</p>
+                    <div class="form-group">
+                        <label for="doctor-email">Email *</label>
+                        <input type="email" id="doctor-email" placeholder="doctor@example.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="doctor-firstName">First Name *</label>
+                        <input type="text" id="doctor-firstName" placeholder="Dr. John" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="doctor-lastName">Last Name *</label>
+                        <input type="text" id="doctor-lastName" placeholder="Smith" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="doctor-specialization">Specialization *</label>
+                        <select id="doctor-specialization" required>
+                            <option value="">Select specialization</option>
+                            <option value="Cardiology">Cardiology</option>
+                            <option value="Dermatology">Dermatology</option>
+                            <option value="Endocrinology">Endocrinology</option>
+                            <option value="Gastroenterology">Gastroenterology</option>
+                            <option value="Neurology">Neurology</option>
+                            <option value="Oncology">Oncology</option>
+                            <option value="Orthopedics">Orthopedics</option>
+                            <option value="Pediatrics">Pediatrics</option>
+                            <option value="Psychiatry">Psychiatry</option>
+                            <option value="Radiology">Radiology</option>
+                            <option value="General Practice">General Practice</option>
+                            <option value="Internal Medicine">Internal Medicine</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="doctor-licenseNumber">License Number *</label>
+                        <input type="text" id="doctor-licenseNumber" placeholder="MD123456" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="doctor-phoneNumber">Phone Number</label>
+                        <input type="text" id="doctor-phoneNumber" placeholder="+1-555-0123">
+                    </div>
+                    <div class="form-group">
+                        <label for="doctor-address">Address</label>
+                        <input type="text" id="doctor-address" placeholder="123 Medical Center Dr, City, State 12345">
+                    </div>
+                    <div class="form-group">
+                        <label for="doctor-bio">Bio</label>
+                        <textarea id="doctor-bio" placeholder="Brief professional biography..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="doctor-experience">Years of Experience</label>
+                        <input type="number" id="doctor-experience" placeholder="10" min="0" max="50">
+                    </div>
+                    <button class="btn" onclick="executeAPI('createDoctor')">Create Doctor</button>
+                </div>
+
+                <!-- Get Doctor By ID Form -->
+                <div id="getDoctorById-form" class="test-form">
+                    <h2>👨‍⚕️ Get Doctor by ID</h2>
+                    <div class="form-group">
+                        <label for="get-doctorId">Doctor ID *</label>
+                        <input type="text" id="get-doctorId" placeholder="Enter doctor ID" required>
+                    </div>
+                    <button class="btn" onclick="executeAPI('getDoctorById')">Get Doctor</button>
+                </div>
+
+                <!-- Update Doctor Form -->
+                <div id="updateDoctor-form" class="test-form">
+                    <h2>✏️ Update Doctor</h2>
+                    <div class="form-group">
+                        <label for="update-doctorId">Doctor ID *</label>
+                        <input type="text" id="update-doctorId" placeholder="Enter doctor ID" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="update-doctor-firstName">First Name</label>
+                        <input type="text" id="update-doctor-firstName" placeholder="Updated first name">
+                    </div>
+                    <div class="form-group">
+                        <label for="update-doctor-lastName">Last Name</label>
+                        <input type="text" id="update-doctor-lastName" placeholder="Updated last name">
+                    </div>
+                    <div class="form-group">
+                        <label for="update-doctor-specialization">Specialization</label>
+                        <select id="update-doctor-specialization">
+                            <option value="">Select specialization</option>
+                            <option value="Cardiology">Cardiology</option>
+                            <option value="Dermatology">Dermatology</option>
+                            <option value="Endocrinology">Endocrinology</option>
+                            <option value="Gastroenterology">Gastroenterology</option>
+                            <option value="Neurology">Neurology</option>
+                            <option value="Oncology">Oncology</option>
+                            <option value="Orthopedics">Orthopedics</option>
+                            <option value="Pediatrics">Pediatrics</option>
+                            <option value="Psychiatry">Psychiatry</option>
+                            <option value="Radiology">Radiology</option>
+                            <option value="General Practice">General Practice</option>
+                            <option value="Internal Medicine">Internal Medicine</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="update-doctor-phoneNumber">Phone Number</label>
+                        <input type="text" id="update-doctor-phoneNumber" placeholder="Updated phone number">
+                    </div>
+                    <div class="form-group">
+                        <label for="update-doctor-address">Address</label>
+                        <input type="text" id="update-doctor-address" placeholder="Updated address">
+                    </div>
+                    <div class="form-group">
+                        <label for="update-doctor-bio">Bio</label>
+                        <textarea id="update-doctor-bio" placeholder="Updated biography..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="update-doctor-experience">Years of Experience</label>
+                        <input type="number" id="update-doctor-experience" placeholder="Updated experience" min="0" max="50">
+                    </div>
+                    <div class="form-group">
+                        <label for="update-doctor-isActive">Active Status</label>
+                        <select id="update-doctor-isActive">
+                            <option value="">No change</option>
+                            <option value="true">Active</option>
+                            <option value="false">Inactive</option>
+                        </select>
+                    </div>
+                    <button class="btn" onclick="executeAPI('updateDoctor')">Update Doctor</button>
+                </div>
+
+                <!-- Delete Doctor Form -->
+                <div id="deleteDoctor-form" class="test-form">
+                    <h2>🗑️ Delete Doctor</h2>
+                    <p><strong>Note:</strong> This endpoint requires admin privileges.</p>
+                    <div class="form-group">
+                        <label for="delete-doctorId">Doctor ID *</label>
+                        <input type="text" id="delete-doctorId" placeholder="Enter doctor ID" required>
+                    </div>
+                    <button class="btn btn-danger" onclick="executeAPI('deleteDoctor')">Delete Doctor</button>
+                </div>
+
+                <!-- Get Doctor By Email Form -->
+                <div id="getDoctorByEmail-form" class="test-form">
+                    <h2>📧 Get Doctor by Email</h2>
+                    <div class="form-group">
+                        <label for="search-doctor-email">Email *</label>
+                        <input type="email" id="search-doctor-email" placeholder="doctor@example.com" required>
+                    </div>
+                    <button class="btn" onclick="executeAPI('getDoctorByEmail')">Search Doctor</button>
+                </div>
+
+                <!-- Get Doctor By Specialization Form -->
+                <div id="getDoctorBySpecialization-form" class="test-form">
+                    <h2>🔍 Get Doctors by Specialization</h2>
+                    <div class="form-group">
+                        <label for="search-specialization">Specialization *</label>
+                        <select id="search-specialization" required>
+                            <option value="">Select specialization</option>
+                            <option value="Cardiology">Cardiology</option>
+                            <option value="Dermatology">Dermatology</option>
+                            <option value="Endocrinology">Endocrinology</option>
+                            <option value="Gastroenterology">Gastroenterology</option>
+                            <option value="Neurology">Neurology</option>
+                            <option value="Oncology">Oncology</option>
+                            <option value="Orthopedics">Orthopedics</option>
+                            <option value="Pediatrics">Pediatrics</option>
+                            <option value="Psychiatry">Psychiatry</option>
+                            <option value="Radiology">Radiology</option>
+                            <option value="General Practice">General Practice</option>
+                            <option value="Internal Medicine">Internal Medicine</option>
+                        </select>
+                    </div>
+                    <button class="btn" onclick="executeAPI('getDoctorBySpecialization')">Search Doctors</button>
+                </div>
+
                 <!-- Response Section -->
                 <div id="response-section" class="response-section" style="display: none;">
                     <div class="response-header">
@@ -615,7 +860,8 @@
 
         // API Configuration - Using Lambda proxy as primary method
         const API_BASE_URL = 'https://unknown.execute-api.localhost.localstack.cloud:4566';
-        const LAMBDA_FUNCTION = 'TelehealthBackend-dev-PatientsLambda2BB68394-9ead4f5b';
+        const PATIENTS_LAMBDA_FUNCTION = 'TelehealthBackend-dev-PatientsLambda2BB68394-9ead4f5b';
+        const DOCTORS_LAMBDA_FUNCTION = 'TelehealthBackend-dev-DoctorsLambda94A0C7B8-24715eb3';
         const PROXY_ENDPOINT = '/lambda-proxy'; // Proxy endpoint on same origin
         const USE_API_GATEWAY = false; // Flag to use API Gateway instead of direct Lambda (disabled due to LocalStack limitations)
 
@@ -742,6 +988,27 @@
                         break;
                     case 'addReview':
                         response = await handleAddReview();
+                        break;
+                    case 'getDoctors':
+                        response = await handleGetDoctors();
+                        break;
+                    case 'createDoctor':
+                        response = await handleCreateDoctor();
+                        break;
+                    case 'getDoctorById':
+                        response = await handleGetDoctorById();
+                        break;
+                    case 'updateDoctor':
+                        response = await handleUpdateDoctor();
+                        break;
+                    case 'deleteDoctor':
+                        response = await handleDeleteDoctor();
+                        break;
+                    case 'getDoctorByEmail':
+                        response = await handleGetDoctorByEmail();
+                        break;
+                    case 'getDoctorBySpecialization':
+                        response = await handleGetDoctorBySpecialization();
                         break;
                     default:
                         throw new Error('Unknown API endpoint');
@@ -907,6 +1174,123 @@
             }, authToken);
         }
 
+        // Doctor API Handler Functions
+        async function handleGetDoctors() {
+            return await invokeLambda('GET', '/doctors');
+        }
+
+        async function handleCreateDoctor() {
+            const email = document.getElementById('doctor-email').value;
+            const firstName = document.getElementById('doctor-firstName').value;
+            const lastName = document.getElementById('doctor-lastName').value;
+            const specialization = document.getElementById('doctor-specialization').value;
+            const licenseNumber = document.getElementById('doctor-licenseNumber').value;
+            const phoneNumber = document.getElementById('doctor-phoneNumber').value;
+            const address = document.getElementById('doctor-address').value;
+            const bio = document.getElementById('doctor-bio').value;
+            const experience = document.getElementById('doctor-experience').value;
+
+            if (!email || !firstName || !lastName || !specialization || !licenseNumber) {
+                throw new Error('Email, first name, last name, specialization, and license number are required');
+            }
+
+            const doctorData = {
+                email,
+                firstName,
+                lastName,
+                specialization,
+                licenseNumber
+            };
+
+            if (phoneNumber) doctorData.phoneNumber = phoneNumber;
+            if (address) doctorData.address = address;
+            if (bio) doctorData.bio = bio;
+            if (experience) doctorData.experience = parseInt(experience);
+
+            return await invokeLambda('POST', '/doctors', doctorData, authToken);
+        }
+
+        async function handleGetDoctorById() {
+            const doctorId = document.getElementById('get-doctorId').value;
+
+            if (!doctorId) {
+                throw new Error('Doctor ID is required');
+            }
+
+            return await invokeLambda('GET', `/doctors/${doctorId}`);
+        }
+
+        async function handleUpdateDoctor() {
+            const doctorId = document.getElementById('update-doctorId').value;
+            const firstName = document.getElementById('update-doctor-firstName').value;
+            const lastName = document.getElementById('update-doctor-lastName').value;
+            const specialization = document.getElementById('update-doctor-specialization').value;
+            const phoneNumber = document.getElementById('update-doctor-phoneNumber').value;
+            const address = document.getElementById('update-doctor-address').value;
+            const bio = document.getElementById('update-doctor-bio').value;
+            const experience = document.getElementById('update-doctor-experience').value;
+            const isActive = document.getElementById('update-doctor-isActive').value;
+
+            if (!doctorId) {
+                throw new Error('Doctor ID is required');
+            }
+
+            const updateData = {};
+            if (firstName) updateData.firstName = firstName;
+            if (lastName) updateData.lastName = lastName;
+            if (specialization) updateData.specialization = specialization;
+            if (phoneNumber) updateData.phoneNumber = phoneNumber;
+            if (address) updateData.address = address;
+            if (bio) updateData.bio = bio;
+            if (experience) updateData.experience = parseInt(experience);
+            if (isActive) updateData.isActive = isActive === 'true';
+
+            if (Object.keys(updateData).length === 0) {
+                throw new Error('At least one field must be provided for update');
+            }
+
+            return await invokeLambda('PUT', `/doctors/${doctorId}`, updateData, authToken);
+        }
+
+        async function handleDeleteDoctor() {
+            const doctorId = document.getElementById('delete-doctorId').value;
+
+            if (!doctorId) {
+                throw new Error('Doctor ID is required');
+            }
+
+            return await invokeLambda('DELETE', `/doctors/${doctorId}`, null, authToken);
+        }
+
+        async function handleGetDoctorByEmail() {
+            const email = document.getElementById('search-doctor-email').value;
+
+            if (!email) {
+                throw new Error('Email is required');
+            }
+
+            return await invokeLambda('GET', `/doctors/by-email?email=${encodeURIComponent(email)}`);
+        }
+
+        async function handleGetDoctorBySpecialization() {
+            const specialization = document.getElementById('search-specialization').value;
+
+            if (!specialization) {
+                throw new Error('Specialization is required');
+            }
+
+            return await invokeLambda('GET', `/doctors/by-specialization?specialization=${encodeURIComponent(specialization)}`);
+        }
+
+        // Determine which lambda function to use based on the path
+        function getLambdaFunction(path) {
+            if (path.startsWith('/doctors')) {
+                return DOCTORS_LAMBDA_FUNCTION;
+            } else {
+                return PATIENTS_LAMBDA_FUNCTION;
+            }
+        }
+
         // Real API invocation function using API Gateway
         async function invokeLambda(method, path, body = null, token = null) {
             try {
@@ -981,6 +1365,9 @@
 
         // Call Lambda via proxy (fallback method)
         async function callLambdaProxy(method, path, body = null, token = null) {
+            // Determine which lambda function to use
+            const lambdaFunction = getLambdaFunction(path);
+            
             // Create Lambda event payload matching API Gateway v2 format
             const event = {
                 version: "2.0",
@@ -1026,8 +1413,10 @@
                 });
             }
 
+            console.log(`Routing ${method} ${path} to lambda: ${lambdaFunction}`);
+
             // Use proxy server to avoid CORS issues
-            const response = await fetch(`${PROXY_ENDPOINT}/${LAMBDA_FUNCTION}`, {
+            const response = await fetch(`${PROXY_ENDPOINT}/${lambdaFunction}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(event)
