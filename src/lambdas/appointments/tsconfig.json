@@ -23,5 +23,6 @@
     "strictPropertyInitialization": false,
     "typeRoots": ["./node_modules/@types"]
   },
+  "include": ["src/**/*", "../../../shared/**/*"],
   "exclude": ["cdk.out", "node_modules", "jest.config.js", "**/*.test.ts"]
 }

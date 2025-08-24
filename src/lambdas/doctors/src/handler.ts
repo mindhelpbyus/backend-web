@@ -11,6 +11,7 @@ import { getDynamoDBClient } from "./config";
 import * as jwt from "jsonwebtoken";
 import { v4 as uuidv4 } from "uuid";
 import { Doctor, DoctorCreateRequest, DoctorUpdateRequest } from "./types";
+import { createLogger, withLogging, PerformanceMonitor } from "../../../shared/logger";
 
 const TABLE = process.env.DOCTORS_TABLE || "DoctorsTable";
 const JWT_SECRET = process.env.JWT_SECRET || "dev-secret";
