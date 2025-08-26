@@ -108,6 +108,19 @@ class TelehealthBackendStack(Stack):
             point_in_time_recovery=True
         )
 
+        # Create WebSocket Connections Table
+        websocket_connections_table = dynamodb.Table(
+            self, "WebSocketConnectionsTable",
+            table_name="WebSocketConnectionsTable",
+            partition_key=dynamodb.Attribute(
+                name="connectionId",
+                type=dynamodb.AttributeType.STRING
+            ),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            removal_policy=RemovalPolicy.DESTROY,
+            point_in_time_recovery=True
+        )
+
         # Add GSI for patient-based lookups
         appointments_table.add_global_secondary_index(
             index_name="patient-index",
@@ -292,6 +305,124 @@ class TelehealthBackendStack(Stack):
             }
         )
 
+        # Create WebSocket Chatbot Log Group
+        websocket_chatbot_log_group = logs.LogGroup(
+            self, "WebSocketChatbotLambdaLogGroup",
+            log_group_name="/aws/lambda/WebSocketChatbotLambda",
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=RemovalPolicy.DESTROY
+        )
+
+        # Create WebSocket Lambda Role with additional permissions
+        websocket_lambda_role = iam.Role(
+            self, "WebSocketLambdaExecutionRole",
+            assumed_by=iam.ServicePrincipal("lambda.amazonaws.com"),
+            managed_policies=[
+                iam.ManagedPolicy.from_aws_managed_policy_name("service-role/AWSLambdaBasicExecutionRole")
+            ]
+        )
+
+        # Grant CloudWatch Logs permissions
+        websocket_lambda_role.add_to_policy(iam.PolicyStatement(
+            effect=iam.Effect.ALLOW,
+            actions=[
+                "logs:CreateLogGroup",
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+                "logs:DescribeLogStreams",
+                "logs:DescribeLogGroups"
+            ],
+            resources=["*"]
+        ))
+
+        # Grant Bedrock permissions
+        websocket_lambda_role.add_to_policy(iam.PolicyStatement(
+            effect=iam.Effect.ALLOW,
+            actions=[
+                "bedrock:InvokeModel",
+                "bedrock:InvokeModelWithResponseStream"
+            ],
+            resources=["*"]
+        ))
+
+        # Grant API Gateway Management permissions
+        websocket_lambda_role.add_to_policy(iam.PolicyStatement(
+            effect=iam.Effect.ALLOW,
+            actions=[
+                "execute-api:ManageConnections"
+            ],
+            resources=["*"]
+        ))
+
+        # Grant table access
+        chat_sessions_table.grant_read_write_data(websocket_lambda_role)
+        websocket_connections_table.grant_read_write_data(websocket_lambda_role)
+
+        # Create WebSocket Chatbot Lambda
+        websocket_chatbot_lambda = _lambda.Function(
+            self, "WebSocketChatbotLambda",
+            runtime=_lambda.Runtime.NODEJS_18_X,
+            handler="dist/handler.handler",
+            code=_lambda.Code.from_asset("../src/lambdas/chatbot-websocket"),
+            role=websocket_lambda_role,
+            timeout=Duration.seconds(30),
+            log_group=websocket_chatbot_log_group,
+            environment={
+                "CHAT_SESSIONS_TABLE": chat_sessions_table.table_name,
+                "CONNECTIONS_TABLE": websocket_connections_table.table_name,
+                "BEDROCK_MODEL_ID": "amazon.nova-lite-v1:0",
+                "MAX_TOKENS": "2000",
+                "TEMPERATURE": "0.7",
+                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
+                "REGION": self.region,
+                "NODE_ENV": "production",
+                "LOG_LEVEL": "INFO",
+                "SERVICE_NAME": "chatbot-websocket"
+            }
+        )
+
+        # Create WebSocket API
+        websocket_api = apigw.WebSocketApi(
+            self, "ChatbotWebSocketAPI",
+            api_name="ChatbotWebSocketAPI",
+            description="WebSocket API for real-time chatbot communication with Bedrock Nova"
+        )
+
+        # Create WebSocket integrations
+        websocket_integration = apigw_integrations.WebSocketLambdaIntegration(
+            "WebSocketChatbotIntegration",
+            websocket_chatbot_lambda
+        )
+
+        # Add WebSocket routes
+        websocket_api.add_route(
+            "$connect",
+            integration=websocket_integration
+        )
+
+        websocket_api.add_route(
+            "$disconnect", 
+            integration=websocket_integration
+        )
+
+        websocket_api.add_route(
+            "startChat",
+            integration=websocket_integration
+        )
+
+        websocket_api.add_route(
+            "sendMessage",
+            integration=websocket_integration
+        )
+
+        # Create WebSocket stage
+        websocket_stage = apigw.WebSocketStage(
+            self, "ChatbotWebSocketStage",
+            web_socket_api=websocket_api,
+            stage_name="prod",
+            auto_deploy=True
+        )
+
         http_api = apigw.HttpApi(
             self, "TelehealthAPI",
             cors_preflight={
@@ -437,6 +568,7 @@ class TelehealthBackendStack(Stack):
 
         # Outputs
         CfnOutput(self, "ApiUrl", value=http_api.url)
+        CfnOutput(self, "WebSocketApiUrl", value=websocket_api.api_endpoint)
         CfnOutput(self, "PatientsTableName", value=patients_table.table_name)
         CfnOutput(self, "PatientsLambdaArn", value=patients_lambda.function_arn)
         CfnOutput(self, "DoctorsTableName", value=doctors_table.table_name)
@@ -445,3 +577,5 @@ class TelehealthBackendStack(Stack):
         CfnOutput(self, "AppointmentsLambdaArn", value=appointments_lambda.function_arn)
         CfnOutput(self, "ChatSessionsTableName", value=chat_sessions_table.table_name)
         CfnOutput(self, "ChatbotLambdaArn", value=chatbot_lambda.function_arn)
+        CfnOutput(self, "WebSocketConnectionsTableName", value=websocket_connections_table.table_name)
+        CfnOutput(self, "WebSocketChatbotLambdaArn", value=websocket_chatbot_lambda.function_arn)

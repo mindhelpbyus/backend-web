@@ -9,7 +9,7 @@ import { getDynamoDBClient, CHATBOT_CONFIG } from "./config";
 import { ChatSession, ChatMessage, IntakeData, AIResponse } from "./types";
 import { v4 as uuidv4 } from "uuid";
 import * as jwt from "jsonwebtoken";
-import { createLogger, withLogging, PerformanceMonitor } from "../../../shared/logger";
+import { createLogger, withLogging, PerformanceMonitor } from "./logger";
 
 const doc = getDynamoDBClient();
 const logger = createLogger(process.env.SERVICE_NAME || 'chatbot');

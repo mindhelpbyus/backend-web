@@ -679,7 +679,7 @@
                 </div>
 
                 <div class="api-section">
-                    <h3>🤖 Chatbot</h3>
+                    <h3>🤖 Chatbot (REST API)</h3>
                     <div class="api-item" onclick="selectAPI('startChat')">
                         <div class="api-header">
                             <span class="method-badge method-post">POST</span>
@@ -704,6 +704,19 @@
                             <div>
                                 <div class="api-path">/chat/sessions/{sessionId}</div>
                                 <div class="api-description">Get chat session history</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="api-section">
+                    <h3>🚀 WebSocket Chatbot (Real-time)</h3>
+                    <div class="api-item" onclick="selectAPI('websocketChat')">
+                        <div class="api-header">
+                            <span class="method-badge method-get" style="background: #6f42c1;">WS</span>
+                            <div>
+                                <div class="api-path">WebSocket Chat Interface</div>
+                                <div class="api-description">Real-time AI-powered mental health chatbot</div>
                             </div>
                         </div>
                     </div>
@@ -1178,8 +1191,8 @@
                 <div id="startChat-form" class="test-form">
                     <h2>🤖 Start Chat Session</h2>
                     <div class="form-group">
-                        <label for="chat-patientId">Patient ID *</label>
-                        <input type="text" id="chat-patientId" placeholder="Enter patient ID" required>
+                        <label for="chat-patientId">Patient ID (Optional)</label>
+                        <input type="text" id="chat-patientId" placeholder="Enter patient ID (optional)">
                     </div>
                     <div class="form-group">
                         <label for="chat-initialMessage">Initial Message</label>
@@ -1210,6 +1223,50 @@
                         <input type="text" id="session-sessionId" placeholder="Enter session ID" required>
                     </div>
                     <button class="btn" onclick="executeAPI('getChatSession')">Get Session History</button>
+                </div>
+
+                <!-- WebSocket Chat Form -->
+                <div id="websocketChat-form" class="test-form">
+                    <h2>🚀 WebSocket Chatbot Interface</h2>
+                    <p style="margin-bottom: 20px; color: #6c757d;">Real-time AI-powered mental health chatbot using AWS Bedrock Nova</p>
+                    
+                    <div class="form-group">
+                        <label for="ws-url">WebSocket URL</label>
+                        <input type="text" id="ws-url" value="wss://h6njdvq0q8.execute-api.us-east-1.amazonaws.com/prod" readonly style="background: #f8f9fa;">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="ws-status">Connection Status</label>
+                        <div id="ws-status" style="padding: 10px; border-radius: 5px; background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb;">
+                            Disconnected
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                        <button class="btn" onclick="connectWebSocket()">Connect</button>
+                        <button class="btn btn-secondary" onclick="disconnectWebSocket()">Disconnect</button>
+                        <button class="btn btn-success" onclick="startWebSocketChat()">Start Chat</button>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="ws-messages">Chat Messages</label>
+                        <div id="ws-messages" style="height: 300px; border: 1px solid #ced4da; border-radius: 6px; padding: 15px; overflow-y: auto; background: #f8f9fa; font-family: monospace; font-size: 13px; white-space: pre-wrap;"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="ws-message-input">Send Message</label>
+                        <div style="display: flex; gap: 10px;">
+                            <input type="text" id="ws-message-input" placeholder="Type your message here..." style="flex: 1;" onkeypress="if(event.key==='Enter') sendWebSocketMessage()">
+                            <button class="btn" onclick="sendWebSocketMessage()">Send</button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="ws-session-info">Session Information</label>
+                        <div id="ws-session-info" style="padding: 10px; border: 1px solid #ced4da; border-radius: 6px; background: #f8f9fa; font-family: monospace; font-size: 12px;">
+                            No active session
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Response Section -->
@@ -1539,17 +1596,18 @@
                     'Content-Type': 'application/json'
                 };
             } else {
-                // Use AWS proxy for production and custom environments
+                // Direct call to AWS API Gateway for production and custom environments
                 const baseUrl = environments[currentEnvironment].baseUrl;
                 
                 if (!baseUrl) {
                     throw new Error('Please configure your API Gateway URL first');
                 }
                 
-                url = `/aws-api-proxy${path}`;
+                // Remove trailing slash if present
+                const cleanBaseUrl = baseUrl.replace(/\/$/, '');
+                url = `${cleanBaseUrl}${path}`;
                 headers = {
-                    'Content-Type': 'application/json',
-                    'X-AWS-API-URL': baseUrl // Send the AWS API URL to the proxy
+                    'Content-Type': 'application/json'
                 };
             }
 
@@ -1569,29 +1627,42 @@
             }
 
             console.log(`Making ${method} request to: ${url}`);
-            if (currentEnvironment !== 'development') {
-                console.log('AWS API URL:', environments[currentEnvironment].baseUrl);
-            }
             console.log('Headers:', headers);
             if (body) console.log('Body:', body);
 
-            const response = await fetch(url, options);
-            
-            console.log(`Response status: ${response.status}`);
-            
-            if (!response.ok) {
-                const errorText = await response.text();
-                console.error('Error response:', errorText);
-                throw new Error(`Request failed: ${response.status} ${response.statusText} - ${errorText}`);
-            }
+            try {
+                const response = await fetch(url, options);
+                
+                console.log(`Response status: ${response.status}`);
+                
+                if (!response.ok) {
+                    let errorText;
+                    try {
+                        errorText = await response.text();
+                    } catch (e) {
+                        errorText = 'Unable to read error response';
+                    }
+                    console.error('Error response:', errorText);
+                    throw new Error(`Request failed: ${response.status} ${response.statusText} - ${errorText}`);
+                }
 
-            const result = await response.json();
-            console.log('Response data:', result);
-            
-            return {
-                statusCode: response.status,
-                ...result
-            };
+                const result = await response.json();
+                console.log('Response data:', result);
+                
+                return {
+                    statusCode: response.status,
+                    ...result
+                };
+            } catch (error) {
+                console.error('Network error:', error);
+                
+                // If it's a CORS error, provide helpful message
+                if (error.message.includes('CORS') || error.message.includes('fetch')) {
+                    throw new Error(`Network error: ${error.message}. This might be a CORS issue. Make sure your API Gateway has CORS enabled.`);
+                }
+                
+                throw error;
+            }
         }
 
         // API Handler Functions
@@ -1953,11 +2024,8 @@
             const patientId = document.getElementById('chat-patientId').value;
             const initialMessage = document.getElementById('chat-initialMessage').value;
 
-            if (!patientId) {
-                throw new Error('Patient ID is required');
-            }
-
-            const chatData = { patientId };
+            const chatData = {};
+            if (patientId) chatData.patientId = patientId;
             if (initialMessage) chatData.message = initialMessage;
 
             return await makeAPICall('POST', '/chat/start', chatData, authToken);
@@ -2009,6 +2077,209 @@
 
             // Set response content
             responseContent.textContent = JSON.stringify(data, null, 2);
+        }
+
+        // WebSocket Chat Functions
+        let websocket = null;
+        let wsSessionId = null;
+        let wsConnected = false;
+
+        function updateWebSocketStatus(status, message) {
+            const statusElement = document.getElementById('ws-status');
+            statusElement.textContent = message;
+            
+            switch (status) {
+                case 'connected':
+                    statusElement.style.background = '#d4edda';
+                    statusElement.style.color = '#155724';
+                    statusElement.style.borderColor = '#c3e6cb';
+                    break;
+                case 'connecting':
+                    statusElement.style.background = '#fff3cd';
+                    statusElement.style.color = '#856404';
+                    statusElement.style.borderColor = '#ffeaa7';
+                    break;
+                case 'disconnected':
+                default:
+                    statusElement.style.background = '#f8d7da';
+                    statusElement.style.color = '#721c24';
+                    statusElement.style.borderColor = '#f5c6cb';
+                    break;
+            }
+        }
+
+        function addWebSocketMessage(message, sender = 'system') {
+            const messagesDiv = document.getElementById('ws-messages');
+            const timestamp = new Date().toLocaleTimeString();
+            const prefix = sender === 'user' ? '👤 You' : sender === 'bot' ? '🤖 Kadhaippoma' : '🔧 System';
+            
+            messagesDiv.textContent += `[${timestamp}] ${prefix}: ${message}\n`;
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function updateSessionInfo(info) {
+            const sessionInfoDiv = document.getElementById('ws-session-info');
+            sessionInfoDiv.textContent = JSON.stringify(info, null, 2);
+        }
+
+        function connectWebSocket() {
+            const wsUrl = document.getElementById('ws-url').value;
+            
+            if (websocket && websocket.readyState === WebSocket.OPEN) {
+                addWebSocketMessage('Already connected to WebSocket');
+                return;
+            }
+
+            updateWebSocketStatus('connecting', 'Connecting...');
+            addWebSocketMessage(`Connecting to ${wsUrl}`);
+
+            try {
+                websocket = new WebSocket(wsUrl);
+
+                websocket.onopen = function(event) {
+                    wsConnected = true;
+                    updateWebSocketStatus('connected', 'Connected');
+                    addWebSocketMessage('WebSocket connection established');
+                };
+
+                websocket.onmessage = function(event) {
+                    try {
+                        const data = JSON.parse(event.data);
+                        console.log('WebSocket message received:', data);
+
+                        switch (data.type) {
+                            case 'chatStarted':
+                                wsSessionId = data.sessionId;
+                                addWebSocketMessage(data.message.message, 'bot');
+                                updateSessionInfo({
+                                    sessionId: wsSessionId,
+                                    status: 'active',
+                                    startTime: new Date().toISOString()
+                                });
+                                break;
+
+                            case 'message':
+                                addWebSocketMessage(data.message.message, 'bot');
+                                if (data.message.metadata) {
+                                    addWebSocketMessage(`Intent: ${data.message.metadata.intent}, Confidence: ${Math.round((data.message.metadata.confidence || 0) * 100)}%`, 'system');
+                                }
+                                if (data.shouldScheduleAppointment) {
+                                    addWebSocketMessage('🎯 AI recommends scheduling an appointment', 'system');
+                                }
+                                if (data.intakeData && Object.keys(data.intakeData).length > 0) {
+                                    addWebSocketMessage(`📋 Intake data updated: ${JSON.stringify(data.intakeData)}`, 'system');
+                                }
+                                break;
+
+                            case 'typing':
+                                if (data.isTyping) {
+                                    addWebSocketMessage('AI is typing...', 'system');
+                                }
+                                break;
+
+                            case 'error':
+                                addWebSocketMessage(`Error: ${data.message}`, 'system');
+                                break;
+
+                            default:
+                                addWebSocketMessage(`Unknown message type: ${data.type}`, 'system');
+                                addWebSocketMessage(JSON.stringify(data, null, 2), 'system');
+                        }
+                    } catch (error) {
+                        addWebSocketMessage(`Failed to parse message: ${event.data}`, 'system');
+                        console.error('WebSocket message parse error:', error);
+                    }
+                };
+
+                websocket.onclose = function(event) {
+                    wsConnected = false;
+                    updateWebSocketStatus('disconnected', `Disconnected (${event.code})`);
+                    addWebSocketMessage(`Connection closed: ${event.code} ${event.reason || 'No reason provided'}`);
+                    
+                    if (event.code !== 1000) { // Not a normal closure
+                        addWebSocketMessage('Attempting to reconnect in 3 seconds...', 'system');
+                        setTimeout(() => {
+                            if (!wsConnected) {
+                                connectWebSocket();
+                            }
+                        }, 3000);
+                    }
+                };
+
+                websocket.onerror = function(error) {
+                    updateWebSocketStatus('disconnected', 'Connection error');
+                    addWebSocketMessage(`WebSocket error: ${error.message || 'Unknown error'}`, 'system');
+                    console.error('WebSocket error:', error);
+                };
+
+            } catch (error) {
+                updateWebSocketStatus('disconnected', 'Failed to connect');
+                addWebSocketMessage(`Failed to create WebSocket connection: ${error.message}`, 'system');
+                console.error('WebSocket creation error:', error);
+            }
+        }
+
+        function disconnectWebSocket() {
+            if (websocket) {
+                websocket.close(1000, 'User requested disconnect');
+                websocket = null;
+                wsSessionId = null;
+                wsConnected = false;
+                updateWebSocketStatus('disconnected', 'Disconnected');
+                addWebSocketMessage('WebSocket disconnected by user');
+                updateSessionInfo({ status: 'disconnected' });
+            }
+        }
+
+        function startWebSocketChat() {
+            if (!websocket || websocket.readyState !== WebSocket.OPEN) {
+                addWebSocketMessage('Please connect to WebSocket first', 'system');
+                return;
+            }
+
+            if (wsSessionId) {
+                addWebSocketMessage('Chat session already active', 'system');
+                return;
+            }
+
+            addWebSocketMessage('Starting new chat session...', 'system');
+            
+            const message = {
+                action: 'startChat'
+            };
+
+            websocket.send(JSON.stringify(message));
+        }
+
+        function sendWebSocketMessage() {
+            const messageInput = document.getElementById('ws-message-input');
+            const message = messageInput.value.trim();
+
+            if (!message) {
+                addWebSocketMessage('Please enter a message', 'system');
+                return;
+            }
+
+            if (!websocket || websocket.readyState !== WebSocket.OPEN) {
+                addWebSocketMessage('WebSocket not connected', 'system');
+                return;
+            }
+
+            if (!wsSessionId) {
+                addWebSocketMessage('No active chat session. Please start a chat first.', 'system');
+                return;
+            }
+
+            addWebSocketMessage(message, 'user');
+            messageInput.value = '';
+
+            const wsMessage = {
+                action: 'sendMessage',
+                sessionId: wsSessionId,
+                message: message
+            };
+
+            websocket.send(JSON.stringify(wsMessage));
         }
     </script>
 </body>
