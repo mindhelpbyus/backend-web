@@ -6,6 +6,7 @@ from aws_cdk import (
     aws_apigatewayv2_integrations as apigw_integrations,
     aws_iam as iam,
     aws_logs as logs,
+    aws_cloudwatch as cloudwatch,
     Duration,
     RemovalPolicy,
     CfnOutput
@@ -43,7 +44,7 @@ class TelehealthBackendStack(Stack):
             )
         )
 
-        # Create Doctors Table
+        # Create Doctors Table (legacy - will be replaced by normalized tables)
         doctors_table = dynamodb.Table(
             self, "DoctorsTable",
             table_name="DoctorsTable",
@@ -78,6 +79,149 @@ class TelehealthBackendStack(Stack):
             ),
             sort_key=dynamodb.Attribute(
                 name="createdAt",
+                type=dynamodb.AttributeType.STRING
+            )
+        )
+
+        # Create DoctorBasicInfo Table (normalized schema)
+        doctor_basic_info_table = dynamodb.Table(
+            self, "DoctorBasicInfoTable",
+            table_name="DoctorBasicInfoTable",
+            partition_key=dynamodb.Attribute(
+                name="doctorId",
+                type=dynamodb.AttributeType.STRING
+            ),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            removal_policy=RemovalPolicy.DESTROY,
+            point_in_time_recovery=True
+        )
+
+        # Add GSI for location and rating lookups
+        doctor_basic_info_table.add_global_secondary_index(
+            index_name="location-index",
+            partition_key=dynamodb.Attribute(
+                name="location",
+                type=dynamodb.AttributeType.STRING
+            ),
+            sort_key=dynamodb.Attribute(
+                name="rating",
+                type=dynamodb.AttributeType.NUMBER
+            )
+        )
+
+        # Add GSI for rating-based lookups
+        doctor_basic_info_table.add_global_secondary_index(
+            index_name="rating-index",
+            partition_key=dynamodb.Attribute(
+                name="rating",
+                type=dynamodb.AttributeType.NUMBER
+            ),
+            sort_key=dynamodb.Attribute(
+                name="yearsExperience",
+                type=dynamodb.AttributeType.NUMBER
+            )
+        )
+
+        # Create DoctorProfile Table (normalized schema)
+        doctor_profile_table = dynamodb.Table(
+            self, "DoctorProfileTable",
+            table_name="DoctorProfileTable",
+            partition_key=dynamodb.Attribute(
+                name="doctorId",
+                type=dynamodb.AttributeType.STRING
+            ),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            removal_policy=RemovalPolicy.DESTROY,
+            point_in_time_recovery=True
+        )
+
+        # Add GSI for specialty-based searches
+        doctor_profile_table.add_global_secondary_index(
+            index_name="specialty-index",
+            partition_key=dynamodb.Attribute(
+                name="specialty",
+                type=dynamodb.AttributeType.STRING
+            ),
+            sort_key=dynamodb.Attribute(
+                name="createdAt",
+                type=dynamodb.AttributeType.STRING
+            )
+        )
+
+        # Create ConsultationServices Table (normalized schema)
+        consultation_services_table = dynamodb.Table(
+            self, "ConsultationServicesTable",
+            table_name="ConsultationServicesTable",
+            partition_key=dynamodb.Attribute(
+                name="serviceId",
+                type=dynamodb.AttributeType.STRING
+            ),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            removal_policy=RemovalPolicy.DESTROY,
+            point_in_time_recovery=True
+        )
+
+        # Add GSI for doctor-services lookups
+        consultation_services_table.add_global_secondary_index(
+            index_name="doctor-services-index",
+            partition_key=dynamodb.Attribute(
+                name="doctorId",
+                type=dynamodb.AttributeType.STRING
+            ),
+            sort_key=dynamodb.Attribute(
+                name="isEnabled",
+                type=dynamodb.AttributeType.STRING
+            )
+        )
+
+        # Add GSI for service-type lookups
+        consultation_services_table.add_global_secondary_index(
+            index_name="service-type-index",
+            partition_key=dynamodb.Attribute(
+                name="type",
+                type=dynamodb.AttributeType.STRING
+            ),
+            sort_key=dynamodb.Attribute(
+                name="pricePerHour",
+                type=dynamodb.AttributeType.NUMBER
+            )
+        )
+
+        # Create DoctorAvailability Table (normalized schema)
+        doctor_availability_table = dynamodb.Table(
+            self, "DoctorAvailabilityTable",
+            table_name="DoctorAvailabilityTable",
+            partition_key=dynamodb.Attribute(
+                name="availabilityId",
+                type=dynamodb.AttributeType.STRING
+            ),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            removal_policy=RemovalPolicy.DESTROY,
+            point_in_time_recovery=True
+        )
+
+        # Add GSI for doctor and date lookups
+        doctor_availability_table.add_global_secondary_index(
+            index_name="doctor-availability-index",
+            partition_key=dynamodb.Attribute(
+                name="doctorId",
+                type=dynamodb.AttributeType.STRING
+            ),
+            sort_key=dynamodb.Attribute(
+                name="specificDate",
+                type=dynamodb.AttributeType.STRING
+            )
+        )
+
+        # Add GSI for available slots lookups
+        doctor_availability_table.add_global_secondary_index(
+            index_name="available-slots-index",
+            partition_key=dynamodb.Attribute(
+                name="doctorId",
+                type=dynamodb.AttributeType.STRING
+            ),
+            sort_key=dynamodb.Attribute(
+                name="isRecurring",
                 type=dynamodb.AttributeType.STRING
             )
         )
@@ -214,6 +358,44 @@ class TelehealthBackendStack(Stack):
         patients_table.grant_read_write_data(lambda_role)
         doctors_table.grant_read_write_data(lambda_role)
         appointments_table.grant_read_write_data(lambda_role)
+        
+        # Grant access to new normalized doctor tables
+        doctor_basic_info_table.grant_read_write_data(lambda_role)
+        doctor_profile_table.grant_read_write_data(lambda_role)
+        consultation_services_table.grant_read_write_data(lambda_role)
+        doctor_availability_table.grant_read_write_data(lambda_role)
+
+        # Create Doctor Basic Info Log Group
+        doctor_basic_info_log_group = logs.LogGroup(
+            self, "DoctorBasicInfoLambdaLogGroup",
+            log_group_name="/aws/lambda/DoctorBasicInfoLambda",
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=RemovalPolicy.DESTROY
+        )
+
+        # Create Doctor Profile Log Group
+        doctor_profile_log_group = logs.LogGroup(
+            self, "DoctorProfileLambdaLogGroup",
+            log_group_name="/aws/lambda/DoctorProfileLambda",
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=RemovalPolicy.DESTROY
+        )
+
+        # Create Consultation Services Log Group
+        consultation_services_log_group = logs.LogGroup(
+            self, "ConsultationServicesLambdaLogGroup",
+            log_group_name="/aws/lambda/ConsultationServicesLambda",
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=RemovalPolicy.DESTROY
+        )
+
+        # Create Doctor Availability Log Group
+        doctor_availability_log_group = logs.LogGroup(
+            self, "DoctorAvailabilityLambdaLogGroup",
+            log_group_name="/aws/lambda/DoctorAvailabilityLambda",
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=RemovalPolicy.DESTROY
+        )
 
         patients_lambda = _lambda.Function(
             self, "PatientsLambda",
@@ -249,6 +431,132 @@ class TelehealthBackendStack(Stack):
                 "NODE_ENV": "production",
                 "LOG_LEVEL": "INFO",
                 "SERVICE_NAME": "doctors"
+            }
+        )
+
+        # Create Doctor Basic Info Lambda
+        doctor_basic_info_lambda = _lambda.Function(
+            self, "DoctorBasicInfoLambda",
+            runtime=_lambda.Runtime.NODEJS_18_X,
+            handler="dist/handler.handler",
+            code=_lambda.Code.from_asset("../src/lambdas/doctor-basic-info"),
+            role=lambda_role,
+            timeout=Duration.seconds(30),
+            memory_size=512,
+            log_group=doctor_basic_info_log_group,
+            environment={
+                "DOCTOR_BASIC_INFO_TABLE": doctor_basic_info_table.table_name,
+                "DOCTOR_PROFILE_TABLE": doctor_profile_table.table_name,
+                "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
+                "DOCTOR_AVAILABILITY_TABLE": doctor_availability_table.table_name,
+                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
+                "REGION": self.region,
+                "NODE_ENV": "production",
+                "LOG_LEVEL": "INFO",
+                "SERVICE_NAME": "doctor-basic-info"
+            }
+        )
+
+        # Create Doctor Profile Lambda
+        doctor_profile_lambda = _lambda.Function(
+            self, "DoctorProfileLambda",
+            runtime=_lambda.Runtime.NODEJS_18_X,
+            handler="dist/handler.handler",
+            code=_lambda.Code.from_asset("../src/lambdas/doctor-profile"),
+            role=lambda_role,
+            timeout=Duration.seconds(30),
+            memory_size=512,
+            log_group=doctor_profile_log_group,
+            environment={
+                "DOCTOR_BASIC_INFO_TABLE": doctor_basic_info_table.table_name,
+                "DOCTOR_PROFILE_TABLE": doctor_profile_table.table_name,
+                "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
+                "DOCTOR_AVAILABILITY_TABLE": doctor_availability_table.table_name,
+                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
+                "REGION": self.region,
+                "NODE_ENV": "production",
+                "LOG_LEVEL": "INFO",
+                "SERVICE_NAME": "doctor-profile"
+            }
+        )
+
+        # Create Consultation Services Lambda
+        consultation_services_lambda = _lambda.Function(
+            self, "ConsultationServicesLambda",
+            runtime=_lambda.Runtime.NODEJS_18_X,
+            handler="dist/handler.handler",
+            code=_lambda.Code.from_asset("../src/lambdas/consultation-services"),
+            role=lambda_role,
+            timeout=Duration.seconds(30),
+            memory_size=512,
+            log_group=consultation_services_log_group,
+            environment={
+                "DOCTOR_BASIC_INFO_TABLE": doctor_basic_info_table.table_name,
+                "DOCTOR_PROFILE_TABLE": doctor_profile_table.table_name,
+                "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
+                "DOCTOR_AVAILABILITY_TABLE": doctor_availability_table.table_name,
+                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
+                "REGION": self.region,
+                "NODE_ENV": "production",
+                "LOG_LEVEL": "INFO",
+                "SERVICE_NAME": "consultation-services"
+            }
+        )
+
+        # Create Doctor Availability Lambda
+        doctor_availability_lambda = _lambda.Function(
+            self, "DoctorAvailabilityLambda",
+            runtime=_lambda.Runtime.NODEJS_18_X,
+            handler="dist/handler.handler",
+            code=_lambda.Code.from_asset("../src/lambdas/doctor-availability"),
+            role=lambda_role,
+            timeout=Duration.seconds(30),
+            memory_size=512,
+            log_group=doctor_availability_log_group,
+            environment={
+                "DOCTOR_BASIC_INFO_TABLE": doctor_basic_info_table.table_name,
+                "DOCTOR_PROFILE_TABLE": doctor_profile_table.table_name,
+                "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
+                "DOCTOR_AVAILABILITY_TABLE": doctor_availability_table.table_name,
+                "APPOINTMENTS_TABLE": appointments_table.table_name,
+                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
+                "REGION": self.region,
+                "NODE_ENV": "production",
+                "LOG_LEVEL": "INFO",
+                "SERVICE_NAME": "doctor-availability"
+            }
+        )
+
+        # Create Doctor Aggregation Log Group
+        doctor_aggregation_log_group = logs.LogGroup(
+            self, "DoctorAggregationLambdaLogGroup",
+            log_group_name="/aws/lambda/DoctorAggregationLambda",
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=RemovalPolicy.DESTROY
+        )
+
+        # Create Doctor Aggregation Lambda
+        doctor_aggregation_lambda = _lambda.Function(
+            self, "DoctorAggregationLambda",
+            runtime=_lambda.Runtime.NODEJS_18_X,
+            handler="dist/handler.handler",
+            code=_lambda.Code.from_asset("../src/lambdas/doctor-aggregation"),
+            role=lambda_role,
+            timeout=Duration.seconds(30),
+            memory_size=1024,  # Higher memory for aggregation operations
+            log_group=doctor_aggregation_log_group,
+            environment={
+                "DOCTOR_BASIC_INFO_TABLE": doctor_basic_info_table.table_name,
+                "DOCTOR_PROFILE_TABLE": doctor_profile_table.table_name,
+                "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
+                "DOCTOR_AVAILABILITY_TABLE": doctor_availability_table.table_name,
+                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
+                "REGION": self.region,
+                "NODE_ENV": "production",
+                "LOG_LEVEL": "INFO",
+                "SERVICE_NAME": "doctor-aggregation",
+                "CACHE_TTL": "300000",
+                "CACHE_MAX_ENTRIES": "1000"
             }
         )
 
@@ -423,6 +731,7 @@ class TelehealthBackendStack(Stack):
             auto_deploy=True
         )
 
+        # Create HTTP API with access logging
         http_api = apigw.HttpApi(
             self, "TelehealthAPI",
             cors_preflight={
@@ -433,6 +742,206 @@ class TelehealthBackendStack(Stack):
             }
         )
 
+        # Create API Gateway stage
+        api_stage = apigw.HttpStage(
+            self, "TelehealthAPIStage",
+            http_api=http_api,
+            stage_name="$default",
+            auto_deploy=True
+        )
+
+        # Create CloudWatch Alarms for Lambda Functions
+        # Doctor Basic Info Lambda Alarms
+        cloudwatch.Alarm(
+            self, "DoctorBasicInfoLambdaErrorAlarm",
+            alarm_name="DoctorBasicInfoLambda-Errors",
+            alarm_description="Alarm for Doctor Basic Info Lambda errors",
+            metric=doctor_basic_info_lambda.metric_errors(
+                period=Duration.minutes(5),
+                statistic="Sum"
+            ),
+            threshold=5,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        cloudwatch.Alarm(
+            self, "DoctorBasicInfoLambdaDurationAlarm",
+            alarm_name="DoctorBasicInfoLambda-Duration",
+            alarm_description="Alarm for Doctor Basic Info Lambda high duration",
+            metric=doctor_basic_info_lambda.metric_duration(
+                period=Duration.minutes(5),
+                statistic="Average"
+            ),
+            threshold=25000,  # 25 seconds (close to 30s timeout)
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        # Doctor Profile Lambda Alarms
+        cloudwatch.Alarm(
+            self, "DoctorProfileLambdaErrorAlarm",
+            alarm_name="DoctorProfileLambda-Errors",
+            alarm_description="Alarm for Doctor Profile Lambda errors",
+            metric=doctor_profile_lambda.metric_errors(
+                period=Duration.minutes(5),
+                statistic="Sum"
+            ),
+            threshold=5,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        cloudwatch.Alarm(
+            self, "DoctorProfileLambdaDurationAlarm",
+            alarm_name="DoctorProfileLambda-Duration",
+            alarm_description="Alarm for Doctor Profile Lambda high duration",
+            metric=doctor_profile_lambda.metric_duration(
+                period=Duration.minutes(5),
+                statistic="Average"
+            ),
+            threshold=25000,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        # Consultation Services Lambda Alarms
+        cloudwatch.Alarm(
+            self, "ConsultationServicesLambdaErrorAlarm",
+            alarm_name="ConsultationServicesLambda-Errors",
+            alarm_description="Alarm for Consultation Services Lambda errors",
+            metric=consultation_services_lambda.metric_errors(
+                period=Duration.minutes(5),
+                statistic="Sum"
+            ),
+            threshold=5,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        cloudwatch.Alarm(
+            self, "ConsultationServicesLambdaDurationAlarm",
+            alarm_name="ConsultationServicesLambda-Duration",
+            alarm_description="Alarm for Consultation Services Lambda high duration",
+            metric=consultation_services_lambda.metric_duration(
+                period=Duration.minutes(5),
+                statistic="Average"
+            ),
+            threshold=25000,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        # Doctor Availability Lambda Alarms
+        cloudwatch.Alarm(
+            self, "DoctorAvailabilityLambdaErrorAlarm",
+            alarm_name="DoctorAvailabilityLambda-Errors",
+            alarm_description="Alarm for Doctor Availability Lambda errors",
+            metric=doctor_availability_lambda.metric_errors(
+                period=Duration.minutes(5),
+                statistic="Sum"
+            ),
+            threshold=5,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        cloudwatch.Alarm(
+            self, "DoctorAvailabilityLambdaDurationAlarm",
+            alarm_name="DoctorAvailabilityLambda-Duration",
+            alarm_description="Alarm for Doctor Availability Lambda high duration",
+            metric=doctor_availability_lambda.metric_duration(
+                period=Duration.minutes(5),
+                statistic="Average"
+            ),
+            threshold=25000,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        # Doctor Aggregation Lambda Alarms (higher thresholds due to aggregation complexity)
+        cloudwatch.Alarm(
+            self, "DoctorAggregationLambdaErrorAlarm",
+            alarm_name="DoctorAggregationLambda-Errors",
+            alarm_description="Alarm for Doctor Aggregation Lambda errors",
+            metric=doctor_aggregation_lambda.metric_errors(
+                period=Duration.minutes(5),
+                statistic="Sum"
+            ),
+            threshold=10,  # Higher threshold for aggregation service
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        cloudwatch.Alarm(
+            self, "DoctorAggregationLambdaDurationAlarm",
+            alarm_name="DoctorAggregationLambda-Duration",
+            alarm_description="Alarm for Doctor Aggregation Lambda high duration",
+            metric=doctor_aggregation_lambda.metric_duration(
+                period=Duration.minutes(5),
+                statistic="Average"
+            ),
+            threshold=25000,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        # API Gateway 4XX and 5XX Error Alarms
+        cloudwatch.Alarm(
+            self, "ApiGateway4XXErrorAlarm",
+            alarm_name="TelehealthAPI-4XXErrors",
+            alarm_description="Alarm for API Gateway 4XX errors",
+            metric=cloudwatch.Metric(
+                namespace="AWS/ApiGatewayV2",
+                metric_name="4XXError",
+                dimensions_map={
+                    "ApiId": http_api.http_api_id
+                },
+                period=Duration.minutes(5),
+                statistic="Sum"
+            ),
+            threshold=50,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        cloudwatch.Alarm(
+            self, "ApiGateway5XXErrorAlarm",
+            alarm_name="TelehealthAPI-5XXErrors",
+            alarm_description="Alarm for API Gateway 5XX errors",
+            metric=cloudwatch.Metric(
+                namespace="AWS/ApiGatewayV2",
+                metric_name="5XXError",
+                dimensions_map={
+                    "ApiId": http_api.http_api_id
+                },
+                period=Duration.minutes(5),
+                statistic="Sum"
+            ),
+            threshold=10,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        # API Gateway Latency Alarm
+        cloudwatch.Alarm(
+            self, "ApiGatewayLatencyAlarm",
+            alarm_name="TelehealthAPI-HighLatency",
+            alarm_description="Alarm for API Gateway high latency",
+            metric=cloudwatch.Metric(
+                namespace="AWS/ApiGatewayV2",
+                metric_name="IntegrationLatency",
+                dimensions_map={
+                    "ApiId": http_api.http_api_id
+                },
+                period=Duration.minutes(5),
+                statistic="Average"
+            ),
+            threshold=5000,  # 5 seconds
+            evaluation_periods=3,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
         patients_integration = apigw_integrations.HttpLambdaIntegration(
             "PatientsIntegration",
             patients_lambda
@@ -441,6 +950,31 @@ class TelehealthBackendStack(Stack):
         doctors_integration = apigw_integrations.HttpLambdaIntegration(
             "DoctorsIntegration",
             doctors_lambda
+        )
+
+        doctor_basic_info_integration = apigw_integrations.HttpLambdaIntegration(
+            "DoctorBasicInfoIntegration",
+            doctor_basic_info_lambda
+        )
+
+        doctor_profile_integration = apigw_integrations.HttpLambdaIntegration(
+            "DoctorProfileIntegration",
+            doctor_profile_lambda
+        )
+
+        consultation_services_integration = apigw_integrations.HttpLambdaIntegration(
+            "ConsultationServicesIntegration",
+            consultation_services_lambda
+        )
+
+        doctor_availability_integration = apigw_integrations.HttpLambdaIntegration(
+            "DoctorAvailabilityIntegration",
+            doctor_availability_lambda
+        )
+
+        doctor_aggregation_integration = apigw_integrations.HttpLambdaIntegration(
+            "DoctorAggregationIntegration",
+            doctor_aggregation_lambda
         )
 
         appointments_integration = apigw_integrations.HttpLambdaIntegration(
@@ -522,6 +1056,127 @@ class TelehealthBackendStack(Stack):
             integration=doctors_integration
         )
 
+        # Doctor Basic Info routes
+        http_api.add_routes(
+            path="/doctors/basic",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
+            integration=doctor_basic_info_integration
+        )
+
+        http_api.add_routes(
+            path="/doctors/basic/{doctorId}",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE, apigw.HttpMethod.OPTIONS],
+            integration=doctor_basic_info_integration
+        )
+
+        # Doctor Profile routes
+        http_api.add_routes(
+            path="/doctors/profile",
+            methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
+            integration=doctor_profile_integration
+        )
+
+        http_api.add_routes(
+            path="/doctors/profile/{doctorId}",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.PUT, apigw.HttpMethod.OPTIONS],
+            integration=doctor_profile_integration
+        )
+
+        # Doctor Profile Review routes
+        http_api.add_routes(
+            path="/doctors/profile/{doctorId}/reviews",
+            methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
+            integration=doctor_profile_integration
+        )
+
+        http_api.add_routes(
+            path="/doctors/profile/{doctorId}/reviews/{reviewId}",
+            methods=[apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE, apigw.HttpMethod.OPTIONS],
+            integration=doctor_profile_integration
+        )
+
+        # Consultation Services routes
+        http_api.add_routes(
+            path="/doctors/services",
+            methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
+            integration=consultation_services_integration
+        )
+
+        http_api.add_routes(
+            path="/doctors/services/{doctorId}",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
+            integration=consultation_services_integration
+        )
+
+        http_api.add_routes(
+            path="/doctors/services/{doctorId}/{serviceType}",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE, apigw.HttpMethod.OPTIONS],
+            integration=consultation_services_integration
+        )
+
+        # Doctor Availability routes
+        http_api.add_routes(
+            path="/doctors/availability",
+            methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
+            integration=doctor_availability_integration
+        )
+
+        http_api.add_routes(
+            path="/doctors/availability/{doctorId}",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.PUT, apigw.HttpMethod.OPTIONS],
+            integration=doctor_availability_integration
+        )
+
+        http_api.add_routes(
+            path="/doctors/availability/{doctorId}/slots",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
+            integration=doctor_availability_integration
+        )
+
+        http_api.add_routes(
+            path="/doctors/availability/{doctorId}/generate-slots",
+            methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
+            integration=doctor_availability_integration
+        )
+
+        # Doctor Aggregation routes (new normalized API endpoints)
+        http_api.add_routes(
+            path="/doctors/aggregated/{doctorId}",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
+            integration=doctor_aggregation_integration
+        )
+
+        http_api.add_routes(
+            path="/doctors/aggregated/batch",
+            methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
+            integration=doctor_aggregation_integration
+        )
+
+        http_api.add_routes(
+            path="/doctors/aggregated/cache/stats",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
+            integration=doctor_aggregation_integration
+        )
+
+        http_api.add_routes(
+            path="/doctors/aggregated/cache/{doctorId}",
+            methods=[apigw.HttpMethod.DELETE, apigw.HttpMethod.OPTIONS],
+            integration=doctor_aggregation_integration
+        )
+
+        http_api.add_routes(
+            path="/doctors/aggregated/cache/cleanup",
+            methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
+            integration=doctor_aggregation_integration
+        )
+
+        # Backward compatibility endpoint
+        http_api.add_routes(
+            path="/doctors/{doctorId}/complete",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
+            integration=doctor_aggregation_integration
+        )
+
         # Appointment routes
         http_api.add_routes(
             path="/appointments",
@@ -579,3 +1234,14 @@ class TelehealthBackendStack(Stack):
         CfnOutput(self, "ChatbotLambdaArn", value=chatbot_lambda.function_arn)
         CfnOutput(self, "WebSocketConnectionsTableName", value=websocket_connections_table.table_name)
         CfnOutput(self, "WebSocketChatbotLambdaArn", value=websocket_chatbot_lambda.function_arn)
+        
+        # Outputs for new normalized doctor tables
+        CfnOutput(self, "DoctorBasicInfoTableName", value=doctor_basic_info_table.table_name)
+        CfnOutput(self, "DoctorProfileTableName", value=doctor_profile_table.table_name)
+        CfnOutput(self, "ConsultationServicesTableName", value=consultation_services_table.table_name)
+        CfnOutput(self, "DoctorAvailabilityTableName", value=doctor_availability_table.table_name)
+        CfnOutput(self, "DoctorBasicInfoLambdaArn", value=doctor_basic_info_lambda.function_arn)
+        CfnOutput(self, "DoctorProfileLambdaArn", value=doctor_profile_lambda.function_arn)
+        CfnOutput(self, "ConsultationServicesLambdaArn", value=consultation_services_lambda.function_arn)
+        CfnOutput(self, "DoctorAvailabilityLambdaArn", value=doctor_availability_lambda.function_arn)
+        CfnOutput(self, "DoctorAggregationLambdaArn", value=doctor_aggregation_lambda.function_arn)

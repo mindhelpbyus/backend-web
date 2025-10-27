@@ -758,6 +758,7 @@ const config_1 = __webpack_require__(838);
 const uuid_1 = __webpack_require__(197);
 const logger_1 = __webpack_require__(682);
 const TABLE = process.env.DOCTORS_TABLE || "DoctorsTable";
+const DOCTOR_BASIC_INFO_TABLE = process.env.DOCTOR_BASIC_INFO_TABLE || "DoctorBasicInfoTable";
 const JWT_SECRET = process.env.JWT_SECRET || "dev-secret";
 const doc = (0, config_1.getDynamoDBClient)();
 const logger = (0, logger_1.createLogger)(process.env.SERVICE_NAME || 'doctors');
@@ -905,6 +906,26 @@ const handlerImpl = async (event) => {
                 ExpressionAttributeValues: { ":s": specialization }
             }));
             logger.logDatabaseOperation('query', TABLE, true, Date.now() - dbStart, { ...logContext, index: 'specialization-index', itemCount: result.Items?.length });
+            monitor.end(true, { itemCount: result.Items?.length });
+            return jsonResponse(200, { doctors: result.Items || [] });
+        }
+        // Search doctors (using DoctorBasicInfoTable with specialty field)
+        if (path === "/doctors/search" && method === "GET") {
+            const monitor = new logger_1.PerformanceMonitor(logger, 'search_doctors', logContext);
+            const specialty = (event.queryStringParameters || {})["specialty"];
+            if (!specialty) {
+                logger.logValidationError(['specialty query parameter required'], logContext);
+                monitor.end(false);
+                return jsonResponse(400, { message: "specialty query parameter is required" });
+            }
+            logger.info('Searching doctors by specialty in DoctorBasicInfoTable', { ...logContext, specialty });
+            const dbStart = Date.now();
+            const result = await doc.send(new lib_dynamodb_1.ScanCommand({
+                TableName: DOCTOR_BASIC_INFO_TABLE,
+                FilterExpression: "specialty = :s",
+                ExpressionAttributeValues: { ":s": specialty }
+            }));
+            logger.logDatabaseOperation('scan', DOCTOR_BASIC_INFO_TABLE, true, Date.now() - dbStart, { ...logContext, itemCount: result.Items?.length });
             monitor.end(true, { itemCount: result.Items?.length });
             return jsonResponse(200, { doctors: result.Items || [] });
         }

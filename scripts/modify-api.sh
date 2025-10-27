@@ -38,16 +38,33 @@ show_help() {
     echo "  add-endpoint     Add a new API endpoint"
     echo "  modify-handler   Modify existing Lambda handler"
     echo "  test-endpoint    Test a specific endpoint"
+    echo "  test-normalized  Test normalized schema endpoints"
     echo "  quick-deploy     Quick build and deploy after changes"
     echo "  watch           Watch for changes and auto-deploy"
     echo "  logs            Show Lambda function logs"
     echo "  status          Show deployment status"
+    echo "  list-apis       List all available API endpoints"
     echo
     echo "Examples:"
-    echo "  $0 add-endpoint --path '/health' --method GET"
+    echo "  $0 add-endpoint --path '/health' --method GET --service patients"
     echo "  $0 test-endpoint --path '/auth/signup' --method POST"
+    echo "  $0 test-normalized --path '/doctors/basic' --method GET"
+    echo "  $0 test-endpoint --path '/doctors/basic/123' --method GET --service doctor-basic-info"
     echo "  $0 quick-deploy"
-    echo "  $0 logs --tail"
+    echo "  $0 logs --tail --service doctors"
+    echo "  $0 list-apis"
+    echo
+    echo "Supported Services:"
+    echo "  patients           - Patient management APIs"
+    echo "  doctors            - Legacy doctor APIs"
+    echo "  appointments       - Appointment management APIs"
+    echo "  doctor-basic-info  - Doctor basic information (normalized)"
+    echo "  doctor-profile     - Doctor profiles (normalized)"
+    echo "  consultation-services - Doctor consultation services"
+    echo "  doctor-availability - Doctor availability management"
+    echo "  doctor-aggregation - Aggregated doctor APIs"
+    echo "  chatbot            - Chatbot APIs"
+    echo "  chatbot-websocket  - WebSocket chatbot APIs"
     echo
 }
 
@@ -168,12 +185,100 @@ $handler_function\\
     print_status "Run '$0 quick-deploy' to deploy the changes"
 }
 
+# Function to get Lambda function name based on service and path
+get_lambda_function() {
+    local path="$1"
+    local service="$2"
+    
+    # Determine service from path if not explicitly provided
+    if [[ -z "$service" ]]; then
+        if [[ "$path" =~ ^/doctors/basic ]]; then
+            service="doctor-basic-info"
+        elif [[ "$path" =~ ^/doctors/profile ]]; then
+            service="doctor-profile"
+        elif [[ "$path" =~ ^/doctors/services ]]; then
+            service="consultation-services"
+        elif [[ "$path" =~ ^/doctors/availability ]]; then
+            service="doctor-availability"
+        elif [[ "$path" =~ ^/doctors/search || "$path" =~ ^/doctors/[^/]+/complete ]]; then
+            service="doctor-aggregation"
+        elif [[ "$path" =~ ^/doctors ]]; then
+            service="doctors"
+        elif [[ "$path" =~ ^/appointments ]]; then
+            service="appointments"
+        elif [[ "$path" =~ ^/chatbot ]]; then
+            service="chatbot"
+        else
+            service="patients"
+        fi
+    fi
+    
+    # Map service to Lambda ARN output key
+    local output_key=""
+    case "$service" in
+        patients)
+            output_key="PatientsLambdaArn"
+            ;;
+        doctors)
+            output_key="DoctorsLambdaArn"
+            ;;
+        appointments)
+            output_key="AppointmentsLambdaArn"
+            ;;
+        doctor-basic-info)
+            output_key="DoctorBasicInfoLambdaArn"
+            ;;
+        doctor-profile)
+            output_key="DoctorProfileLambdaArn"
+            ;;
+        consultation-services)
+            output_key="ConsultationServicesLambdaArn"
+            ;;
+        doctor-availability)
+            output_key="DoctorAvailabilityLambdaArn"
+            ;;
+        doctor-aggregation)
+            output_key="DoctorAggregationLambdaArn"
+            ;;
+        chatbot)
+            output_key="ChatbotLambdaArn"
+            ;;
+        chatbot-websocket)
+            output_key="ChatbotWebSocketLambdaArn"
+            ;;
+        *)
+            output_key="PatientsLambdaArn"
+            ;;
+    esac
+    
+    # Get Lambda function ARN
+    local lambda_arn=$(aws --endpoint-url=http://localhost:4566 cloudformation describe-stacks \
+        --stack-name TelehealthBackend-dev \
+        --query "Stacks[0].Outputs[?OutputKey==\`$output_key\`].OutputValue" \
+        --output text 2>/dev/null)
+    
+    if [[ -z "$lambda_arn" || "$lambda_arn" == "None" ]]; then
+        # Fallback to patients Lambda if specific service not found
+        lambda_arn=$(aws --endpoint-url=http://localhost:4566 cloudformation describe-stacks \
+            --stack-name TelehealthBackend-dev \
+            --query 'Stacks[0].Outputs[?OutputKey==`PatientsLambdaArn`].OutputValue' \
+            --output text 2>/dev/null)
+    fi
+    
+    if [[ -z "$lambda_arn" || "$lambda_arn" == "None" ]]; then
+        return 1
+    fi
+    
+    echo "$lambda_arn" | cut -d':' -f7
+}
+
 # Function to test an endpoint
 test_endpoint() {
     local path=""
     local method="GET"
     local body=""
     local token=""
+    local service=""
     
     while [[ $# -gt 0 ]]; do
         case $1 in
@@ -193,6 +298,10 @@ test_endpoint() {
                 token="$2"
                 shift 2
                 ;;
+            --service)
+                service="$2"
+                shift 2
+                ;;
             *)
                 print_error "Unknown option: $1"
                 return 1
@@ -202,24 +311,21 @@ test_endpoint() {
     
     if [[ -z "$path" ]]; then
         print_error "Path is required"
-        echo "Usage: $0 test-endpoint --path '/auth/signup' [--method POST] [--body '{}'] [--token 'jwt-token']"
+        echo "Usage: $0 test-endpoint --path '/auth/signup' [--method POST] [--body '{}'] [--token 'jwt-token'] [--service 'patients']"
         return 1
     fi
     
     print_status "Testing endpoint: $method $path"
     
     # Get Lambda function name
-    local lambda_arn=$(aws --endpoint-url=http://localhost:4566 cloudformation describe-stacks \
-        --stack-name TelehealthBackend-dev \
-        --query 'Stacks[0].Outputs[?OutputKey==`PatientsLambdaArn`].OutputValue' \
-        --output text 2>/dev/null)
+    local function_name=$(get_lambda_function "$path" "$service")
     
-    if [[ -z "$lambda_arn" || "$lambda_arn" == "None" ]]; then
-        print_error "Could not find Lambda function. Is the stack deployed?"
+    if [[ -z "$function_name" ]]; then
+        print_error "Could not find Lambda function for path: $path"
+        print_error "Is the stack deployed? Try running: $0 status"
         return 1
     fi
     
-    local function_name=$(echo "$lambda_arn" | cut -d':' -f7)
     print_status "Using Lambda function: $function_name"
     
     # Create test event
@@ -288,6 +394,68 @@ EOF
     fi
 }
 
+# Function to test normalized schema endpoints with sample data
+test_normalized() {
+    local path=""
+    local method="GET"
+    local sample_data=""
+    
+    while [[ $# -gt 0 ]]; do
+        case $1 in
+            --path)
+                path="$2"
+                shift 2
+                ;;
+            --method)
+                method="$2"
+                shift 2
+                ;;
+            *)
+                print_error "Unknown option: $1"
+                return 1
+                ;;
+        esac
+    done
+    
+    if [[ -z "$path" ]]; then
+        print_error "Path is required"
+        echo "Usage: $0 test-normalized --path '/doctors/basic' [--method GET]"
+        return 1
+    fi
+    
+    # Generate sample data based on path and method
+    case "$path" in
+        "/doctors/basic")
+            if [[ "$method" == "POST" ]]; then
+                sample_data='{"name":"Dr. Test User","title":"Clinical Psychologist","location":"New York, NY","rating":4.5,"yearsExperience":8,"imagePath":"public/images/test-doctor.png"}'
+            fi
+            ;;
+        "/doctors/profile")
+            if [[ "$method" == "POST" ]]; then
+                sample_data='{"doctorId":"test-doctor-123","educationalQualification":"PhD Clinical Psychology, Harvard University","specialties":["anxiety","depression","cognitive therapy"],"bio":"Test doctor biography","profileImagePath":"public/images/test-profile.png"}'
+            fi
+            ;;
+        "/doctors/services")
+            if [[ "$method" == "POST" ]]; then
+                sample_data='{"doctorId":"test-doctor-123","type":"video","pricePerHour":12000,"displayName":"Video Consultation","description":"High-quality video consultation","duration":60,"iconPath":"public/images/videocam.svg"}'
+            fi
+            ;;
+        "/doctors/availability")
+            if [[ "$method" == "POST" ]]; then
+                sample_data='{"doctorId":"test-doctor-123","availableDays":["Monday","Tuesday","Wednesday","Thursday","Friday"],"workStartTime":"09:00 AM","workEndTime":"05:00 PM","timezone":"America/New_York"}'
+            fi
+            ;;
+    esac
+    
+    print_status "Testing normalized endpoint: $method $path"
+    if [[ -n "$sample_data" ]]; then
+        print_status "Using sample data for testing"
+        test_endpoint --path "$path" --method "$method" --body "$sample_data"
+    else
+        test_endpoint --path "$path" --method "$method"
+    fi
+}
+
 # Function for quick deploy
 quick_deploy() {
     print_status "Starting quick deployment..."
@@ -350,6 +518,74 @@ show_logs() {
     else
         docker-compose logs --tail=50 localstack
     fi
+}
+
+# Function to list all available API endpoints
+list_apis() {
+    print_status "Available API Endpoints:"
+    echo
+    
+    echo "📋 Legacy APIs:"
+    echo "  GET    /auth/signup"
+    echo "  POST   /auth/signup"
+    echo "  GET    /auth/login"
+    echo "  POST   /auth/login"
+    echo "  GET    /patients"
+    echo "  POST   /patients"
+    echo "  GET    /patients/{id}"
+    echo "  PUT    /patients/{id}"
+    echo "  DELETE /patients/{id}"
+    echo
+    
+    echo "🏥 Normalized Doctor APIs:"
+    echo "  Basic Information (doctor-basic-info):"
+    echo "    GET    /doctors/basic"
+    echo "    POST   /doctors/basic"
+    echo "    GET    /doctors/basic/{id}"
+    echo "    PUT    /doctors/basic/{id}"
+    echo "    DELETE /doctors/basic/{id}"
+    echo
+    echo "  Doctor Profiles (doctor-profile):"
+    echo "    GET    /doctors/profile"
+    echo "    POST   /doctors/profile"
+    echo "    GET    /doctors/profile/{doctorId}"
+    echo "    PUT    /doctors/profile/{doctorId}"
+    echo "    DELETE /doctors/profile/{doctorId}"
+    echo
+    echo "  Consultation Services (consultation-services):"
+    echo "    GET    /doctors/services"
+    echo "    POST   /doctors/services"
+    echo "    GET    /doctors/services/{doctorId}"
+    echo "    PUT    /doctors/services/{doctorId}"
+    echo "    DELETE /doctors/services/{doctorId}"
+    echo
+    echo "  Doctor Availability (doctor-availability):"
+    echo "    GET    /doctors/availability"
+    echo "    POST   /doctors/availability"
+    echo "    GET    /doctors/availability/{doctorId}"
+    echo "    PUT    /doctors/availability/{doctorId}"
+    echo "    DELETE /doctors/availability/{doctorId}"
+    echo
+    
+    echo "📅 Appointment APIs:"
+    echo "  GET    /appointments"
+    echo "  POST   /appointments"
+    echo "  GET    /appointments/{id}"
+    echo "  PUT    /appointments/{id}"
+    echo "  DELETE /appointments/{id}"
+    echo
+    
+    echo "🤖 Chatbot APIs:"
+    echo "  POST   /chatbot/message"
+    echo "  GET    /chatbot/history/{sessionId}"
+    echo "  WebSocket: /chatbot/connect"
+    echo
+    
+    echo "🔗 API Explorer URLs:"
+    echo "  Legacy:     http://localhost:8080/api-explorer.html"
+    echo "  Normalized: http://localhost:8080/api-explorer-normalized.html"
+    echo "  AWS:        http://localhost:8080/api-explorer-aws.html"
+    echo
 }
 
 # Function to show deployment status
@@ -417,6 +653,10 @@ main() {
             shift
             test_endpoint "$@"
             ;;
+        test-normalized)
+            shift
+            test_normalized "$@"
+            ;;
         quick-deploy)
             quick_deploy
             ;;
@@ -426,6 +666,9 @@ main() {
         logs)
             shift
             show_logs "$@"
+            ;;
+        list-apis)
+            list_apis
             ;;
         status)
             show_status

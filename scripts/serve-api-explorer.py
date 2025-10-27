@@ -129,8 +129,15 @@ class CORSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 api_gateway_url = f'{base_url}{api_path}'
                 print(f"[AWS PROXY] Forwarding {self.command} {api_path} to {api_gateway_url}")
             else:
-                # Forward to LocalStack API Gateway
-                api_gateway_url = f'https://unknown.execute-api.localhost.localstack.cloud:4566{api_path}'
+                # For local requests, use Lambda direct invocation instead of API Gateway
+                # Map API paths to Lambda function names
+                function_name = self.get_lambda_function_name(api_path)
+                if function_name:
+                    print(f"[LOCAL PROXY] Forwarding {self.command} {api_path} to Lambda function {function_name}")
+                    return self.handle_lambda_invocation(function_name, api_path, post_data)
+                else:
+                    # Fallback to API Gateway for unmapped paths
+                    api_gateway_url = f'https://unknown.execute-api.localhost.localstack.cloud:4566{api_path}'
             
             # Prepare headers
             headers = {}
@@ -178,6 +185,166 @@ class CORSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(json.dumps(error_response).encode())
 
+    def get_lambda_function_name(self, api_path):
+        """Map API paths to Lambda function names"""
+        # Map API paths to their corresponding Lambda functions
+        path_mappings = {
+            '/doctors/basic': 'TelehealthBackend-dev-DoctorBasicInfoLambda9BD-d9c43585',
+            '/doctors/profile': 'TelehealthBackend-dev-DoctorProfileLambda18960-c8c62d8a',
+            '/doctors/services': 'TelehealthBackend-dev-ConsultationServicesLamb-724dc45a',
+            '/doctors/availability': 'TelehealthBackend-dev-DoctorAvailabilityLambda-ef45bdc7',
+            '/doctors/aggregated': 'TelehealthBackend-dev-DoctorAggregationLambdaF-f18f36fd',
+            '/doctors': 'TelehealthBackend-dev-DoctorsLambda94A0C7B8-dbec77cd',
+            '/patients': 'TelehealthBackend-dev-PatientsLambda',
+            '/appointments': 'TelehealthBackend-dev-AppointmentsLambda',
+            '/chatbot/message': 'TelehealthBackend-dev-ChatbotLambda',
+        }
+        
+        # Check for exact matches first
+        if api_path in path_mappings:
+            return path_mappings[api_path]
+        
+        # Special handling for backward compatibility endpoint /doctors/{doctorId}/complete
+        if api_path.startswith('/doctors/') and api_path.endswith('/complete'):
+            return 'TelehealthBackend-dev-DoctorAggregationLambdaF-f18f36fd'
+        
+        # Check for path patterns with IDs
+        for pattern, function_name in path_mappings.items():
+            if api_path.startswith(pattern + '/'):
+                return function_name
+        
+        return None
+
+    def handle_lambda_invocation(self, function_name, api_path, post_data):
+        """Handle direct Lambda invocation"""
+        try:
+            # Create API Gateway event structure (v2 format)
+            event = {
+                'version': '2.0',
+                'routeKey': f'{self.command} {api_path}',
+                'rawPath': api_path,
+                'rawQueryString': self.extract_raw_query_string(),
+                'headers': dict(self.headers),
+                'queryStringParameters': self.extract_query_parameters(),
+                'pathParameters': self.extract_path_parameters(api_path),
+                'body': post_data.decode('utf-8') if post_data else None,
+                'isBase64Encoded': False,
+                'requestContext': {
+                    'accountId': '123456789012',
+                    'apiId': 'local-api',
+                    'domainName': 'localhost',
+                    'domainPrefix': 'local',
+                    'http': {
+                        'method': self.command,
+                        'path': api_path,
+                        'protocol': 'HTTP/1.1',
+                        'sourceIp': '127.0.0.1',
+                        'userAgent': self.headers.get('User-Agent', 'curl/7.0')
+                    },
+                    'requestId': 'local-request-id',
+                    'routeKey': f'{self.command} {api_path}',
+                    'stage': 'dev',
+                    'time': '01/Jan/2023:00:00:00 +0000',
+                    'timeEpoch': 1672531200000
+                }
+            }
+            
+            # Forward to LocalStack Lambda API
+            localstack_url = f'http://localhost:4566/2015-03-31/functions/{function_name}/invocations'
+            
+            req = urllib.request.Request(
+                localstack_url,
+                data=json.dumps(event).encode('utf-8'),
+                headers={'Content-Type': 'application/json'}
+            )
+            
+            with urllib.request.urlopen(req) as response:
+                result = json.loads(response.read().decode('utf-8'))
+                
+            # Extract response from Lambda result
+            if isinstance(result, dict) and 'statusCode' in result:
+                status_code = result.get('statusCode', 200)
+                headers = result.get('headers', {})
+                body = result.get('body', '{}')
+                
+                # Send response back to browser
+                self.send_response(status_code)
+                for header_name, header_value in headers.items():
+                    self.send_header(header_name, header_value)
+                self.end_headers()
+                
+                if isinstance(body, str):
+                    self.wfile.write(body.encode('utf-8'))
+                else:
+                    self.wfile.write(json.dumps(body).encode('utf-8'))
+            else:
+                # Fallback for unexpected response format
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(json.dumps(result).encode('utf-8'))
+                
+        except HTTPError as e:
+            error_response = {
+                'errorMessage': f'Lambda invocation failed: {e.code} {e.reason}',
+                'errorType': 'LambdaInvocationError'
+            }
+            self.send_response(e.code)
+            self.send_header('Content-Type', 'application/json')
+            self.end_headers()
+            self.wfile.write(json.dumps(error_response).encode())
+            
+        except Exception as e:
+            error_response = {
+                'errorMessage': f'Lambda proxy error: {str(e)}',
+                'errorType': 'LambdaProxyError'
+            }
+            self.send_response(500)
+            self.send_header('Content-Type', 'application/json')
+            self.end_headers()
+            self.wfile.write(json.dumps(error_response).encode())
+
+    def extract_path_parameters(self, api_path):
+        """Extract path parameters from the API path"""
+        # Simple implementation - can be enhanced for more complex patterns
+        path_parts = api_path.strip('/').split('/')
+        
+        # Handle /doctors/{doctorId}/complete pattern
+        if (len(path_parts) >= 3 and 
+            path_parts[0] == 'doctors' and 
+            path_parts[2] == 'complete'):
+            return {'doctorId': path_parts[1]}
+        
+        # Handle other /doctors/{doctorId} patterns
+        if (len(path_parts) >= 2 and 
+            path_parts[0] == 'doctors' and 
+            path_parts[1] not in ['basic', 'profile', 'services', 'availability', 'aggregated']):
+            return {'doctorId': path_parts[1]}
+        
+        # Handle /doctors/aggregated/{doctorId} pattern
+        if (len(path_parts) >= 3 and 
+            path_parts[0] == 'doctors' and 
+            path_parts[1] == 'aggregated'):
+            return {'doctorId': path_parts[2]}
+        
+        # Generic fallback for paths like /doctors/basic/123
+        if len(path_parts) >= 3:
+            return {'id': path_parts[-1]}
+        
+        return None
+
+    def extract_query_parameters(self):
+        """Extract query parameters from the request"""
+        parsed_url = urllib.parse.urlparse(self.path)
+        if parsed_url.query:
+            return dict(urllib.parse.parse_qsl(parsed_url.query))
+        return None
+
+    def extract_raw_query_string(self):
+        """Extract raw query string from the request"""
+        parsed_url = urllib.parse.urlparse(self.path)
+        return parsed_url.query or ''
+
 def find_available_port(start_port=8080, max_attempts=10):
     """Find an available port starting from start_port"""
     import socket
@@ -207,7 +374,8 @@ def main():
         with socketserver.TCPServer(("", PORT), CORSHTTPRequestHandler) as httpd:
             print(f"🚀 API Explorer server running at http://localhost:{PORT}")
             print(f"📁 Serving files from: {os.getcwd()}")
-            print(f"🔗 Local Development: http://localhost:{PORT}/api-explorer.html")
+            print(f"🔗 Legacy API Explorer: http://localhost:{PORT}/api-explorer.html")
+            print(f"🔗 Normalized Schema: http://localhost:{PORT}/api-explorer-normalized.html")
             print(f"🔗 AWS Production: http://localhost:{PORT}/api-explorer-aws.html")
             print("Press Ctrl+C to stop the server")
             

@@ -74,25 +74,48 @@ check_localstack() {
     print_status "Checking LocalStack status..."
     
     if ! curl -s http://localhost:4566/_localstack/health >/dev/null 2>&1; then
-        print_error "LocalStack is not running or not accessible"
+        print_warning "LocalStack is not running or not accessible"
         print_status "Starting LocalStack with docker-compose..."
         
         if [ -f "docker-compose.yml" ]; then
+            # Start LocalStack in detached mode
+            print_status "Running: docker-compose up -d"
             docker-compose up -d
-            sleep 10  # Wait for LocalStack to start
             
-            # Check again
+            # Wait for LocalStack to be ready with better feedback
+            print_status "Waiting for LocalStack to be ready..."
+            local max_attempts=30
+            local attempt=1
+            
+            while [ $attempt -le $max_attempts ]; do
+                if curl -s http://localhost:4566/_localstack/health >/dev/null 2>&1; then
+                    print_success "LocalStack is ready!"
+                    break
+                fi
+                
+                printf "."
+                sleep 2
+                attempt=$((attempt + 1))
+            done
+            
+            echo  # New line after dots
+            
+            # Final check
             if ! curl -s http://localhost:4566/_localstack/health >/dev/null 2>&1; then
-                print_error "Failed to start LocalStack"
+                print_error "Failed to start LocalStack after $max_attempts attempts"
+                print_error "Please check docker-compose logs for more details:"
+                print_error "  docker-compose logs localstack"
                 exit 1
             fi
         else
-            print_error "docker-compose.yml not found. Please ensure LocalStack is running."
+            print_error "docker-compose.yml not found in current directory"
+            print_error "Please ensure you're running this script from the project root"
+            print_error "or start LocalStack manually: docker run --rm -it -p 4566:4566 localstack/localstack"
             exit 1
         fi
     fi
     
-    print_success "LocalStack is running"
+    print_success "LocalStack is running and healthy"
 }
 
 # Function to build Lambda functions
@@ -245,31 +268,70 @@ test_api_health() {
 update_api_explorer() {
     print_status "Updating API explorer configuration..."
     
-    # Get the correct Lambda function name from stack outputs
-    local lambda_arn=$(aws --endpoint-url=http://localhost:4566 cloudformation describe-stacks \
+    # Get all Lambda function ARNs from stack outputs
+    local patients_arn=$(aws --endpoint-url=http://localhost:4566 cloudformation describe-stacks \
         --stack-name TelehealthBackend-dev \
         --query 'Stacks[0].Outputs[?OutputKey==`PatientsLambdaArn`].OutputValue' \
         --output text 2>/dev/null)
     
-    if [ -n "$lambda_arn" ] && [ "$lambda_arn" != "None" ]; then
-        local function_name=$(echo "$lambda_arn" | cut -d':' -f7)
-        print_status "Updating API explorer with Lambda function: $function_name"
+    local doctors_arn=$(aws --endpoint-url=http://localhost:4566 cloudformation describe-stacks \
+        --stack-name TelehealthBackend-dev \
+        --query 'Stacks[0].Outputs[?OutputKey==`DoctorsLambdaArn`].OutputValue' \
+        --output text 2>/dev/null)
+    
+    local appointments_arn=$(aws --endpoint-url=http://localhost:4566 cloudformation describe-stacks \
+        --stack-name TelehealthBackend-dev \
+        --query 'Stacks[0].Outputs[?OutputKey==`AppointmentsLambdaArn`].OutputValue' \
+        --output text 2>/dev/null)
+    
+    # Extract function names from ARNs
+    local patients_function=""
+    local doctors_function=""
+    local appointments_function=""
+    
+    if [ -n "$patients_arn" ] && [ "$patients_arn" != "None" ]; then
+        patients_function=$(echo "$patients_arn" | cut -d':' -f7)
+    fi
+    
+    if [ -n "$doctors_arn" ] && [ "$doctors_arn" != "None" ]; then
+        doctors_function=$(echo "$doctors_arn" | cut -d':' -f7)
+    fi
+    
+    if [ -n "$appointments_arn" ] && [ "$appointments_arn" != "None" ]; then
+        appointments_function=$(echo "$appointments_arn" | cut -d':' -f7)
+    fi
+    
+    # Update the normalized API explorer HTML file
+    if [ -f "api-explorer-normalized.html" ]; then
+        # Create a backup
+        cp api-explorer-normalized.html api-explorer-normalized.html.bak
         
-        # Update the API explorer HTML file with the correct function name
-        if [ -f "api-explorer.html" ]; then
-            # Create a backup
-            cp api-explorer.html api-explorer.html.bak
-            
-            # Update the function name in the JavaScript
-            sed -i.tmp "s/const LAMBDA_FUNCTION = '[^']*'/const LAMBDA_FUNCTION = '$function_name'/" api-explorer.html
-            rm -f api-explorer.html.tmp
-            
-            print_success "API explorer updated with correct Lambda function name"
-        else
-            print_warning "API explorer HTML file not found"
+        print_status "Updating API explorer with Lambda functions:"
+        if [ -n "$patients_function" ]; then
+            print_status "  - Patients: $patients_function"
+            sed -i.tmp "s/const PATIENTS_LAMBDA_FUNCTION = '[^']*'/const PATIENTS_LAMBDA_FUNCTION = '$patients_function'/" api-explorer-normalized.html
         fi
+        
+        if [ -n "$doctors_function" ]; then
+            print_status "  - Doctors: $doctors_function"
+            sed -i.tmp "s/const DOCTORS_LAMBDA_FUNCTION = '[^']*'/const DOCTORS_LAMBDA_FUNCTION = '$doctors_function'/" api-explorer-normalized.html
+        fi
+        
+        if [ -n "$appointments_function" ]; then
+            print_status "  - Appointments: $appointments_function"
+            sed -i.tmp "s/const APPOINTMENTS_LAMBDA_FUNCTION = '[^']*'/const APPOINTMENTS_LAMBDA_FUNCTION = '$appointments_function'/" api-explorer-normalized.html
+        fi
+        
+        # Update API configuration to use local endpoints
+        sed -i.tmp "s|const API_BASE_URL = '[^']*'|const API_BASE_URL = 'http://localhost:8080'|" api-explorer-normalized.html
+        sed -i.tmp "s|const PROXY_ENDPOINT = '[^']*'|const PROXY_ENDPOINT = '/api-proxy'|" api-explorer-normalized.html
+        
+        # Clean up temporary files
+        rm -f api-explorer-normalized.html.tmp
+        
+        print_success "API explorer updated with correct Lambda function names and local endpoints"
     else
-        print_warning "Could not retrieve Lambda function name for API explorer update"
+        print_warning "api-explorer-normalized.html file not found"
     fi
 }
 
@@ -292,7 +354,7 @@ start_api_explorer() {
         
         # Check if server started successfully
         if curl -s http://localhost:8080 >/dev/null 2>&1; then
-            print_success "API explorer server started at http://localhost:8080/api-explorer.html"
+            print_success "API explorer server started at http://localhost:8080/api-explorer-normalized.html"
             print_status "Server PID: $server_pid"
         else
             print_error "Failed to start API explorer server"
@@ -313,7 +375,7 @@ show_summary() {
     print_success "✅ CDK stack deployed to LocalStack"
     print_success "✅ API explorer updated and running"
     echo
-    echo "🔗 API Explorer: http://localhost:8080/api-explorer.html"
+    echo "🔗 API Explorer: http://localhost:8080/api-explorer-normalized.html"
     echo "🔗 LocalStack Dashboard: http://localhost:4566"
     echo
     echo "Stack Outputs:"

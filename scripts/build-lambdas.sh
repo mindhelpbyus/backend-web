@@ -65,5 +65,16 @@ fi
 popd > /dev/null
 echo "Chatbot-websocket lambda build complete."
 
+echo "Building consultation-services lambda..."
+pushd "$ROOT_DIR/src/lambdas/consultation-services" > /dev/null
+# Use root node_modules for TypeScript compilation
+PATH="$ROOT_DIR/node_modules/.bin:$PATH" npm run build
+if [ ! -d "dist" ]; then
+  echo "consultation-services dist not generated"
+  exit 1
+fi
+popd > /dev/null
+echo "Consultation-services lambda build complete."
+
 echo "All lambda builds complete."
 echo "Note: Dependencies will be bundled by CDK during deployment."
