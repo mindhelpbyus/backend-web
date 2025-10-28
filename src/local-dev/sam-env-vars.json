@@ -1,0 +1,23 @@
+{
+  "Parameters": {
+    "NODE_ENV": "local",
+    "DYNAMODB_ENDPOINT": "http://host.docker.internal:8000",
+    "AWS_REGION": "us-east-1",
+    "AWS_ACCESS_KEY_ID": "local",
+    "AWS_SECRET_ACCESS_KEY": "local",
+    "LOG_LEVEL": "debug",
+    "DOCTORS_TABLE": "doctors-local",
+    "PATIENTS_TABLE": "patients-local",
+    "APPOINTMENTS_TABLE": "appointments-local",
+    "DOCTOR_BASIC_INFO_TABLE": "doctor-basic-info-local",
+    "DOCTOR_PROFILE_TABLE": "doctor-profile-local",
+    "CONSULTATION_SERVICES_TABLE": "consultation-services-local",
+    "DOCTOR_AVAILABILITY_TABLE": "doctor-availability-local",
+    "LAMBDA_TIMEOUT": "30",
+    "LAMBDA_MEMORY_SIZE": "512",
+    "REQUEST_TIMEOUT": "30000",
+    "MAX_REQUEST_SIZE": "1mb",
+    "ENABLE_DETAILED_ERRORS": "true",
+    "ENABLE_STACK_TRACES": "true"
+  }
+}

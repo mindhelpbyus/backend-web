@@ -1,0 +1,3112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Healthcare API Explorer - Local Development</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            position: relative;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .dev-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #28a745;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        /* Environment Toggle Section */
+        .environment-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .environment-controls {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .environment-toggle {
+            display: inline-flex;
+            background: #e9ecef;
+            border-radius: 25px;
+            padding: 4px;
+        }
+
+        .env-btn {
+            padding: 8px 20px;
+            border: none;
+            background: transparent;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .env-btn.active {
+            background: #4facfe;
+            color: white;
+        }
+
+        .env-btn.local {
+            background: #28a745;
+        }
+
+        .env-btn.aws {
+            background: #ff9500;
+        }
+
+        .api-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #dc3545;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.online {
+            background: #28a745;
+        }
+
+        .status-indicator.checking {
+            background: #ffc107;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        /* Schema Toggle */
+        .schema-toggle {
+            background: #f8f9fa;
+            padding: 15px;
+            border-bottom: 1px solid #e9ecef;
+            text-align: center;
+        }
+
+        .toggle-buttons {
+            display: inline-flex;
+            background: #e9ecef;
+            border-radius: 25px;
+            padding: 4px;
+        }
+
+        .toggle-btn {
+            padding: 8px 20px;
+            border: none;
+            background: transparent;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .toggle-btn.active {
+            background: #4facfe;
+            color: white;
+        }
+
+        /* Main Layout */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 300px 1fr 350px;
+            gap: 0;
+            min-height: 600px;
+        }
+
+        /* API List Sidebar */
+        .api-list {
+            background: #f8f9fa;
+            padding: 20px;
+            border-right: 1px solid #e9ecef;
+            overflow-y: auto;
+            max-height: 80vh;
+        }
+
+        .api-section {
+            margin-bottom: 30px;
+        }
+
+        .api-section h3 {
+            color: #495057;
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #dee2e6;
+        }
+
+        .api-item {
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .api-item:hover {
+            border-color: #4facfe;
+            box-shadow: 0 4px 12px rgba(79, 172, 254, 0.15);
+        }
+
+        .api-item.active {
+            border-color: #4facfe;
+            background: #e3f2fd;
+        }
+
+        .api-header {
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .method-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            color: white;
+        }
+
+        .method-get { background: #28a745; }
+        .method-post { background: #007bff; }
+        .method-put { background: #ffc107; color: #212529; }
+        .method-delete { background: #dc3545; }
+
+        .api-path {
+            font-family: monospace;
+            font-weight: 500;
+            color: #495057;
+        }
+
+        .api-description {
+            font-size: 14px;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+
+        /* Test Panel */
+        .test-panel {
+            padding: 20px;
+            overflow-y: auto;
+            max-height: 80vh;
+        }
+
+        .test-form {
+            display: none;
+        }
+
+        .test-form.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ced4da;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #4facfe;
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.1);
+        }
+
+        .form-group textarea {
+            height: 120px;
+            font-family: monospace;
+            resize: vertical;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(79, 172, 254, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary { background: #6c757d; }
+        .btn-success { background: #28a745; }
+        .btn-danger { background: #dc3545; }
+
+        /* Development Sidebar */
+        .dev-sidebar {
+            background: #f8f9fa;
+            border-left: 1px solid #e9ecef;
+            padding: 20px;
+            overflow-y: auto;
+            max-height: 80vh;
+        }
+
+        .dev-section {
+            margin-bottom: 25px;
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            border: 1px solid #dee2e6;
+        }
+
+        .dev-section h4 {
+            color: #495057;
+            margin-bottom: 15px;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dev-section-icon {
+            font-size: 18px;
+        }
+
+        /* Hot Swap Status */
+        .hot-swap-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .hot-swap-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #dc3545;
+        }
+
+        .hot-swap-indicator.ready {
+            background: #28a745;
+        }
+
+        .hot-swap-indicator.building {
+            background: #ffc107;
+            animation: pulse 1s infinite;
+        }
+
+        /* Build Status */
+        .build-status {
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        .build-log {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 4px;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 150px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+
+        /* Test Data Management */
+        .test-data-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .test-data-btn {
+            padding: 8px 16px;
+            font-size: 14px;
+            border-radius: 4px;
+        }
+
+        /* Response Section */
+        .response-section {
+            margin-top: 30px;
+        }
+
+        .response-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status-success { background: #d4edda; color: #155724; }
+        .status-error { background: #f8d7da; color: #721c24; }
+        .status-info { background: #d1ecf1; color: #0c5460; }
+
+        .response-content {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 6px;
+            padding: 15px;
+            font-family: monospace;
+            font-size: 13px;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #4facfe;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .placeholder-text {
+            text-align: center;
+            color: #6c757d;
+            padding: 60px 20px;
+        }
+
+        .placeholder-text h3 {
+            margin-bottom: 10px;
+        }
+
+        .schema-section {
+            display: none;
+        }
+
+        .schema-section.active {
+            display: block;
+        }
+
+        .new-badge {
+            background: #28a745;
+            color: white;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 10px;
+            margin-left: 8px;
+        }
+
+        /* Auth Section */
+        .auth-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .auth-controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .token-display {
+            flex: 1;
+            min-width: 300px;
+        }
+
+        .token-display input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+
+        /* Log Viewer Styles */
+        .log-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .log-controls select {
+            flex: 1;
+            padding: 6px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .log-viewer {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            border: 1px solid #e9ecef;
+            border-radius: 4px;
+            padding: 10px;
+            height: 200px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+            line-height: 1.4;
+        }
+
+        .log-entry {
+            margin-bottom: 2px;
+            word-wrap: break-word;
+        }
+
+        .log-entry.debug { color: #9cdcfe; }
+        .log-entry.info { color: #d4d4d4; }
+        .log-entry.warn { color: #dcdcaa; }
+        .log-entry.error { color: #f48771; }
+
+        .log-timestamp {
+            color: #808080;
+            font-size: 10px;
+        }
+
+        .log-source {
+            color: #4ec9b0;
+            font-weight: bold;
+        }
+
+        .log-actions {
+            display: flex;
+            gap: 5px;
+            margin-top: 10px;
+        }
+
+        .log-actions button {
+            flex: 1;
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        /* Performance Metrics Styles */
+        .metric-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px 0;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 14px;
+        }
+
+        .metric-item:last-child {
+            border-bottom: none;
+        }
+
+        .metric-label {
+            color: #666;
+        }
+
+        .metric-value {
+            font-weight: bold;
+            color: #333;
+        }
+
+        /* History Controls */
+        .history-controls {
+            display: flex;
+            gap: 5px;
+            margin-top: 10px;
+        }
+
+        .history-controls button {
+            flex: 1;
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        /* Modal Styles for Dashboards */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 5% auto;
+            padding: 20px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 1200px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #666;
+        }
+
+        .modal-close:hover {
+            color: #333;
+        }
+
+        /* Dashboard Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .dashboard-card {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .dashboard-card h5 {
+            margin-bottom: 15px;
+            color: #495057;
+        }
+
+        .chart-container {
+            height: 200px;
+            background: white;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            font-style: italic;
+        }
+
+        /* Request History Table */
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .history-table th,
+        .history-table td {
+            padding: 8px 12px;
+            text-align: left;
+            border-bottom: 1px solid #e9ecef;
+            font-size: 14px;
+        }
+
+        .history-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .history-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .status-code {
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status-code.success { background: #d4edda; color: #155724; }
+        .status-code.error { background: #f8d7da; color: #721c24; }
+        .status-code.warning { background: #fff3cd; color: #856404; }
+
+        .history-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .history-actions button {
+            padding: 4px 8px;
+            font-size: 12px;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        .btn-replay {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-duplicate {
+            background: #17a2b8;
+            color: white;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1200px) {
+            .main-layout {
+                grid-template-columns: 250px 1fr 300px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+            }
+            
+            .dev-sidebar {
+                border-left: none;
+                border-top: 1px solid #e9ecef;
+            }
+            
+            .auth-controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .environment-section {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .modal-content {
+                width: 95%;
+                margin: 2% auto;
+                max-height: 95vh;
+            }
+
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="dev-badge">LOCAL DEV</div>
+            <h1>🏥 Healthcare API Explorer</h1>
+            <p>Local Development Environment - Enhanced with Hot-Swap & Real-time Monitoring</p>
+        </div>
+
+        <!-- Environment Selection -->
+        <div class="environment-section">
+            <div class="environment-controls">
+                <label for="environment-select">Environment:</label>
+                <div class="environment-toggle">
+                    <button class="env-btn local active" onclick="switchEnvironment('local')">Local</button>
+                    <button class="env-btn aws" onclick="switchEnvironment('aws')">AWS</button>
+                </div>
+            </div>
+            <div class="api-status">
+                <span class="status-indicator" id="api-status-indicator"></span>
+                <span id="api-status-text">Checking API status...</span>
+                <button class="btn btn-secondary" onclick="checkAPIStatus()" style="padding: 6px 12px; font-size: 14px;">Refresh</button>
+            </div>
+        </div>
+
+        <div class="schema-toggle">
+            <div class="toggle-buttons">
+                <button class="toggle-btn active" onclick="switchSchema('legacy')">Legacy Schema</button>
+                <button class="toggle-btn" onclick="switchSchema('normalized')">Normalized Schema <span class="new-badge">NEW</span></button>
+            </div>
+        </div>
+
+        <div class="auth-section">
+            <div class="auth-controls">
+                <div class="token-display">
+                    <label for="authToken">Authentication Token:</label>
+                    <input type="text" id="authToken" placeholder="Token will appear here after login/signup" readonly>
+                </div>
+                <button class="btn btn-success" onclick="quickSignup()">Quick Signup</button>
+                <button class="btn btn-secondary" onclick="clearToken()">Clear Token</button>
+            </div>
+        </div>
+
+        <div class="main-layout">
+            <!-- API List Sidebar -->
+            <div class="api-list">
+                <!-- Legacy Schema Section -->
+                <div id="legacy-schema" class="schema-section active">
+                    <div class="api-section">
+                        <h3>🔐 Authentication</h3>
+                        <div class="api-item" onclick="selectAPI('signup')">
+                            <div class="api-header">
+                                <span class="method-badge method-post">POST</span>
+                                <div>
+                                    <div class="api-path">/auth/signup</div>
+                                    <div class="api-description">Create a new user account</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="api-item" onclick="selectAPI('login')">
+                            <div class="api-header">
+                                <span class="method-badge method-post">POST</span>
+                                <div>
+                                    <div class="api-path">/auth/login</div>
+                                    <div class="api-description">Login with existing credentials</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="api-section">
+                        <h3>👨‍⚕️ Legacy Doctor Management</h3>
+                        <div class="api-item" onclick="selectAPI('getDoctors')">
+                            <div class="api-header">
+                                <span class="method-badge method-get">GET</span>
+                                <div>
+                                    <div class="api-path">/doctors</div>
+                                    <div class="api-description">Get all doctors (legacy format)</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="api-item" onclick="selectAPI('getDoctorById')">
+                            <div class="api-header">
+                                <span class="method-badge method-get">GET</span>
+                                <div>
+                                    <div class="api-path">/doctors/{doctorId}</div>
+                                    <div class="api-description">Get doctor by ID (legacy format)</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Normalized Schema Section -->
+                <div id="normalized-schema" class="schema-section">
+                    <div class="api-section">
+                        <h3>👨‍⚕️ Doctor Basic Information</h3>
+                        <div class="api-item" onclick="selectAPI('createDoctorBasic')">
+                            <div class="api-header">
+                                <span class="method-badge method-post">POST</span>
+                                <div>
+                                    <div class="api-path">/doctors/basic</div>
+                                    <div class="api-description">Create doctor basic information</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="api-item" onclick="selectAPI('getDoctorsBasic')">
+                            <div class="api-header">
+                                <span class="method-badge method-get">GET</span>
+                                <div>
+                                    <div class="api-path">/doctors/basic</div>
+                                    <div class="api-description">Get all doctors basic information</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Test Panel -->
+            <div class="test-panel">
+                <div class="placeholder-text">
+                    <h3>👈 Select an API endpoint</h3>
+                    <p>Choose an API from the left panel to start testing</p>
+                </div>
+
+                <!-- Authentication Forms -->
+                <div id="signup-form" class="test-form">
+                    <h2>🔐 User Signup</h2>
+                    <div class="form-group">
+                        <label for="signup-email">Email *</label>
+                        <input type="email" id="signup-email" placeholder="user@example.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="signup-password">Password *</label>
+                        <input type="password" id="signup-password" placeholder="Enter password" required>
+                    </div>
+                    <button class="btn" onclick="executeAPI('signup')">Create Account</button>
+                </div>
+
+                <div id="login-form" class="test-form">
+                    <h2>🔐 User Login</h2>
+                    <div class="form-group">
+                        <label for="login-email">Email *</label>
+                        <input type="email" id="login-email" placeholder="user@example.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">Password *</label>
+                        <input type="password" id="login-password" placeholder="Enter password" required>
+                    </div>
+                    <button class="btn" onclick="executeAPI('login')">Login</button>
+                </div>
+
+                <!-- Response Section -->
+                <div id="response-section" class="response-section" style="display: none;">
+                    <div class="response-header">
+                        <h3>Response</h3>
+                        <span id="status-badge" class="status-badge"></span>
+                        <span id="loading-indicator" class="loading" style="display: none;"></span>
+                    </div>
+                    <div id="response-content" class="response-content"></div>
+                </div>
+            </div>
+
+            <!-- Development Sidebar -->
+            <div class="dev-sidebar">
+                <!-- Hot Swap Status -->
+                <div class="dev-section">
+                    <h4><span class="dev-section-icon">🔥</span>Hot Swap Status</h4>
+                    <div class="hot-swap-status">
+                        <span class="hot-swap-indicator" id="hot-swap-indicator"></span>
+                        <span id="hot-swap-status-text">Ready</span>
+                    </div>
+                    <div class="build-status" id="build-status">
+                        Last build: Never
+                    </div>
+                    <button class="btn test-data-btn" onclick="triggerHotSwap()">Trigger Hot Swap</button>
+                </div>
+
+                <!-- Build Status -->
+                <div class="dev-section">
+                    <h4><span class="dev-section-icon">🔨</span>Build Status</h4>
+                    <div id="build-info">
+                        <div>Status: <span id="build-status-text">Idle</span></div>
+                        <div>Functions: <span id="build-functions-count">0</span></div>
+                        <div>Last Error: <span id="build-last-error">None</span></div>
+                    </div>
+                    <div class="build-log" id="build-log">No build logs available</div>
+                    <button class="btn test-data-btn" onclick="rebuildAll()">Rebuild All</button>
+                </div>
+
+                <!-- Test Data Management -->
+                <div class="dev-section">
+                    <h4><span class="dev-section-icon">🗃️</span>Test Data</h4>
+                    <div class="test-data-controls">
+                        <button class="btn test-data-btn btn-success" onclick="seedTestData('basic')">Seed Basic Data</button>
+                        <button class="btn test-data-btn btn-success" onclick="seedTestData('comprehensive')">Seed Comprehensive</button>
+                        <button class="btn test-data-btn btn-secondary" onclick="resetTestData()">Reset All Data</button>
+                        <button class="btn test-data-btn btn-secondary" onclick="validateTestData()">Validate Data</button>
+                    </div>
+                    <div id="test-data-status" style="margin-top: 10px; font-size: 14px;">
+                        Status: Ready
+                    </div>
+                </div>
+
+                <!-- API Health Monitor -->
+                <div class="dev-section">
+                    <h4><span class="dev-section-icon">💓</span>API Health</h4>
+                    <div id="api-health-status">
+                        <div>DynamoDB: <span id="dynamodb-status" class="status-indicator"></span></div>
+                        <div>Lambda Functions: <span id="lambda-status" class="status-indicator"></span></div>
+                        <div>Proxy Server: <span id="proxy-status" class="status-indicator"></span></div>
+                    </div>
+                    <button class="btn test-data-btn" onclick="runHealthCheck()">Run Health Check</button>
+                </div>
+
+                <!-- Real-time Logs -->
+                <div class="dev-section">
+                    <h4><span class="dev-section-icon">📋</span>Live Logs</h4>
+                    <div class="log-controls">
+                        <select id="log-level-filter" onchange="updateLogFilter()">
+                            <option value="">All Levels</option>
+                            <option value="debug">Debug</option>
+                            <option value="info">Info</option>
+                            <option value="warn">Warning</option>
+                            <option value="error">Error</option>
+                        </select>
+                        <select id="log-source-filter" onchange="updateLogFilter()">
+                            <option value="">All Sources</option>
+                            <option value="lambda">Lambda</option>
+                            <option value="proxy">Proxy</option>
+                            <option value="build">Build</option>
+                            <option value="dynamodb">DynamoDB</option>
+                        </select>
+                    </div>
+                    <div class="log-viewer" id="log-viewer">
+                        <div class="log-entry">No logs available</div>
+                    </div>
+                    <div class="log-actions">
+                        <button class="btn test-data-btn" onclick="clearLogs()">Clear Logs</button>
+                        <button class="btn test-data-btn" onclick="exportLogs()">Export Logs</button>
+                    </div>
+                </div>
+
+                <!-- Performance Metrics -->
+                <div class="dev-section">
+                    <h4><span class="dev-section-icon">📊</span>Performance</h4>
+                    <div id="performance-metrics">
+                        <div class="metric-item">
+                            <span class="metric-label">Avg Response Time:</span>
+                            <span id="avg-response-time">0ms</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Requests/min:</span>
+                            <span id="requests-per-minute">0</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Error Rate:</span>
+                            <span id="error-rate">0%</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Memory Usage:</span>
+                            <span id="memory-usage">0%</span>
+                        </div>
+                    </div>
+                    <button class="btn test-data-btn" onclick="showPerformanceDashboard()">View Dashboard</button>
+                </div>
+
+                <!-- Request History -->
+                <div class="dev-section">
+                    <h4><span class="dev-section-icon">🕒</span>Request History</h4>
+                    <div id="request-history-summary">
+                        <div>Total Requests: <span id="total-requests">0</span></div>
+                        <div>Recent Errors: <span id="recent-errors">0</span></div>
+                    </div>
+                    <div class="history-controls">
+                        <button class="btn test-data-btn" onclick="showRequestHistory()">View History</button>
+                        <button class="btn test-data-btn" onclick="exportRequestHistory()">Export</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let currentAPI = null;
+        let authToken = '';
+        let currentSchema = 'legacy';
+        let currentEnvironment = 'local';
+
+        // Environment Configuration
+        const environments = {
+            local: {
+                baseUrl: 'http://localhost:3001',
+                proxyEndpoint: '',
+                name: 'Local Development'
+            },
+            aws: {
+                baseUrl: window.location.origin,
+                proxyEndpoint: '/api-proxy',
+                name: 'AWS Production'
+            }
+        };
+
+        // Development features state
+        let hotSwapStatus = 'ready';
+        let buildStatus = 'idle';
+        let apiHealthStatus = {
+            dynamodb: 'unknown',
+            lambda: 'unknown',
+            proxy: 'unknown'
+        };
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Local Development API Explorer loaded');
+            
+            const savedToken = localStorage.getItem('authToken');
+            if (savedToken) {
+                authToken = savedToken;
+                document.getElementById('authToken').value = savedToken;
+            }
+            
+            // Initialize development features
+            initializeDevelopmentFeatures();
+            
+            // Start periodic health checks
+            startHealthMonitoring();
+            
+            // Check initial API status
+            checkAPIStatus();
+        });
+
+        // Environment switching
+        function switchEnvironment(env) {
+            console.log('Switching to environment:', env);
+            currentEnvironment = env;
+            
+            // Update environment buttons
+            document.querySelectorAll('.env-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            const activeBtn = document.querySelector(`.env-btn.${env}`);
+            if (activeBtn) {
+                activeBtn.classList.add('active');
+            }
+            
+            // Update API status
+            checkAPIStatus();
+            
+            // Show/hide development features based on environment
+            const devSidebar = document.querySelector('.dev-sidebar');
+            if (devSidebar) {
+                devSidebar.style.display = env === 'local' ? 'block' : 'none';
+            }
+        }
+
+        // Schema switching
+        function switchSchema(schema) {
+            console.log('Switching to schema:', schema);
+            currentSchema = schema;
+            
+            // Update toggle buttons
+            document.querySelectorAll('.toggle-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            const buttons = document.querySelectorAll('.toggle-btn');
+            buttons.forEach(btn => {
+                if ((schema === 'legacy' && btn.onclick.toString().includes("'legacy'")) ||
+                    (schema === 'normalized' && btn.onclick.toString().includes("'normalized'"))) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            // Show/hide schema sections
+            document.querySelectorAll('.schema-section').forEach(section => {
+                section.classList.remove('active');
+            });
+            
+            const targetSection = document.getElementById(schema + '-schema');
+            if (targetSection) {
+                targetSection.classList.add('active');
+            }
+            
+            clearSelection();
+        }
+
+        // API Status Checking
+        async function checkAPIStatus() {
+            const indicator = document.getElementById('api-status-indicator');
+            const statusText = document.getElementById('api-status-text');
+            
+            indicator.className = 'status-indicator checking';
+            statusText.textContent = 'Checking API status...';
+            
+            try {
+                const env = environments[currentEnvironment];
+                const response = await fetch(`${env.baseUrl}/health`, {
+                    method: 'GET',
+                    timeout: 5000
+                });
+                
+                if (response.ok) {
+                    indicator.className = 'status-indicator online';
+                    statusText.textContent = `${env.name} - Online`;
+                } else {
+                    throw new Error('API not responding');
+                }
+            } catch (error) {
+                indicator.className = 'status-indicator';
+                statusText.textContent = `${environments[currentEnvironment].name} - Offline`;
+            }
+        }
+
+        // Development Features Initialization
+        function initializeDevelopmentFeatures() {
+            updateHotSwapStatus('ready');
+            updateBuildStatus('idle');
+            updateAPIHealthStatus();
+        }
+
+        // Hot Swap Functions
+        function updateHotSwapStatus(status) {
+            hotSwapStatus = status;
+            const indicator = document.getElementById('hot-swap-indicator');
+            const statusText = document.getElementById('hot-swap-status-text');
+            
+            indicator.className = `hot-swap-indicator ${status}`;
+            
+            switch (status) {
+                case 'ready':
+                    statusText.textContent = 'Ready';
+                    break;
+                case 'building':
+                    statusText.textContent = 'Building...';
+                    break;
+                case 'deploying':
+                    statusText.textContent = 'Deploying...';
+                    break;
+                case 'error':
+                    statusText.textContent = 'Error';
+                    break;
+            }
+        }
+
+        async function triggerHotSwap() {
+            if (currentEnvironment !== 'local') {
+                alert('Hot swap is only available in local development environment');
+                return;
+            }
+            
+            updateHotSwapStatus('building');
+            
+            try {
+                const response = await fetch('http://localhost:3001/dev/hot-swap', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ action: 'trigger' })
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    updateBuildLog(`Hot swap triggered: ${result.message}`);
+                    updateHotSwapStatus('ready');
+                } else {
+                    throw new Error('Hot swap failed');
+                }
+            } catch (error) {
+                updateHotSwapStatus('error');
+                updateBuildLog(`Hot swap error: ${error.message}`);
+            }
+        }
+
+        // Build Status Functions
+        function updateBuildStatus(status, info = {}) {
+            buildStatus = status;
+            document.getElementById('build-status-text').textContent = status;
+            document.getElementById('build-functions-count').textContent = info.functionsCount || '0';
+            document.getElementById('build-last-error').textContent = info.lastError || 'None';
+            
+            const buildStatusDiv = document.getElementById('build-status');
+            buildStatusDiv.textContent = `Last build: ${info.lastBuild || 'Never'}`;
+        }
+
+        function updateBuildLog(message) {
+            const buildLog = document.getElementById('build-log');
+            const timestamp = new Date().toLocaleTimeString();
+            buildLog.textContent += `[${timestamp}] ${message}\n`;
+            buildLog.scrollTop = buildLog.scrollHeight;
+        }
+
+        async function rebuildAll() {
+            if (currentEnvironment !== 'local') {
+                alert('Rebuild is only available in local development environment');
+                return;
+            }
+            
+            updateBuildStatus('building');
+            updateBuildLog('Starting full rebuild...');
+            
+            try {
+                const response = await fetch('http://localhost:3001/dev/build', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ action: 'rebuild-all' })
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    updateBuildStatus('completed', {
+                        functionsCount: result.functionsBuilt,
+                        lastBuild: new Date().toLocaleTimeString()
+                    });
+                    updateBuildLog(`Rebuild completed: ${result.functionsBuilt} functions built`);
+                } else {
+                    throw new Error('Rebuild failed');
+                }
+            } catch (error) {
+                updateBuildStatus('error', { lastError: error.message });
+                updateBuildLog(`Rebuild error: ${error.message}`);
+            }
+        }
+
+        // Test Data Management Functions
+        async function seedTestData(type) {
+            if (currentEnvironment !== 'local') {
+                alert('Test data seeding is only available in local development environment');
+                return;
+            }
+            
+            const statusDiv = document.getElementById('test-data-status');
+            statusDiv.textContent = `Seeding ${type} data...`;
+            
+            try {
+                const response = await fetch('http://localhost:3001/dev/test-data', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ action: 'seed', type: type })
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    statusDiv.textContent = `${type} data seeded successfully (${result.recordsCreated} records)`;
+                } else {
+                    throw new Error('Seeding failed');
+                }
+            } catch (error) {
+                statusDiv.textContent = `Seeding error: ${error.message}`;
+            }
+        }
+
+        async function resetTestData() {
+            if (currentEnvironment !== 'local') {
+                alert('Test data reset is only available in local development environment');
+                return;
+            }
+            
+            if (!confirm('Are you sure you want to reset all test data? This cannot be undone.')) {
+                return;
+            }
+            
+            const statusDiv = document.getElementById('test-data-status');
+            statusDiv.textContent = 'Resetting all data...';
+            
+            try {
+                const response = await fetch('http://localhost:3001/dev/test-data', {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    statusDiv.textContent = 'All test data reset successfully';
+                } else {
+                    throw new Error('Reset failed');
+                }
+            } catch (error) {
+                statusDiv.textContent = `Reset error: ${error.message}`;
+            }
+        }
+
+        async function validateTestData() {
+            if (currentEnvironment !== 'local') {
+                alert('Test data validation is only available in local development environment');
+                return;
+            }
+            
+            const statusDiv = document.getElementById('test-data-status');
+            statusDiv.textContent = 'Validating data integrity...';
+            
+            try {
+                const response = await fetch('http://localhost:3001/dev/test-data/validate');
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    statusDiv.textContent = `Validation complete: ${result.valid ? 'All checks passed' : result.errors.length + ' errors found'}`;
+                } else {
+                    throw new Error('Validation failed');
+                }
+            } catch (error) {
+                statusDiv.textContent = `Validation error: ${error.message}`;
+            }
+        }
+
+        // API Health Monitoring
+        function updateAPIHealthStatus() {
+            document.getElementById('dynamodb-status').className = `status-indicator ${apiHealthStatus.dynamodb === 'online' ? 'online' : ''}`;
+            document.getElementById('lambda-status').className = `status-indicator ${apiHealthStatus.lambda === 'online' ? 'online' : ''}`;
+            document.getElementById('proxy-status').className = `status-indicator ${apiHealthStatus.proxy === 'online' ? 'online' : ''}`;
+        }
+
+        async function runHealthCheck() {
+            if (currentEnvironment !== 'local') {
+                alert('Health check is only available in local development environment');
+                return;
+            }
+            
+            try {
+                const response = await fetch('http://localhost:3001/dev/health');
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    apiHealthStatus = result.services;
+                    updateAPIHealthStatus();
+                } else {
+                    throw new Error('Health check failed');
+                }
+            } catch (error) {
+                console.error('Health check error:', error);
+            }
+        }
+
+        function startHealthMonitoring() {
+            if (currentEnvironment === 'local') {
+                setInterval(runHealthCheck, 30000);
+            }
+        }
+
+        // Utility Functions
+        function clearSelection() {
+            document.querySelectorAll('.api-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            document.querySelectorAll('.test-form').forEach(form => {
+                form.classList.remove('active');
+            });
+            
+            const placeholder = document.querySelector('.placeholder-text');
+            if (placeholder) {
+                placeholder.style.display = 'block';
+            }
+            
+            const responseSection = document.getElementById('response-section');
+            if (responseSection) {
+                responseSection.style.display = 'none';
+            }
+        }
+
+        // API Selection and Execution
+        function selectAPI(apiName) {
+            document.querySelectorAll('.api-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            event.currentTarget.classList.add('active');
+
+            document.querySelectorAll('.test-form').forEach(form => {
+                form.classList.remove('active');
+            });
+            document.querySelector('.placeholder-text').style.display = 'none';
+
+            const form = document.getElementById(apiName + '-form');
+            if (form) {
+                form.classList.add('active');
+                currentAPI = apiName;
+            }
+
+            document.getElementById('response-section').style.display = 'none';
+        }
+
+        // Quick signup function
+        async function quickSignup() {
+            const timestamp = Date.now();
+            const email = `test-${timestamp}@example.com`;
+            const password = 'password123';
+
+            try {
+                const response = await callAPI('POST', '/auth/signup', {
+                    email: email,
+                    password: password,
+                    firstName: 'Test',
+                    lastName: 'User'
+                });
+
+                if (response.token) {
+                    authToken = response.token;
+                    document.getElementById('authToken').value = authToken;
+                    localStorage.setItem('authToken', authToken);
+                    
+                    showResponse(201, {
+                        message: 'Quick signup successful!',
+                        email: email,
+                        patientId: response.patientId,
+                        token: response.token
+                    });
+                } else {
+                    showResponse(400, { error: 'Signup failed', details: response });
+                }
+            } catch (error) {
+                showResponse(500, { error: 'Quick signup failed', details: error.message });
+            }
+        }
+
+        // Clear authentication token
+        function clearToken() {
+            authToken = '';
+            document.getElementById('authToken').value = '';
+            localStorage.removeItem('authToken');
+            showResponse(200, { message: 'Token cleared successfully' });
+        }
+
+        // Generic API call function
+        async function callAPI(method, path, body = null, token = null) {
+            const env = environments[currentEnvironment];
+            const url = `${env.baseUrl}${env.proxyEndpoint}${path}`;
+            const headers = {
+                'Content-Type': 'application/json'
+            };
+
+            if (token) {
+                headers['Authorization'] = `Bearer ${token}`;
+            }
+
+            const options = {
+                method: method,
+                headers: headers
+            };
+
+            if (body && (method === 'POST' || method === 'PUT')) {
+                options.body = JSON.stringify(body);
+            }
+
+            console.log(`Making ${method} request to: ${url}`);
+
+            const response = await fetch(url, options);
+            
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`API request failed: ${response.status} ${response.statusText} - ${errorText}`);
+            }
+
+            const result = await response.json();
+            
+            return {
+                statusCode: response.status,
+                ...result
+            };
+        }
+
+        // Show response in the UI
+        function showResponse(statusCode, data) {
+            const responseSection = document.getElementById('response-section');
+            const statusBadge = document.getElementById('status-badge');
+            const responseContent = document.getElementById('response-content');
+
+            responseSection.style.display = 'block';
+
+            statusBadge.textContent = `${statusCode}`;
+            statusBadge.className = 'status-badge';
+            
+            if (statusCode >= 200 && statusCode < 300) {
+                statusBadge.classList.add('status-success');
+            } else if (statusCode >= 400 && statusCode < 500) {
+                statusBadge.classList.add('status-error');
+            } else {
+                statusBadge.classList.add('status-info');
+            }
+
+            responseContent.textContent = JSON.stringify(data, null, 2);
+        }
+
+        // Execute API function
+        async function executeAPI(apiName) {
+            const loadingIndicator = document.getElementById('loading-indicator');
+            const responseSection = document.getElementById('response-section');
+            
+            loadingIndicator.style.display = 'inline-block';
+            responseSection.style.display = 'block';
+
+            // Record request start time for performance metrics
+            const startTime = Date.now();
+            let requestId = null;
+
+            try {
+                // Add request to history
+                requestId = addRequestToHistory(apiName);
+
+                let response;
+                
+                switch (apiName) {
+                    case 'signup':
+                        response = await handleSignup();
+                        break;
+                    case 'login':
+                        response = await handleLogin();
+                        break;
+                    default:
+                        response = { 
+                            message: `${apiName} API call executed in ${currentEnvironment} environment`,
+                            timestamp: new Date().toISOString()
+                        };
+                }
+
+                const responseTime = Date.now() - startTime;
+                
+                // Update request history with response
+                if (requestId) {
+                    updateRequestHistory(requestId, response, responseTime);
+                }
+
+                // Record performance metrics
+                recordPerformanceMetric(apiName, responseTime, response.statusCode || 200);
+
+                showResponse(response.statusCode || 200, response);
+            } catch (error) {
+                const responseTime = Date.now() - startTime;
+                
+                // Update request history with error
+                if (requestId) {
+                    updateRequestHistoryError(requestId, error.message, responseTime);
+                }
+
+                // Record error metric
+                recordPerformanceMetric(apiName, responseTime, 500, error.message);
+
+                showResponse(500, { error: 'Request failed', details: error.message });
+            } finally {
+                loadingIndicator.style.display = 'none';
+            }
+        }
+
+        // Request History Management
+        let requestHistory = [];
+        let requestIdCounter = 0;
+
+        function addRequestToHistory(apiName) {
+            const requestId = `req_${++requestIdCounter}_${Date.now()}`;
+            const request = {
+                id: requestId,
+                timestamp: new Date(),
+                method: getMethodForAPI(apiName),
+                endpoint: getEndpointForAPI(apiName),
+                apiName: apiName,
+                environment: currentEnvironment,
+                status: 'pending'
+            };
+
+            requestHistory.unshift(request);
+            
+            // Keep only last 100 requests
+            if (requestHistory.length > 100) {
+                requestHistory = requestHistory.slice(0, 100);
+            }
+
+            updateRequestHistorySummary();
+            return requestId;
+        }
+
+        function updateRequestHistory(requestId, response, responseTime) {
+            const request = requestHistory.find(r => r.id === requestId);
+            if (request) {
+                request.response = response;
+                request.responseTime = responseTime;
+                request.statusCode = response.statusCode || 200;
+                request.status = 'completed';
+            }
+            updateRequestHistorySummary();
+        }
+
+        function updateRequestHistoryError(requestId, errorMessage, responseTime) {
+            const request = requestHistory.find(r => r.id === requestId);
+            if (request) {
+                request.error = errorMessage;
+                request.responseTime = responseTime;
+                request.statusCode = 500;
+                request.status = 'error';
+            }
+            updateRequestHistorySummary();
+        }
+
+        function updateRequestHistorySummary() {
+            const totalRequests = requestHistory.length;
+            const recentErrors = requestHistory.filter(r => 
+                r.status === 'error' && 
+                (Date.now() - r.timestamp.getTime()) < 60 * 60 * 1000 // Last hour
+            ).length;
+
+            document.getElementById('total-requests').textContent = totalRequests;
+            document.getElementById('recent-errors').textContent = recentErrors;
+        }
+
+        function getMethodForAPI(apiName) {
+            const methodMap = {
+                'signup': 'POST',
+                'login': 'POST',
+                'getDoctors': 'GET',
+                'getDoctorById': 'GET',
+                'createDoctorBasic': 'POST',
+                'getDoctorsBasic': 'GET',
+                'updateDoctorBasic': 'PUT',
+                'deleteDoctorBasic': 'DELETE'
+            };
+            return methodMap[apiName] || 'GET';
+        }
+
+        function getEndpointForAPI(apiName) {
+            const endpointMap = {
+                'signup': '/auth/signup',
+                'login': '/auth/login',
+                'getDoctors': '/doctors',
+                'getDoctorById': '/doctors/{id}',
+                'createDoctorBasic': '/doctors/basic',
+                'getDoctorsBasic': '/doctors/basic',
+                'updateDoctorBasic': '/doctors/basic/{id}',
+                'deleteDoctorBasic': '/doctors/basic/{id}'
+            };
+            return endpointMap[apiName] || '/unknown';
+        }
+
+        // Performance Metrics
+        let performanceMetrics = [];
+
+        function recordPerformanceMetric(apiName, responseTime, statusCode, errorMessage = null) {
+            const metric = {
+                timestamp: new Date(),
+                apiName,
+                responseTime,
+                statusCode,
+                errorMessage,
+                environment: currentEnvironment
+            };
+
+            performanceMetrics.unshift(metric);
+            
+            // Keep only last 1000 metrics
+            if (performanceMetrics.length > 1000) {
+                performanceMetrics = performanceMetrics.slice(0, 1000);
+            }
+
+            updatePerformanceDisplay();
+        }
+
+        function updatePerformanceDisplay() {
+            const recentMetrics = performanceMetrics.slice(0, 50); // Last 50 requests
+            
+            if (recentMetrics.length === 0) return;
+
+            // Calculate average response time
+            const avgResponseTime = recentMetrics.reduce((sum, m) => sum + m.responseTime, 0) / recentMetrics.length;
+            document.getElementById('avg-response-time').textContent = `${Math.round(avgResponseTime)}ms`;
+
+            // Calculate requests per minute
+            const oneMinuteAgo = Date.now() - 60 * 1000;
+            const recentRequests = recentMetrics.filter(m => m.timestamp.getTime() > oneMinuteAgo);
+            document.getElementById('requests-per-minute').textContent = recentRequests.length;
+
+            // Calculate error rate
+            const errors = recentMetrics.filter(m => m.statusCode >= 400);
+            const errorRate = (errors.length / recentMetrics.length) * 100;
+            document.getElementById('error-rate').textContent = `${Math.round(errorRate)}%`;
+
+            // Simulate memory usage (in real implementation, this would come from system metrics)
+            const memoryUsage = 45 + Math.random() * 30; // 45-75%
+            document.getElementById('memory-usage').textContent = `${Math.round(memoryUsage)}%`;
+        }
+
+        // Log Management
+        let logEntries = [];
+        let logWebSocket = null;
+
+        function initializeLogStreaming() {
+            if (currentEnvironment !== 'local') return;
+
+            try {
+                logWebSocket = new WebSocket('ws://localhost:3002/logs/stream');
+                
+                logWebSocket.onopen = function() {
+                    console.log('Log streaming connected');
+                };
+
+                logWebSocket.onmessage = function(event) {
+                    const data = JSON.parse(event.data);
+                    
+                    if (data.type === 'new_log') {
+                        addLogEntry(data.log);
+                    } else if (data.type === 'initial_logs') {
+                        data.logs.forEach(log => addLogEntry(log));
+                    }
+                };
+
+                logWebSocket.onclose = function() {
+                    console.log('Log streaming disconnected');
+                    // Attempt to reconnect after 5 seconds
+                    setTimeout(initializeLogStreaming, 5000);
+                };
+
+                logWebSocket.onerror = function(error) {
+                    console.error('Log streaming error:', error);
+                };
+            } catch (error) {
+                console.error('Failed to initialize log streaming:', error);
+            }
+        }
+
+        function addLogEntry(logEntry) {
+            logEntries.unshift(logEntry);
+            
+            // Keep only last 500 log entries
+            if (logEntries.length > 500) {
+                logEntries = logEntries.slice(0, 500);
+            }
+
+            updateLogDisplay();
+        }
+
+        function updateLogDisplay() {
+            const logViewer = document.getElementById('log-viewer');
+            const levelFilter = document.getElementById('log-level-filter').value;
+            const sourceFilter = document.getElementById('log-source-filter').value;
+
+            let filteredLogs = logEntries;
+
+            if (levelFilter) {
+                filteredLogs = filteredLogs.filter(log => log.level === levelFilter);
+            }
+
+            if (sourceFilter) {
+                filteredLogs = filteredLogs.filter(log => log.source === sourceFilter);
+            }
+
+            const logHTML = filteredLogs.slice(0, 100).map(log => {
+                const timestamp = new Date(log.timestamp).toLocaleTimeString();
+                return `<div class="log-entry ${log.level}">
+                    <span class="log-timestamp">[${timestamp}]</span>
+                    <span class="log-source">${log.source}</span>
+                    ${log.functionName ? `<span class="log-function">${log.functionName}</span>` : ''}
+                    <span class="log-message">${log.message}</span>
+                </div>`;
+            }).join('');
+
+            logViewer.innerHTML = logHTML || '<div class="log-entry">No logs available</div>';
+            
+            // Auto-scroll to bottom if user hasn't scrolled up
+            if (logViewer.scrollTop >= logViewer.scrollHeight - logViewer.clientHeight - 50) {
+                logViewer.scrollTop = logViewer.scrollHeight;
+            }
+        }
+
+        function updateLogFilter() {
+            updateLogDisplay();
+        }
+
+        function clearLogs() {
+            logEntries = [];
+            updateLogDisplay();
+            
+            if (logWebSocket && logWebSocket.readyState === WebSocket.OPEN) {
+                logWebSocket.send(JSON.stringify({ type: 'clear_logs' }));
+            }
+        }
+
+        function exportLogs() {
+            const levelFilter = document.getElementById('log-level-filter').value;
+            const sourceFilter = document.getElementById('log-source-filter').value;
+
+            let filteredLogs = logEntries;
+
+            if (levelFilter) {
+                filteredLogs = filteredLogs.filter(log => log.level === levelFilter);
+            }
+
+            if (sourceFilter) {
+                filteredLogs = filteredLogs.filter(log => log.source === sourceFilter);
+            }
+
+            const logData = filteredLogs.map(log => ({
+                timestamp: log.timestamp,
+                level: log.level,
+                source: log.source,
+                functionName: log.functionName,
+                message: log.message
+            }));
+
+            const dataStr = JSON.stringify(logData, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `api-logs-${new Date().toISOString().split('T')[0]}.json`;
+            link.click();
+            
+            URL.revokeObjectURL(url);
+        }
+
+        // Dashboard Functions
+        function showPerformanceDashboard() {
+            const modal = createModal('Performance Dashboard', createPerformanceDashboardContent());
+            document.body.appendChild(modal);
+        }
+
+        function showRequestHistory() {
+            const modal = createModal('Request History', createRequestHistoryContent());
+            document.body.appendChild(modal);
+        }
+
+        function createModal(title, content) {
+            const modal = document.createElement('div');
+            modal.className = 'modal';
+            modal.style.display = 'block';
+            
+            modal.innerHTML = `
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h3>${title}</h3>
+                        <button class="modal-close" onclick="closeModal(this)">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        ${content}
+                    </div>
+                </div>
+            `;
+
+            // Close modal when clicking outside
+            modal.addEventListener('click', function(e) {
+                if (e.target === modal) {
+                    closeModal(modal.querySelector('.modal-close'));
+                }
+            });
+
+            return modal;
+        }
+
+        function closeModal(closeButton) {
+            const modal = closeButton.closest('.modal');
+            if (modal) {
+                modal.remove();
+            }
+        }
+
+        function createPerformanceDashboardContent() {
+            const recentMetrics = performanceMetrics.slice(0, 100);
+            
+            let avgResponseTime = 0;
+            let errorRate = 0;
+            let requestsPerMinute = 0;
+
+            if (recentMetrics.length > 0) {
+                avgResponseTime = recentMetrics.reduce((sum, m) => sum + m.responseTime, 0) / recentMetrics.length;
+                const errors = recentMetrics.filter(m => m.statusCode >= 400);
+                errorRate = (errors.length / recentMetrics.length) * 100;
+                
+                const oneMinuteAgo = Date.now() - 60 * 1000;
+                const recentRequests = recentMetrics.filter(m => m.timestamp.getTime() > oneMinuteAgo);
+                requestsPerMinute = recentRequests.length;
+            }
+
+            return `
+                <div class="dashboard-grid">
+                    <div class="dashboard-card">
+                        <h5>Response Time Metrics</h5>
+                        <div class="metric-item">
+                            <span class="metric-label">Average Response Time:</span>
+                            <span class="metric-value">${Math.round(avgResponseTime)}ms</span>
+                        </div>
+                        <div class="chart-container">Response Time Chart (Coming Soon)</div>
+                    </div>
+                    <div class="dashboard-card">
+                        <h5>Request Metrics</h5>
+                        <div class="metric-item">
+                            <span class="metric-label">Requests per Minute:</span>
+                            <span class="metric-value">${requestsPerMinute}</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Error Rate:</span>
+                            <span class="metric-value">${Math.round(errorRate)}%</span>
+                        </div>
+                        <div class="chart-container">Request Volume Chart (Coming Soon)</div>
+                    </div>
+                    <div class="dashboard-card">
+                        <h5>System Metrics</h5>
+                        <div class="metric-item">
+                            <span class="metric-label">Memory Usage:</span>
+                            <span class="metric-value">${document.getElementById('memory-usage').textContent}</span>
+                        </div>
+                        <div class="chart-container">System Metrics Chart (Coming Soon)</div>
+                    </div>
+                    <div class="dashboard-card">
+                        <h5>Recent Activity</h5>
+                        <div class="metric-item">
+                            <span class="metric-label">Total Requests:</span>
+                            <span class="metric-value">${recentMetrics.length}</span>
+                        </div>
+                        <div class="chart-container">Activity Timeline (Coming Soon)</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function createRequestHistoryContent() {
+            const historyHTML = requestHistory.map(request => {
+                const statusClass = request.statusCode >= 400 ? 'error' : 
+                                  request.statusCode >= 300 ? 'warning' : 'success';
+                
+                return `
+                    <tr>
+                        <td>${request.timestamp.toLocaleTimeString()}</td>
+                        <td><span class="method-badge method-${request.method.toLowerCase()}">${request.method}</span></td>
+                        <td>${request.endpoint}</td>
+                        <td><span class="status-code ${statusClass}">${request.statusCode || 'N/A'}</span></td>
+                        <td>${request.responseTime ? request.responseTime + 'ms' : 'N/A'}</td>
+                        <td>${request.environment}</td>
+                        <td class="history-actions">
+                            <button class="btn-replay" onclick="replayRequest('${request.id}')">Replay</button>
+                            <button class="btn-duplicate" onclick="duplicateRequest('${request.id}')">Duplicate</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            return `
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Method</th>
+                            <th>Endpoint</th>
+                            <th>Status</th>
+                            <th>Response Time</th>
+                            <th>Environment</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${historyHTML || '<tr><td colspan="7">No requests in history</td></tr>'}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function replayRequest(requestId) {
+            const request = requestHistory.find(r => r.id === requestId);
+            if (request) {
+                // Find and select the API
+                selectAPI(request.apiName);
+                // Execute the API
+                executeAPI(request.apiName);
+            }
+        }
+
+        function duplicateRequest(requestId) {
+            const request = requestHistory.find(r => r.id === requestId);
+            if (request) {
+                // Find and select the API for editing
+                selectAPI(request.apiName);
+            }
+        }
+
+        function exportRequestHistory() {
+            const historyData = requestHistory.map(request => ({
+                timestamp: request.timestamp,
+                method: request.method,
+                endpoint: request.endpoint,
+                statusCode: request.statusCode,
+                responseTime: request.responseTime,
+                environment: request.environment,
+                error: request.error
+            }));
+
+            const dataStr = JSON.stringify(historyData, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `request-history-${new Date().toISOString().split('T')[0]}.json`;
+            link.click();
+            
+            URL.revokeObjectURL(url);
+        }
+
+        // Initialize debugging features when environment is local
+        function initializeDebuggingFeatures() {
+            if (currentEnvironment === 'local') {
+                initializeLogStreaming();
+                
+                // Start periodic performance updates
+                setInterval(updatePerformanceDisplay, 5000);
+            }
+        }
+
+        // Update the DOMContentLoaded event listener
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Local Development API Explorer loaded');
+            
+            const savedToken = localStorage.getItem('authToken');
+            if (savedToken) {
+                authToken = savedToken;
+                document.getElementById('authToken').value = savedToken;
+            }
+            
+            // Initialize development features
+            initializeDevelopmentFeatures();
+            initializeDebuggingFeatures();
+            
+            // Start periodic health checks
+            startHealthMonitoring();
+            
+            // Check initial API status
+            checkAPIStatus();
+        });
+
+        // API Handler Functions
+        async function handleSignup() {
+            const email = document.getElementById('signup-email').value;
+            const password = document.getElementById('signup-password').value;
+
+            if (!email || !password) {
+                throw new Error('Email and password are required');
+            }
+
+            const response = await callAPI('POST', '/auth/signup', {
+                email, password
+            });
+
+            if (response.token) {
+                authToken = response.token;
+                document.getElementById('authToken').value = authToken;
+                localStorage.setItem('authToken', authToken);
+            }
+
+            return response;
+        }
+
+        async function handleLogin() {
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+
+            if (!email || !password) {
+                throw new Error('Email and password are required');
+            }
+
+            const response = await callAPI('POST', '/auth/login', {
+                email, password
+            });
+
+            if (response.token) {
+                authToken = response.token;
+                document.getElementById('authToken').value = authToken;
+                localStorage.setItem('authToken', authToken);
+            }
+
+            return response;
+        }
+    </script>
+
+    <!-- Modals will be dynamically inserted here -->
+</body>
+</html>
+            <div class="api-list">           
+     <!-- Legacy Schema Section -->
+                <div id="legacy-schema" class="schema-section active">
+                    <div class="api-section">
+                        <h3>🔐 Authentication</h3>
+                        <div class="api-item" onclick="selectAPI('signup')">
+                            <div class="api-header">
+                                <span class="method-badge method-post">POST</span>
+                                <div>
+                                    <div class="api-path">/auth/signup</div>
+                                    <div class="api-description">Create a new user account</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="api-item" onclick="selectAPI('login')">
+                            <div class="api-header">
+                                <span class="method-badge method-post">POST</span>
+                                <div>
+                                    <div class="api-path">/auth/login</div>
+                                    <div class="api-description">Login with existing credentials</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="api-section">
+                        <h3>👨‍⚕️ Legacy Doctor Management</h3>
+                        <div class="api-item" onclick="selectAPI('getDoctors')">
+                            <div class="api-header">
+                                <span class="method-badgel>
+</htmt>
+</body> </scrip     }
+         }
+   
+      ne'; 'noay =displyle.or.stgIndicat loadin              
+ inally {  } f         
+  });sageror.mesertails: led', deequest fair: 'Rerronse(500, { owResposh               {
+  (error) catch        }    });
+              g()
+   Strin().toISO Datep: new   timestam                 
+t,tEnvironmenenrrnment: cuiro  env                here`,
+  executed e uld bAPI call wo{apiName} age: `$      mess            { 
+  sponse(200, owRe sh           nse
+    holder respong a placewi, shoFor now/     /     
+       al filein the orig fromhandlers the API ntain all cois would  // Th         y {
+          tr;
+
+       y = 'block'pla.style.diseSectionrespons        lock';
+    nline-bplay = 'i.style.disdicatordingInloa            
+          tion');
+  ece-sponsentById('resent.getElemocumeSection = donst respons   c   ');
+      -indicatord('loadingntByInt.getElemer = documedicatongIn const loadi    ) {
+       eAPI(apiNamecution exe funct       asyncation
+ ll implement funeed - would unctionxecuteAPI folder for ePlaceh/ 
+
+        /     }   ull, 2);
+ta, nngify(da= JSON.stritContent eContent.texspons     re   
+
+    }     
+       us-info');.add('stat.classListusBadge      stat  {
+        e  els  }         ');
+ us-errorst.add('statLiclassge.tusBad        sta
+        500) {atusCode < & ste >= 400 &sCod (statu  } else if     ;
+     success')us-('statadde.classList.  statusBadg              < 300) {
+ tusCode0 && sta >= 20odesCf (statu         i       
+   dge';
+      'status-ba =e.classNameatusBadg      st      `;
+ode}`${statusCntent = .textCotusBadge         sta
+
+   k';ocbldisplay = 'style.Section.    response
+
+        nt');sponse-conteentById('rent.getElem = documeContentonseonst resp   c
+         ;dge')us-bayId('stattBlemencument.getE = dosBadgetatu const s       ;
+    ction')sponse-se('reementByIdent.getEl= documonseSection resp   const {
+         Code, data) nse(statuswRespofunction shoI
+        n the Uonse iw resp   // Sho    
+
+ 
+        };   }   ult
+      res ...               atus,
+se.stde: responusCotat    s     {
+       urn ret             
+        t);
+   esul, r:'sponse dataole.log('Re       cons
+     );json( response.t = awaitt resul   cons   
+      
+      }
+      ;rText}`) - ${errot}statusTex ${response.atus}esponse.st${rled: faiI request (`APew Errorow n thr             t);
+  exerrorTsponse:', r rerro.error('Econsole          t();
+      e.texnsrespo await  errorText =nst         co       {
+.ok) ponse(!resf   i             
+     `);
+    tatus}nse.s: ${respoatusponse st.log(`Resonsole c        
+             
+   options);url, fetch(waite = aonst respons      c  
+
+    :', body);odylog('Bonsole.ody) c     if (b
+       s);', headeraders:'Heole.log(      cons`);
+      o: ${url}request t${method} `Making console.log(               }
+
+   
+      y);(bodtringify = JSON.sns.bodyptio        o       {
+  ))== 'PUT'|| method ='POST' ethod === & (mif (body &    
+        ;
+          }rs
+  ers: heade    head         ,
+   d: method metho         {
+        options =  const          
+
+        }}`;
+    {token `Bearer $rization'] =thoeaders['Au    h   
+          {(token)f      i    
+
+    };   
+        on/json'ti 'applicatent-Type':      'Con         ers = {
+  head  const
+          }${path}`;roxyEndpointeUrl}${env.p `${env.basrl =const u       
+     ;t]tEnvironmenrens[cur environmentv =t en        cons  null) {
+  en =  tok = null,bodypath, PI(method, n callAtiofuncync 
+        astionPI call funceneric A/ G    /   }
+
+    });
+     essfully' ucccleared sage: 'Token mess, { se(200showRespon         
+   Token');'autheItem(rage.removStolocal          '';
+  e = ken').valuauthTod('tByIetElemendocument.g         '';
+   en =  authTok         n() {
+  okelearTction c    fun
+    tokention  authentica   // Clear}
+
+     
+         }     
+      });ge  error.messadetails:up failed', ick signr: 'Qu{ erro(500, ponsehowRes       s        or) {
+ tch (err ca  }  
+               };
+         response })tails: led', de 'Signup faior:rrse(400, { espon showRe                 lse {
+    } e              });
+                   token
+ response.     token:            ,
+        e.patientIdespons: r   patientId                    il,
+  ema    email:                ,
+    l!' successfusignup'Quick  message:                   
+     onse(201, {esp       showR          
+                  
+     ken);thToen', auauthToktItem('.selStorage  loca                  authToken;
+).value = ('authToken'IdElementByocument.get           d      
+   se.token;= responn     authToke                ) {
+enresponse.tok    if (          ;
+
+         })
+         e: 'User'lastNam               
+     e: 'Test',irstNam    f             
+    password,   password:            
+     l,aiail: em em              p', {
+     signuuth/ST', '/a('POPIwait callAonse = a responst           c
+            try {     d123';
+
+ 'passworrd =st passwo      con
+      .com`;pleamp}@exam${timest`test-email = st  con      ();
+     te.nowmestamp = Da   const ti         {
+up() kSignquicc function         asynnction
+p fu Quick signu      //  }
+
+  ';
+      y = 'none.displaion').stylee-sect('responsById.getElementocument           d     }
+
+ 
+       I = apiName;entAP       curr
+         ctive');('aaddsList.m.clas for                {
+orm)       if (f
+     form');iName + '-ntById(aplemement.getEcust form = docon            none';
+
+= 'y .displatyleext').sder-t.placeholSelector('query  document.           });
+   
+        e');tivt.remove('acrm.classLis      fo    
+      m => {ach(for').forEest-formctorAll('.tSelequeryocument. d          ve');
+
+ actiadd('lassList.entTarget.c  event.curr           });
+        
+   active');move('lassList.retem.c     i          em => {
+ orEach(itm').f.api-iteAll('orectt.querySel    documen     
+   I(apiName) {ectAPtion selfunc
+        l)rom originaions fverssimplified ecution ( Ex andionect  // API Sel     }
+
+     }
+                'none';
+lay = spyle.diSection.stponse         res
+       on) {eSectiespons     if (r
+       on');e-sectiId('responsByetElement document.gSection =nseonst respo       c
+                    }
+        ock';
+ 'bly = laisptyle.deholder.splac          
+       {laceholder)       if (p    
+ ');xtaceholder-teelector('.pleryS document.quolder =acehconst pl              
+      });
+            
+    ive');.remove('actlassList      form.c     > {
+     form =ach().forEest-form'.ttorAll('Selecquerycument. do    );
+                  }ve');
+ cti'aist.remove(.classL     item  {
+         (item => achtem').forEi-ill('.aprAerySelectodocument.qu     
+       () {lectionn clearSectiofun
+        nctionsUtility Fu // }
+
+                    }
+ ;
+      000), 30lthCheckal(runHeasetInterv            
+    entvironmal enoconds in levery 30 secheck  clthun hea  // R          
+    ocal') {'lronment === (currentEnvi       if g() {
+     inthMonitorstartHeal  function       
+}
+       
+ }         rror);
+   ror:', eck erh cheror('Healtnsole.er        co      ror) {
+  catch (er}              }
+          d');
+     aileck flth cheor('Hea Err throw new                se {
+          } el       s();
+  atuIHealthStateAP        upd          
+  ices;result.serv= tus apiHealthSta                 
+   n();e.jsoresponsult = await   const res            {
+      nse.ok) spo(re      if     
+                  ');
+    ev/health3001/dlhost:ocap://lttch('h= await fetsponse t reons       c        y {
+   tr              
+     }
+              return;
+                 ent');
+nt environmpmeeveloal dlable in loconly avaicheck is Health     alert('           l') {
+ locaonment !== 'rrentEnvirf (cu        i {
+    Check()nHealth rufunction     async 
+
+   
+        } ''}`;line' :line' ? 'onoxy === 'onus.prthStatr ${apiHealatondicus-istatssName = `s').clastatud('proxy-yI.getElementBntume  doc    `;
+      ne' : ''} ? 'onliline''onlambda === lthStatus.Heaator ${api-indice = `statusssNamus').clada-statd('lambetElementByIment.g     docu}`;
+       e' : ''in? 'onl' ne 'onlinamodb ===dyhStatus.iHealtator ${apindics-`statu = ').classNameusodb-stat'dynamntById(.getEleme    document{
+        Status() PIHealthn updateAtiounc     f   onitoring
+th MAPI Heal       //  }
+
+     
+          }ge}`;
+     error.messa error: ${ion `Validatent =v.textContstatusDi                 {
+ch (error) cat       }       }
+         ;
+     failed')tion lidaVanew Error('row  th            {
+             } else     
+      found'}`; + ' errors rors.lengthresult.er' : ecks passed ? 'All chvalid ${result.complete:dation tent = `ValitextConiv.tusD   sta            );
+     n(se.jsowait responesult = at r     cons               {
+nse.ok)    if (respo            
+            te');
+     idaata/valev/test-dst:3001/docalhottp://lt fetch('hwaiponse = aesconst r          
+      ry {        t     
+       
+    grity...'; data inteValidating 't =onteniv.textC statusD          ;
+ ata-status')st-dntById('teleme.getEv = documentstatusDi   const           
+    
+       }            return;
+               ment');
+  environopmentocal develn lailable i is only avalidationta v'Test da   alert(         l') {
+    ca'lont !== Environmeent   if (curr        ) {
+ ta(TestDatetion validasync func    a     }
+
+
+         }        ssage}`;
+  me${error.et error: = `RestContent sDiv.tex   statu      
+       (error) {  } catch            }
+           
+    d');Reset faileror('w Erow ne      thr           lse {
+         } e
+          sfully';esa reset succ datstAll tetent = 'xtConatusDiv.te     st           
+    .ok) {ponse   if (res           
+                 });
+                 '
+LETE method: 'DE                ta', {
+   t-dav/tes3001/dealhost:tp://loc fetch('ht awaitnse =espo     const r             try {
+                
+';
+       all data... 'Resettingt =tContenatusDiv.tex   st  ;
+       status')test-data-mentById('ent.getEle documtusDiv =onst sta    c        
+                    }
+rn;
+            retu     e.')) {
+   t be undonnnoa? This cal test datet alto rese you want you surirm('Are  (!conf     if        
+        
+   }   
+            return;             t');
+nmen enviro developmentn localable iavailonly t is st data reseert('Te      al        
+  ') {cal== 'lot !menEnvironf (current        i
+    ta() {estDa resetTync function   as
+        }
+         }
+       sage}`;
+ ${error.mesror: eding erent = `Seiv.textCont    statusD           ror) {
+ (ertch ca     }               }
+     d');
+    eding faileError('Senew row         th           {
+   } else              
+ `;} records)tedrecordsCrealt.y (${resussfullsuccedata seeded = `${type} xtContent v.teatusDi  st                son();
+  onse.jawait respult = t res    cons           
+     ) {se.okpon (res if             
+          
+          });         pe })
+     ype: ty 'seed', tion:ngify({ actON.stri   body: JS               },
+               
+       'onion/jsapplicatType': 'nt-Conte     '                   {
+ders:    hea                 
+d: 'POST',ho         met           {
+t-data', 001/dev/teslhost:3loca'http:// fetch(await = esponse const r           {
+          try           
+  ;
+      ..`ype} data.g ${t= `SeedinContent .text statusDiv
+           ;-status')atayId('test-d.getElementBment docu =tatusDivnst s        co      
+         
+  }        n;
+   etur         r');
+       ntnt environmeevelopme docalable in lvailnly ais oing seedest data   alert('T           ') {
+   localment !== 'vironEnnt(curre    if         ta(type) {
+ seedTestDanc function     asynctions
+    Funagementt Data Ma      // Tes}
+
+            }
+   
+       `);or.message}: ${errerrorebuild ildLog(`ReBu   updat         );
+    message }ror: error.lastErr', { s('errodStatupdateBuil   u     {
+        rror) } catch (e            }
+                led');
+build faiw Error('Rerow ne        th       {
+     se      } el          `);
+ ons builtlt} functiuit.functionsBulesd: ${rmplete(`Rebuild coeBuildLog     updat     
+                  });            String()
+ocaleTime.toL new Date()ild:     lastBu        
+           sBuilt,tion result.funcount:unctionsC  f                 {
+      leted',us('compeBuildStat    updat                json();
+se.await respon result =    const       
+          e.ok) {if (respons                      
+              });
+         )
+   ild-all' }n: 'rebuiogify({ act: JSON.strinbody                 },
+                   on'
+    cation/jsype': 'applintent-T        'Co        
+         headers: {                OST',
+    'P     method:              {
+  uild',01/dev/b:30stalho://loc fetch('httpse = awaitnst respon   co               try {
+       
+      ;
+         ild...') rebu fulltingaruildLog('St    updateB     g');
+   ildin('buuseBuildStatatpd     u      
+              }
+          n;
+   retur          t');
+    t environmenpmenloocal devee in lvailably anld is ouilReb  alert('       ) {
+       l' 'loca!==ronment nvi (currentE       if     
+() {ildAllction rebu fun async   }
+
+     
+       eight;rollHldLog.scbuiTop = .scroll  buildLog       
+   sage}\n`;}] ${mesmestamp`[${tiContent += g.text     buildLo   ();
+    leTimeStringocaw Date().toLtamp = ne const times          ;
+ ')'build-logyId(ElementBocument.getuildLog = dt b  cons         ) {
+ messagedLog(uilteBdaunction up    f
+
+      }      }`;
+d || 'Never'nfo.lastBuilild: ${it bu`Lastent = iv.textConatusDuildSt           b
+ d-status');ById('builementent.getElumusDiv = docatdStbuil    const          
+           e';
+onor || 'Ninfo.lastErrContent = ').textorst-errd('build-laementByI.getElcument do          
+ '0';| Count |ctionsfo.funContent = int').textctions-cound('build-funtByIetElemenment.g     docu   
+    status;tContent = s-text').tex-statuildById('bumentlet.getEumendoc       ;
+     us status =   buildStat{
+          info = {}) (status,atuspdateBuildSt  function u
+       Functionsild Status  // Bu          }
+
+}
+            `);
+    ssage}{error.meap error: $Hot swuildLog(`teB   upda      );
+       ror'tus('ertateHotSwapSpda        u    {
+    or) (errtch     } ca }
+                  d');
+      swap faileor('Hotrow new Err  th            {
+       else     }           dy');
+ atus('reapStdateHotSwa     up               `);
+.message}sult: ${re triggeredg(`Hot swapLo updateBuild                
+   onse.json();t respt = awainst resul  co               
+   ponse.ok) {    if (res              
+         ;
+              })       ger' })
+igon: 'trtiify({ actringON.sdy: JSbo                    },
+             n'
+       ation/jso 'applicpe':Tyontent-  'C                    s: {
+    header              
+    d: 'POST',     metho           {
+    /hot-swap', dev1/300host:ttp://localfetch('h await se =t respon        cons     ry {
+            t          
+g');
+     ldinbuitatus('eHotSwapS    updat       
+           
+             }n;
+ etur        r
+        nment');roment enviopocal develle in lavailabonly ap is lert('Hot sw      a      
+    ocal') {nment !== 'lronviif (currentE        {
+     Swap()erHotggri function t   async  }
+
+      }
+           ak;
+        bre                  rror';
+'EtContent = t.texsTexatu          st          ror':
+   case 'er            
+    break;            
+     ';g...ployinntent = 'DesText.textCo statu                 ng':
+  ase 'deployi  c              ak;
+re     b               ..';
+ing.Buildtent = 'tConext.tex     statusT             ilding':
+  se 'bu        ca    break;
+                ;
+        Ready' 'xtContent =tatusText.te   s            ':
+     dyea  case 'r               {
+us) (statchswit           
+         tus}`;
+    stator ${dicaap-insw `hot-sName =dicator.clas   in
+                    s-text');
+ p-statuwatById('hot-semenent.getElumext = docst statusT      con);
+      -indicator'Id('hot-swapElementBydocument.getr = cato const indi       
+    atus;= stwapStatus     hotS
+        us) {atus(statapStotSwdateHupion     funct
+    p Functions  // Hot Swa    
+
+   }
+       tus();althStaupdateAPIHe    );
+        le's('idtatuupdateBuildS           y');
+ s('readpStatutSwapdateHo       u
+     () {eatureslopmentFevetializeDini  function on
+      nitializatiFeatures Int pmeevelo  // D  
+      }
+   }
+    
+           line`;ame} - Offment].nentEnvirons[currnt{environmentent = `$Coext.text     statusT
+           indicator';'status-assName = icator.cl  ind            error) {
+  tch (ca     }       
+  }               ing');
+not respondor('API row new Errth               {
+     } else             
+    ine`;name} - Onlt = `${env.ennt.textCostatusText                e';
+    or onlindicat'status-iname = ssN.clacator    indi               {
+ onse.ok)     if (resp                  
+           });
+             t: 5000
+      timeou                
+ 'GET',od:   meth              {
+   l}/health`, nv.baseUrfetch(`${eit wa= aresponse   const          
+     ent];nvironmts[currentEironmenv = envnst en      co      try {
+           
+                .';
+ tus..king API sta'Chec= ent ContxtatusText.test          
+  ng';eckidicator ch= 'status-inr.className icato      ind    
+             s-text');
+ pi-statumentById('aEle.getumentext = docsT statu    const   );
+     icator'us-indapi-statntById('tElemeent.geocumndicator = dt i   cons{
+         Status() heckAPIon cti  async func     ng
+ eckiI Status ChAP/ 
+        /       }
+ction();
+   clearSele       
+   lectionrent se/ Clear cur          /  
+  
+            }     );
+     ('active'ddassList.aetSection.cl        targ       {
+ ) Section  if (target
+          '-schema');ma + hetById(scetElemenent.g= documSection onst target c               
+     });
+             e');
+  activist.remove('tion.classLec   s            {
+  tion =>.forEach(secion')schema-sectorAll('.electyScument.quer do         s
+  ona secti schemow/hide     // Sh   
+               });
+      
+                }      );
+ add('active't.classLisbtn.              
+       {lized'")))s("'normag().includerinck.toSt&& btn.onclized' == 'normalischema = (                  
+ y'")) ||legac("'includes().oStringick.tcl' && btn.on === 'legacymache((sif              => {
+    Each(btnttons.for          bu-btn');
+  l('.toggletorAlrySelecocument.quettons = dt bu cons              
+       );
+      }        
+e('active');ssList.remov   btn.cla         
+    btn => {rEach(-btn').foletoggrAll('.uerySelectoent.q    docum    ns
+    gle butto tog   // Update         
+    ;
+        emaSchema = schurrent c           hema);
+', sc to schema:ngg('Switchilo   console.
+         a(schema) {witchSchemtion s  func    nal)
+  gi(from oriwitching // Schema s         }
+
+ 
+               }';
+   : 'none'block' cal' ?  'loay = env ===.style.displdevSidebar               
+ Sidebar) {  if (dev        ;
+  r')debaev-siSelector('.dnt.querymear = docut devSideb      cons  ment
+    ronon envibased eatures evelopment fhow/hide d S    //  
+                  us();
+eckAPIStat     chtus
+       API stae  // Updat      
+                 }
+            ctive');
+sList.add('an.clasctiveBt           a) {
+     (activeBtn if           
+ }`);env-btn.${or(`.env.querySelectcument = dotiveBtn    const ac  
+                  });
+      );
+      ('active'sList.removeclas  btn.             > {
+ (btn =n').forEachll('.env-bterySelectorAnt.qudocume       ons
+     ronment buttte envi    // Upda
+               ;
+     onment = envEnvirnt curre      );
+     :', env environmentitching tog('Swsole.lo        con{
+    ent(env) Environmwitch  function s      witching
+nt snvironme     // E);
+
+   
+        }atus();heckAPISt       c   status
+  initial API heck    // C  
+               ();
+    thMonitoringtartHeal   s        ecks
+ ch health  periodic   // Start 
+                   ;
+ tures()ntFeaevelopmenitializeD   i   ures
+      eatnt fevelopmeze dtiali    // Ini  
+                  }
+            ;
+ savedTokenn').value =uthTokeyId('aetElementBt.g     documen      n;
+     avedToke s authToken =          
+     ken) {avedTo    if (s
+        );ken'hTogetItem('autage. localStoravedToken =  const s         
+     
+        );rer loaded'nt API Explol DevelopmeLocalog('   console.         ion() {
+aded', functntentLo('DOMCotenerntLisument.addEve    docation
+    pliclize the apnitia        // I };
+
+       nown'
+proxy: 'unk            known',
+da: 'un    lamb,
+        known'namodb: 'un   dy
+         us = {tat apiHealthS       let
+ s = 'idle';t buildStatule     ady';
+   = 'retatus et hotSwapS        lres state
+ featuvelopment // De
+
+       
+        };          }
+  ction'S Produame: 'AW n              proxy',
+ /api-dpoint: 'En     proxy           .origin,
+ocationl: window.l  baseUr             
+ : {  aws                  },
+t'
+    mencal DevelopLo   name: '     
+        point: '',xyEndpro               :3001',
+ /localhostl: 'http:/      baseUr         
+ ocal: {      l     {
+  ents =ironmnv  const etion
+      onfiguranment Cviro    // En   local';
+
+ ment = 'entEnvironrret cu      l
+  'legacy';entSchema = t curr le      '';
+ hToken =      let autnull;
+   API =  current        letriables
+ Global va
+        //ript>sc <>
+
+     </diviv>
+        </d</div>
+      
+             </div>          
+ button>eck</ Chun Health)">Rck(HealthChenclick="runtn" otest-data-btn class="button           <b          >
+iv    </d                ></div>
+spanator"></tus-indicstass="us" claxy-statan id="pror: <sperveiv>Proxy S         <d               n></div>
+paicator"></s"status-indus" class=lambda-stat id="panctions: <smbda Fun>La <div                    >
+   </div"></span>icatorus-ind"status" class=-statd="dynamodbpan imoDB: <sna     <div>Dy                
+   ">statushealth-"api-v id=     <di          
+     h4>alth</Hespan>API -icon">💓</ev-sectionlass="d c <h4><span               ">
+    sectionev-v class="d   <di             ->
+nitor -h Mo- API Healt <!-               
+
+   </div>            
+ div></          
+          us: Ready  Stat                    
+  >px;"ze: 14 font-si0px;gin-top: 1le="martatus" sty-data-s"test<div id=                  /div>
+            <          ton>
+te Data</buta()">ValidaDatateTestlidlick="va" oncndarytn-secon bdata-btn test-="bttton classbu         <              ton>
+ ata</butl DAl">Reset )ata(setTestDnclick="reecondary" otn-sbtn bdata-t-tn teslass="b cbutton     <              >
+     ttonensive</bued Comprehsive')">SeehenomprData('cTesteedick="snclcess" osuc btn-st-data-btnn te"bton class=  <butt            
+          button>c Data</eed Basiasic')">Sta('btDack="seedTes" oncliesstn-succa-btn bn test-dat class="btonbutt       <          
+       ntrols">cotest-data-s="as <div cl        
+           ata</h4>>Test Dpancon">🗃️</sv-section-iclass="despan   <h4><               tion">
+   sec"dev-div class=          <      >
+agement --anTest Data M--   <!         
+
+        </div>         ton>
+    All</but>Rebuild ldAll()"k="rebuiictn" onclst-data-bn tebtass=" <button cl          >
+         /div  <                lable
+  s avaio build log-log">
+N="buildd-log" idbuiliv class="        <d      
+        </div>          
+        </div>/span>ror">None<t-er"build-las <span id=Last Error:    <div>               div>
+     0</span></s-count">ild-functionspan id="buFunctions: <v> <di                     div>
+  le</span></ext">Id-tild-statusn id="bu <spadiv>Status:           <        o">
+     ="build-infiv id   <d               
+  </h4>Statusd n>Builon">🔨</spaion-ic-sects="devlas ch4><span         <           ection">
+ss="dev-s<div cla               tus -->
+ ta!-- Build S  <            
+
+  >div          </>
+      wap</buttonigger Hot Swap()">TrerHotSlick="triggtn" onctest-data-bss="btn n cla <butto                
+   v>    </di            ever
+     build: N       Last            ">
+     tusild-staid="butus" uild-sta"b <div class=                 div>
+           </     >
+      paneady</stext">Rwap-status-d="hot-s   <span i                    pan>
+ or"></satindic="hot-swap-r" idndicato"hot-swap-iss=n cla     <spa                  atus">
+ wap-st="hot-s <div class                   us</h4>
+Stat Swap an>Hot>🔥</spn-icon"io="dev-sectlass><span c      <h4            n">
+  ev-sectio"dclass=    <div              -->
+atusSt Hot Swap     <!--           idebar">
+ s="dev-sv clas      <di
+      > Sidebar --Development      <!-- 
+        </div>
+         iv>
+          </d
+       nt"></div>contense-espo"rass=" cltente-consponsv id="re         <di         v>
+          </di          </span>
+   none;">splay:style="diing" "load class=ndicator"loading-i="an id       <sp              /span>
+   adge"><us-btat class="satus-badge"d="stn ipa  <s                     </h3>
+ esponse      <h3>R         
+         der">hearesponse- class="        <div        e;">
+    ay: nondisplyle="" stone-sectinslass="resposection" csponse-div id="re  <        
+      -> -ectionse SRespon-- <!               go -->
+
+  would others where tedicad informs ankey add a few , I'll  For brevity <!--            .. -->
+   e here.uld continums woforitional -- Add     <!           
+/div>
+      <
+          on> Info</butte BasicCreatic')">octorBasreateDecuteAPI('cclick="exn" onass="bt <button cl               div>
+        </              .png">
+  tor1images/docpublic/lder="hoh" placegePat"basic-imaxt" id=type="tenput   <i                     abel>
+  Path</lmageePath">Iasic-imagfor="bbel <la                      ">
+  orm-group"fdiv class=         <        
+   ></div           >
+          required"50"0" max="" min="8r=ceholderience" pla"basic-expe id=number"t type="     <inpu            el>
+       ce *</labExperien">Years of ncesic-experieor="baabel f <l                    ">
+   group"form-div class=      <        iv>
+             </d            >
+ equiredep="0.1" rx="5" stin="0" ma="4.7" meholderplacrating" basic- id="number"ut type="     <inp           l>
+        /labeg *<ing">Ratinatr="basic-rl fo   <labe                  
+   oup">="form-griv class <d          >
+           </div            >
+      edequirork, NY" r"New Yceholder=n" plaic-locatiot" id="bas"texe=put typ<in                >
+         *</label>Locationation"asic-locfor="bl    <labe                     roup">
+ss="form-glav c  <di                 iv>
+ /d      <         ed>
+     uirreq" hologistlinical Psycder="C" placehol"basic-titlet" id= type="texnput  <i                 
+     /label>itle *<ic-title">T="basel for        <lab         >
+       form-group"s="v clas       <di             iv>
+/d  <                  red>
+cCoy" requilene MArer="Dr. " placeholdame"basic-nt" id=type="texut np         <i        
+       l>labe</e">Name *sic-nam"bar=el fo <lab             
+          up">roass="form-gcl   <div              n</h2>
+    ioformattor Basic Inte Doch2>👨‍⚕️ Crea      <            form">
+  lass="test-m" corsic-foctorBad="createD  <div i             rms -->
+ ation FoInformic Doctor Basrmalized -- No          <!>
+
+           </div
+           tton>but Doctor</">GetorById')tDocAPI('geck="executelibtn" oncton class="<but              
+      iv>       </d            ed>
+ uirreq ID" tor"Enter docholder=" placeoctorIdet-dxt" id="gype="te t<input                   bel>
+      *</lator IDId">Doct-doctor="gefor<label                     ">
+    m-groupor="f <div class              
+     h2>acy)</(LegID y ctor bGet Do>👨‍⚕️        <h2            m">
+ test-fors="asId-form" cltorBygetDocv id="<di          
+         </div>
+       
+      /button>ll Doctors<)">Get ADoctors'('get"executeAPIick= onclass="btn"tton cl<bu                  /h2>
+   (Legacy)<torsll DocGet A <h2>👨‍⚕️                  
+  form">"test- class=m"tors-for="getDocdiv id         <       orms -->
+ Fcy Doctorega <!-- L           
+        </div>
+            ton>
+Login</butogin')">I('lecuteAPlick="ex oncss="btn" claon      <butt         v>
+            </di           ired>
+  ord" requer passwEntceholder="word" plagin-pass" id="loasswordut type="p        <inp            
+    rd *</label>wod">Passassworr="login-pel folab      <                  p">
+"form-grouv class=         <di       /div>
+         <            quired>
+   ple.com" re"user@exameholder=l" placemaiin- id="loge="email"t typ    <inpu                 abel>
+   ">Email *</lil="login-emaforlabel            <           ">
+  oupm-grclass="for     <div             </h2>
+    LoginUser <h2>🔐                   t-form">
+ "tes=m" classfor"login- id=    <div           
+ v>
+   </di            button>
+ nt</eate Accoup')">CrteAPI('signuxecuclick="e="btn" onon class      <butt          >
+    div          </      ">
+    "Doeer= placeholdName"-lastignupt" id="st type="tex  <inpu               l>
+       labeName</ame">Last nup-lastNfor="sig     <label             >
+       -group"class="form     <div           div>
+      </              
+     hn">r="Jo" placeholdefirstNamed="signup-"text" i=nput type       <i                 abel>
+/lst Name<>FirName"st-firor="signuplabel f   <             
+        rm-group">ss="fo   <div cla            iv>
+           </d            
+  > requiredd"ssworter paholder="Enword" placepassp-signurd" id=""passwoput type= <in                  >
+     *</labelassword ssword">Psignup-paabel for="          <l              
+p">roum-g class="for        <div      >
+      iv   </d                quired>
+ ple.com" rer@examder="uselaceholp-email" p id="signupe="email"t ty     <inpu               l>
+    mail *</labep-email">Eor="signu  <label f                ">
+      -group"form<div class=              /h2>
+      nup<ser Sig    <h2>🔐 U              >
+  -form"class="test-form" "signup   <div id=         s -->
+    n FormhenticatioAut  <!--           v>
+
+    </di          >
+      </part testing panel to stthe leftPI from an Ase Choo      <p>            int</h3>
+  I endpolect an AP<h3>👈 Se               
+     er-text">"placeholdiv class=         <d">
+       nelt-pa="tesssdiv cla <        el -->
+   -- Test Pan<!            
+ </div>
+       </div>
+                       </div>
+                </div>
+                   >
+       </div                               </div>
+                    >
+        ch</divor sear doctnced">Advationi-descripv class="ap  <di                              >
+    ch</divtors/seardocpi-path">/s="a  <div clas                               
+      <div>                     
+        pan>et">GET</sthod-ghod-badge mes="met  <span clas                              ">
+headerss="api- <div cla                  >
+         ctors')"searchDoelectAPI('="snclickitem" oass="api-cl    <div             
+             </div>                 iv>
+  </d                    >
+              </div                       iv>
+   /dgregated)<file (agpro doctor ompletetion">Get cdescrippi-"aclass=   <div                                  iv>
+lete</dtorId}/compdoctors/{doc>/h""api-pat<div class=                          
+          v>di     <                    an>
+       T</sp>GEget"thod- memethod-badgeass="span cl     <                          r">
+ ades="api-heiv clas          <d                e')">
+  ctorProfilleteDogetComplectAPI('="sem" onclick-ite"apiv class=<di                     s</h3>
+    Doctor APIgatedh3>🔄 Aggre  <                      n">
+"api-sectioass= cliv    <d          
+      div>
+   </                /div>
+         <         
+       /div>      <             >
+              </div                          /div>
+ ailability<tor av doc">Updateioni-descriptap class=" <div                              /div>
+     ctorId}<bility/{doiladoctors/avah">/i-pat"apv class=di   <                             
+        <div>                       pan>
+     /sd-put">PUT< methoadgemethod-b class=" <span                         
+      ader">pi-he class="adiv   <                   
+      ity')">ilabilorAvapdateDoctAPI('uselectclick="i-item" onass="apcl   <div                      </div>
+                        
+      </div>                 v>
+     /di     <                      div>
+     ime slots</ table">Get availescription"api-d<div class=                               >
+     /divts<Id}/slodoctorty/{availabiliors/cti-path">/dolass="ap      <div c                                <div>
+                       >
+       </span-get">GETdge methodthod-bass="me<span cla                       >
+         er"pi-headiv class="a    <d                       ots')">
+ tAvailableSlPI('getAecelick="s-item" oncls="api <div clas                    v>
+    </di                      </div>
+                        /div>
+            <               
+          div>ility</ilabctor avaion">Get do-descripts="api   <div clas                          iv>
+       rId}</doctoty/{dilirs/availab/doctoi-path">apss=" <div cla                                  v>
+       <di                         >
+ ET</spanhod-get">Getod-badge mlass="meth   <span c                             -header">
+pi"alass=    <div c                       
+ ')">abilityAvailctortDotAPI('gek="selecnclicapi-item" odiv class="  <                iv>
+       </d                   v>
+    </di                     
+         </div>                          iv>
+    ility</dlab doctor avai">Createptionriapi-descv class="    <di                               y</div>
+ vailabilit">/doctors/api-pathss="a    <div cla                           <div>
+                                 >
+    ">POST</spanthod-poste medg="method-baassspan cl     <                    
+       i-header">s="ap clas     <div                       ty')">
+ilioctorAvailabateDlectAPI('cre="seick-item" oncl"apidiv class=   <                     
+3>lity</htor Availabi Doc    <h3>📅             >
+       i-section"v class="ap    <di               iv>
+
+ /d  <            >
+      div      </                      </div>
+                v>
+               </di                    
+     iv>ice</dtion servulta>Update consion"pi-descript class="a <div                               div>
+    rviceType}</}/{se/{doctorId/services/doctorspi-path">="av class         <di                   
+           <div>                  
+           </span>d-put">PUTadge methoethod-b"m class= <span                              >
+ pi-header"v class="a <di                        ce')">
+   rvionSeltatipdateConsuctAPI('uk="seletem" oncliclass="api-i  <div c                    div>
+   </                     div>
+   </                         /div>
+         <                    iv>
+     ice</dtion serv consultaicecifon">Get spiptidescr"api-s= <div clas                          >
+         </diverviceType}doctorId}/{ses/{rs/serviccto/doth">-paass="apiiv cl      <d                             >
+ <div                              
+  n>">GET</spae method-get-badgmethod="ssla<span c                                -header">
+ss="apidiv cla    <                      ">
+  Service')pecifictAPI('getSck="selecem" onclipi-itclass="adiv      <         
+            </div>                      </div>
+                       
+     </div>                              r</div>
+  docto for services>Get all ption""api-descrilass= <div c                         
+          ></divtorId}doces/{ervicoctors/spath">/dapi-lass="v c <di                                  
+  <div>                            >
+   GET</span">method-getod-badge class="meth    <span                        
+     der">ss="api-heav cla     <di                   ">
+    es')rServicoctoI('getDtAPick="selecitem" oncli-ss="ap  <div cla                v>
+      </di                
+        v>        </di               v>
+      </di                            
+   /div>vice<ation seronsult cteeation">Crpi-descrip"as=asv cl   <di                                >
+ /divservices<ctors/>/do"api-path"lass=iv c       <d                         v>
+       <di                         n>
+    spaPOST</">d-post methobadge="method-pan class <s                              header">
+ ="api-lass      <div c                   ce')">
+   erviionStatConsulI('create"selectAP" onclick="api-itemdiv class=           <          3>
+   ices</hion ServnsultatCo   <h3>💼              
+        ">"api-sections=   <div clas            iv>
+
+             </d        v>
+      </di                     div>
+           </                   </div>
+                              div>
+ le</profi doctor eview ton">Add rescriptioapi-d class="       <div                        iv>
+     eviews</dctorId}/rfile/{doors/proath">/doctapi-ps="v clas      <di                         >
+     div         <                      /span>
+ T<">POSostod-pmethge bads="method-<span clas                             >
+   i-header"lass="apdiv c  <                    ">
+      rReview')to'addDocctAPI(lelick="sem" onc"api-ite<div class=                   /div>
+          <               v>
+           </di                    /div>
+          <                       ile</div>
+doctor profpdate ion">U-descript"apiv class= <di                              iv>
+     }</drIdctofile/{dopros/orath">/doctapi-pclass="      <div                         
+         <div>                        >
+     span>PUT</-put"adge methods="method-b <span clas                              der">
+ "api-healass=iv c    <d                        ile')">
+ofctorPrteDotAPI('updaecnclick="selapi-item" oiv class="  <d                    iv>
+      </d                     </div>
+                             </div>
+                           
+   v>difile</ro p>Get doctor"description="api- class   <div                             /div>
+    Id}<{doctorrofile/ors/p/doctth">pi-paass="av cldi <                                >
+         <div                         </span>
+ -get">GETadge methodod-bss="methla   <span c                          ">
+   "api-header class=  <div                   
+       Profile')">('getDoctorctAPI="sele onclick"api-item"ass= cl       <div          
+        </div>                  /div>
+               <                iv>
+    </d                           /div>
+   or profile<>Create doctescription"lass="api-d      <div c                           div>
+   s/profile</h">/doctor"api-pat<div class=                                         <div>
+                    >
+       POST</spanthod-post">hod-badge meclass="met   <span                            ">
+  er"api-headdiv class=           <           
+      e')">torProfiloc('createDctAPIselelick=" oncitem"ass="api- <div cl                    /h3>
+   ile<ctor Prof3>📋 Do         <h           
+    n">i-sectio"apss=la    <div c           
+     /div>
+         <  >
+           </div                          </div>
+                            </div>
+                      iv>
+      les)</daball t to scadesr (caelete docto">Dtionescrip"api-dclass= <div                                
+    v>torId}</didocasic/{>/doctors/bth"="api-pav class   <di                              
+   div>      <                     pan>
+     TE</sDELEe">-deletmethodethod-badge s="mn clas <spa                           ">
+    header"api-lass=     <div c                       ">
+Basic')eleteDoctorctAPI('dck="seleclitem" onass="api-i <div cl                   
+        </div>           
+           </div>                       v>
+   di    </                        </div>
+    formationr basic intodate doc">Upscription="api-de class      <div                         
+     orId}</div>sic/{doctrs/bath">/doctopaclass="api- <div                               div>
+      <                           pan>
+    T</shod-put">PU met-badgehodss="met  <span cla                              ">
+eader-hclass="api<div                    
+         )">c'teDoctorBasiupdalectAPI('click="seon-item" s="apilas     <div c                   iv>
+    </d                  /div>
+   <                   v>
+           </di                            >
+ D</divion by Imatornf basic i>Get doctorcription"api-dess="v clasdi      <                             >
+ rId}</divc/{doctooctors/basi>/dh""api-pat<div class=                             
+         <div>                            span>
+  ">GET</gethod-d-badge met"methospan class=   <                          r">
+   adepi-heiv class="a<d                         
+   ">Id')ByBasicorctgetDo"selectAPI('" onclick=i-item"apclass=    <div              
+          </div>                         </div>
+                v>
+            </di                      
+      v>/dirmation<fo intors basic doc>Get allcription"s="api-desclas       <div                          div>
+    basic</tors/>/doc"api-path"<div class=                                       <div>
+                         
+    an>>GET</sp"-getmethodd-badge "methoan class=         <sp                    
+   ">derapi-headiv class=" <                    >
+       rsBasic')"PI('getDocto"selectA" onclick="api-item class=div       <                 /div>
+       <                 /div>
+        <                     </div>
+                          v>
+     mation</diic infordoctor bas">Create -description="apiclass     <div                         
+       ic</div>octors/basi-path">/dlass="apiv c         <d                    
+            <div>                        n>
+   /spaT<OS">Pthod-poste medgd-baass="metho    <span cl                           r">
+ api-heade class="  <div                   
+       sic')">orBaoctteDI('crea"selectAPlick=m" onc="api-itev class<di                        3>
+rmation</hnfo I BasicDoctor👨‍⚕️  <h3>                      on">
+ pi-secti"aiv class=         <d          iv>
+
+ </d                v>
+       </di              v>
+       </di                        </div>
+                                   
+ s</div>ntialdeng creh existi">Login witdescriptionass="api-     <div cl                      
+         in</div>log>/auth/"ath-papilass="     <div c                           div>
+        <                 
+           ST</span>ost">POd-pdge metho"method-balass= c  <span                        ">
+      "api-headers=<div clas                     
+       ">n')ctAPI('logiclick="seletem" onass="api-i <div cl                       </div>
+                     </div>
+                               div>
+</                        v>
+        unt</diaccoer  new usCreate aion">i-descript"apv class=         <di                    
+       gnup</div>/auth/si"api-path">v class=   <di                       
+                <div>                     span>
+     t">POST</od-posdge meth"method-ba<span class=                             ">
+   api-headerdiv class="         <             
+      ignup')">('sPIck="selectAcliem" onss="api-it<div cla                      </h3>
+  entication  <h3>🔐 Auth                   
+   on">ctipi-sev class="a         <di   >
+        a-section"ass="schem" clmaalized-sched="normiv i     <d
+           tion -->Seca lized Schem Norma    <!--            
+
+    </div>          /div>
+            <             </div>
+                    </div>
+                      iv>
+            </d                          >
+ </divcy format)(legar by ID doctoGet scription">ss="api-de<div cla                                   }</div>
+ {doctorIdoctors/i-path">/d"aps=   <div clas                                 iv>
+       <d                         GET</span>
+t"> method-geadged-bs="methospan clas <                             der">
+  "api-heass=clav        <di                   d')">
+  octorByItDAPI('gectck="selelinci-item" o="apssiv cla       <d                
+ iv>/d <             
+          div>  </                         </div>
+                               v>
+  rmat)</di fos (legacyoctort all d">Gecriptions="api-des<div clas                              v>
+      ors</diocti-path">/dclass="ap       <div                             div>
+  <                             
+  GET</span>od-get"> meth

@@ -1,0 +1,93 @@
+version: '3.8'
+
+services:
+  # DynamoDB Local
+  dynamodb-local:
+    image: amazon/dynamodb-local:latest
+    container_name: telehealth-dynamodb-local
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./docker/dynamodb:/home/dynamodblocal/data
+    working_dir: /home/dynamodblocal
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-dbPath", "./data"]
+    networks:
+      - telehealth-local
+
+
+  # DynamoDB Admin (Web UI for DynamoDB Local)
+  dynamodb-admin:
+    image: aaronshaf/dynamodb-admin:latest
+    container_name: telehealth-dynamodb-admin
+    ports:
+      - "8001:8001"
+    environment:
+      - DYNAMO_ENDPOINT=http://dynamodb-local:8000
+      - AWS_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=local
+      - AWS_SECRET_ACCESS_KEY=local
+    depends_on:
+      - dynamodb-local
+    networks:
+      - telehealth-local
+
+  # Local API Proxy Server
+  api-proxy:
+    build:
+      context: .
+      dockerfile: src/local-dev/Dockerfile.proxy
+    container_name: telehealth-api-proxy
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=local
+      - PROXY_PORT=3001
+      - SAM_PORT=3000
+      - DYNAMODB_ENDPOINT=http://dynamodb-local:8000
+      - LOG_LEVEL=debug
+    volumes:
+      - ./src:/app/src
+      - ./logs:/app/logs
+    depends_on:
+      - dynamodb-local
+    networks:
+      - telehealth-local
+
+  # API Explorer Web Interface
+  api-explorer:
+    image: nginx:alpine
+    container_name: telehealth-api-explorer
+    ports:
+      - "8080:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html
+      - ./src/local-dev/nginx.conf:/etc/nginx/nginx.conf
+    depends_on:
+      - api-proxy
+    networks:
+      - telehealth-local
+
+  # Log aggregator (optional)
+  log-aggregator:
+    image: fluent/fluent-bit:latest
+    container_name: telehealth-log-aggregator
+    volumes:
+      - ./logs:/var/log/app
+      - ./src/local-dev/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf
+    ports:
+      - "24224:24224"
+    networks:
+      - telehealth-local
+    profiles:
+      - logging
+
+networks:
+  telehealth-local:
+    driver: bridge
+    name: telehealth-local-network
+
+volumes:
+  dynamodb-data:
+    driver: local
+  app-logs:
+    driver: local
