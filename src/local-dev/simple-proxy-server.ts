@@ -7,7 +7,7 @@ const port = process.env.PROXY_PORT || 3001;
 
 // Set environment variables for local development
 process.env.NODE_ENV = 'local';
-process.env.DYNAMODB_ENDPOINT = 'http://localhost:8000';
+process.env.DYNAMODB_ENDPOINT = process.env.DYNAMODB_ENDPOINT || 'http://localhost:8000';
 process.env.AWS_REGION = 'us-east-1';
 process.env.AWS_ACCESS_KEY_ID = 'local';
 process.env.AWS_SECRET_ACCESS_KEY = 'local';
@@ -38,7 +38,8 @@ app.options('*', (req, res) => {
 app.get('/health', async (req, res) => {
   let dynamoStatus = 'unknown';
   try {
-    await axios.get('http://localhost:8000/', { timeout: 2000 });
+    const dynamoEndpoint = process.env.DYNAMODB_ENDPOINT || 'http://localhost:8000';
+    await axios.get(dynamoEndpoint, { timeout: 2000 });
     dynamoStatus = 'available';
   } catch (error) {
     dynamoStatus = 'unavailable';
@@ -180,8 +181,17 @@ app.all('*', async (req, res) => {
       succeed: () => {}
     };
 
+    // Set environment variables for Lambda execution
+    const originalDynamoEndpoint = process.env.DYNAMODB_ENDPOINT;
+    process.env.DYNAMODB_ENDPOINT = process.env.DYNAMODB_ENDPOINT || 'http://localhost:8000';
+    
     // Invoke the Lambda handler directly
     const result = await handler(lambdaEvent, lambdaContext);
+    
+    // Restore original environment
+    if (originalDynamoEndpoint) {
+      process.env.DYNAMODB_ENDPOINT = originalDynamoEndpoint;
+    }
 
     // Send response
     res.status(result.statusCode || 200);
@@ -222,5 +232,5 @@ app.listen(port, () => {
   console.log(`🚀 API Proxy Server running on port ${port}`);
   console.log(`🔍 Health check: http://localhost:${port}/health`);
   console.log(`🔗 Direct Lambda invocation enabled`);
-  console.log(`📊 DynamoDB endpoint: http://localhost:8000`);
+  console.log(`📊 DynamoDB endpoint: ${process.env.DYNAMODB_ENDPOINT || 'http://localhost:8000'}`);
 });

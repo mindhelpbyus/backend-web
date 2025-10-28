@@ -580,10 +580,6 @@ Retrieves doctor's availability schedule.
 **Path Parameters:**
 - `doctorId`: Unique doctor identifier
 
-**Query Parameters:**
-- `date` (optional): Specific date (YYYY-MM-DD)
-- `includeSlots` (optional): Include time slots (true/false, default: false)
-
 **Response (200):**
 ```json
 {
@@ -594,23 +590,6 @@ Retrieves doctor's availability schedule.
   "workEndTime": "05:00 PM",
   "timezone": "America/New_York",
   "isRecurring": true,
-  "timeSlots": [
-    {
-      "slotId": "slot_001",
-      "startTime": "09:00 AM",
-      "endTime": "10:00 AM",
-      "isAvailable": true,
-      "isBooked": false
-    },
-    {
-      "slotId": "slot_002",
-      "startTime": "10:00 AM",
-      "endTime": "11:00 AM",
-      "isAvailable": true,
-      "isBooked": true,
-      "appointmentId": "apt_123456"
-    }
-  ],
   "createdAt": "2024-01-15T10:30:00Z",
   "updatedAt": "2024-01-20T14:45:00Z"
 }

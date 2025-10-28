@@ -1006,17 +1006,6 @@
                         <label for="get-availability-doctorId">Doctor ID *</label>
                         <input type="text" id="get-availability-doctorId" placeholder="Enter doctor ID" required>
                     </div>
-                    <div class="form-group">
-                        <label for="availability-date">Specific Date (optional)</label>
-                        <input type="date" id="availability-date">
-                    </div>
-                    <div class="form-group">
-                        <label for="include-slots">Include Time Slots</label>
-                        <select id="include-slots">
-                            <option value="false">No</option>
-                            <option value="true">Yes</option>
-                        </select>
-                    </div>
                     <button class="btn" onclick="executeAPI('getDoctorAvailability')">Get Availability</button>
                 </div>
 
@@ -1130,8 +1119,8 @@
         let currentSchema = 'legacy';
 
         // API Configuration
-        const API_BASE_URL = 'http://localhost:3001';
-        const PROXY_ENDPOINT = '';
+        const API_BASE_URL = window.location.origin;
+        const PROXY_ENDPOINT = '/api';
         
         // Lambda Function Names (will be updated by build script)
         const PATIENTS_LAMBDA_FUNCTION = 'TelehealthBackend-dev-PatientsLambda2BB68394-c0615049';
@@ -1674,17 +1663,10 @@
         } 
        async function handleGetDoctorAvailability() {
             const doctorId = document.getElementById('get-availability-doctorId').value;
-            const date = document.getElementById('availability-date').value;
-            const includeSlots = document.getElementById('include-slots').value;
 
             if (!doctorId) throw new Error('Doctor ID is required');
 
-            let queryParams = [];
-            if (date) queryParams.push(`date=${date}`);
-            if (includeSlots) queryParams.push(`includeSlots=${includeSlots}`);
-
-            const queryString = queryParams.length > 0 ? '?' + queryParams.join('&') : '';
-            return await callAPI('GET', `/doctors/availability/${doctorId}${queryString}`);
+            return await callAPI('GET', `/doctors/availability/${doctorId}`);
         }
 
         async function handleGetAvailableSlots() {

@@ -45,6 +45,9 @@ services:
       - SAM_PORT=3000
       - DYNAMODB_ENDPOINT=http://dynamodb-local:8000
       - LOG_LEVEL=debug
+      - AWS_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=local
+      - AWS_SECRET_ACCESS_KEY=local
     volumes:
       - ./src:/app/src
       - ./logs:/app/logs

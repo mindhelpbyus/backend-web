@@ -1,0 +1,25 @@
+Mounting ChatbotWebsocketFunction at http://0.0.0.0:3000/{proxy+} [DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT]
+You can now browse to the above endpoints to invoke your functions. You do not need to restart/reload SAM CLI while working on your functions, changes will be reflected instantly/automatically. If you used sam build before running local commands, you will need to re-run sam build for the changes to be picked up. You only need to restart SAM CLI if you update your AWS SAM template
+2025-10-28 15:10:35 [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:3000
+ * Running on http://192.168.0.5:3000
+2025-10-28 15:10:35 [33mPress CTRL+C to quit[0m
+Invoking handler.handler (nodejs18.x)
+Local image is up-to-date
+Using local image: public.ecr.aws/lambda/nodejs:18-rapid-x86_64.
+
+Mounting /Users/prabuv/MentalHealthProject/backend-initial/src/local-dev/.aws-sam/build/ChatbotWebsocketFunction as /var/task:ro,delegated, inside runtime container
+START RequestId: 14b35f10-ff55-4c27-9e03-97a0661723f1 Version: $LATEST
+2025-10-28T22:10:50.228Z	0ca581ec-2a16-4504-88c2-6748f6e928c4	INFO	{"timestamp":"2025-10-28T22:10:50.226Z","level":"INFO","message":"WebSocket event received","service":"chatbot-websocket","environment":"production","context":{"requestId":"0ca581ec-2a16-4504-88c2-6748f6e928c4"}}
+2025-10-28T22:10:50.231Z	0ca581ec-2a16-4504-88c2-6748f6e928c4	INFO	{"timestamp":"2025-10-28T22:10:50.230Z","level":"INFO","message":"WebSocket event received","service":"chatbot-websocket","environment":"production","context":{"apiId":"1234567890","stage":"Prod","region":"us-east-1"}}
+2025-10-28T22:10:50.232Z	0ca581ec-2a16-4504-88c2-6748f6e928c4	INFO	{"timestamp":"2025-10-28T22:10:50.232Z","level":"DEBUG","message":"Environment configuration","service":"chatbot-websocket","environment":"production","context":{"apiId":"1234567890","stage":"Prod","region":"us-east-1","chatSessionsTable":"ChatSessionsTable","connectionsTable":"WebSocketConnectionsTable","bedrockModelId":"amazon.nova-lite-v1:0"}}
+2025-10-28T22:10:50.232Z	0ca581ec-2a16-4504-88c2-6748f6e928c4	INFO	{"timestamp":"2025-10-28T22:10:50.232Z","level":"DEBUG","message":"Processing message","service":"chatbot-websocket","environment":"production","context":{"apiId":"1234567890","stage":"Prod","region":"us-east-1","messageBody":{},"hasBody":false}}
+2025-10-28T22:10:50.250Z	0ca581ec-2a16-4504-88c2-6748f6e928c4	INFO	{"timestamp":"2025-10-28T22:10:50.243Z","level":"ERROR","message":"Failed to send message to connection","service":"chatbot-websocket","environment":"production","context":{},"error":{"name":"Error","message":"No value provided for input HTTP label: ConnectionId.","stack":"Error: No value provided for input HTTP label: ConnectionId.\n    at resolvedPath (/var/task/handler.js:24878:15)\n    at /var/task/handler.js:24930:25\n    at RequestBuilder.build (/var/task/handler.js:24905:13)"}}
+2025-10-28T22:10:50.251Z	0ca581ec-2a16-4504-88c2-6748f6e928c4	INFO	{"timestamp":"2025-10-28T22:10:50.250Z","level":"INFO","message":"WebSocket event processed","service":"chatbot-websocket","environment":"production","context":{"requestId":"0ca581ec-2a16-4504-88c2-6748f6e928c4","statusCode":400,"duration":24}}
+END RequestId: 0ca581ec-2a16-4504-88c2-6748f6e928c4
+REPORT RequestId: 0ca581ec-2a16-4504-88c2-6748f6e928c4	Init Duration: 0.29 ms	Duration: 1121.06 ms	Billed Duration: 1122 ms	Memory Size: 512 MB	Max Memory Used: 512 MB	
+
+Lambda returned empty body!
+No Content-Type given. Defaulting to 'application/json'.
+2025-10-28 15:10:50 127.0.0.1 - - [28/Oct/2025 15:10:50] "[31m[1mGET /health HTTP/1.1[0m" 400 -
