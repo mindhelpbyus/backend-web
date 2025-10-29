@@ -20,7 +20,13 @@
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
     "typeRoots": ["./node_modules/@types"],
-    "types": ["jest", "node"]
+    "types": ["jest", "node"],
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"],
+      "@tests/*": ["tests/*"]
+    }
   },
-  "exclude": ["cdk.out"]
+  "include": ["src/**/*", "tests/**/*"],
+  "exclude": ["cdk.out", "**/node_modules", "**/dist"]
 }

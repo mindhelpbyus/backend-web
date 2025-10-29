@@ -1,13 +1,18 @@
 /**
- * Shared Doctor Schema Module
+ * Shared Infrastructure Module
  *
- * This module exports all doctor-related schemas, validation functions,
- * and transformation utilities for the normalized doctor database structure.
+ * This module exports all shared infrastructure components including configuration,
+ * error handling, referential integrity, logging, and doctor-related utilities.
  */
+export * from './config';
+export * from './error-handling';
+export * from './referential-integrity';
+export * from './validation';
+export * from './logging';
 export * from './doctor-schemas';
-export * from './doctor-validation';
+export { validateDoctorBasicInfoCreate as validateDoctorBasicInfoCreateLegacy, validateDoctorBasicInfoUpdate as validateDoctorBasicInfoUpdateLegacy, validateReviewCreate, validateConsultationServiceCreate, validateDoctorAvailabilityCreate, ValidationError } from './doctor-validation';
 export * from './doctor-transformers';
-export * from './data-integrity-service';
+export { DataIntegrityService, ReferentialIntegrityResult, CascadeDeleteResult, ValidationResult as DataIntegrityValidationResult } from './data-integrity-service';
 export * from './transaction-service';
 export * from './doctor-operations-service';
 export * from './data-consistency-validator';

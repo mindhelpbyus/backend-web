@@ -1,3 +1,6 @@
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+
 export const config = {
   // DynamoDB table names
   tables: {
@@ -35,4 +38,44 @@ export const config = {
     corsOrigins: process.env.CORS_ORIGINS?.split(',') || ['*'],
     maxRequestSize: parseInt(process.env.MAX_REQUEST_SIZE || '1048576'), // 1MB
   },
+};
+
+// Table name mapping function
+export const getTableName = (table: keyof typeof config.tables): string => {
+  return config.tables[table];
+};
+
+// DynamoDB client factory
+let dynamoClient: DynamoDBDocumentClient | null = null;
+
+export const getDynamoDBClient = (): DynamoDBDocumentClient => {
+  if (!dynamoClient) {
+    const clientConfig: any = {
+      region: config.aws.region
+    };
+
+    // Only set endpoint for local development (when DYNAMODB_ENDPOINT is set)
+    if (process.env.DYNAMODB_ENDPOINT) {
+      clientConfig.endpoint = process.env.DYNAMODB_ENDPOINT;
+      // Only set explicit credentials for local development
+      clientConfig.credentials = {
+        accessKeyId: process.env.AWS_ACCESS_KEY_ID || 'dummy',
+        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || 'dummy'
+      };
+    }
+
+    const client = new DynamoDBClient(clientConfig);
+    dynamoClient = DynamoDBDocumentClient.from(client, {
+      marshallOptions: {
+        convertEmptyValues: false,
+        removeUndefinedValues: true,
+        convertClassInstanceToMap: false,
+      },
+      unmarshallOptions: {
+        wrapNumbers: false,
+      },
+    });
+  }
+  
+  return dynamoClient;
 };

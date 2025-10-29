@@ -1,5 +1,4 @@
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { GetCommand, QueryCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
 import {
   CompleteDoctorProfile,
   DoctorBasicInfo,
@@ -10,40 +9,26 @@ import {
   AggregationOptions,
   AggregationResult
 } from './types';
-import { config } from './config';
 import { cacheService, CacheService } from './cache-service';
+// Use shared infrastructure components
+import { createEnhancedLogger } from '../../../shared/logging';
+// Use local DynamoDB client to avoid version conflicts
+import { getDynamoDBClient } from './config';
+import { getTableName } from './config';
 
 export class DoctorAggregationService {
-  private dynamoClient: DynamoDBDocumentClient;
+  private dynamoClient = getDynamoDBClient();
   private cache: CacheService;
+  private logger = createEnhancedLogger('doctor-aggregation-service');
 
   constructor() {
-    const clientConfig: any = {
-      region: config.aws.region
-    };
-
-    // Only set endpoint for local development (when DYNAMODB_ENDPOINT is set)
-    if (process.env.DYNAMODB_ENDPOINT) {
-      clientConfig.endpoint = process.env.DYNAMODB_ENDPOINT;
-      // Only set explicit credentials for local development
-      clientConfig.credentials = {
-        accessKeyId: process.env.AWS_ACCESS_KEY_ID || 'dummy',
-        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || 'dummy'
-      };
-    }
-
-    const client = new DynamoDBClient(clientConfig);
-    this.dynamoClient = DynamoDBDocumentClient.from(client, {
-      marshallOptions: {
-        convertEmptyValues: false,
-        removeUndefinedValues: true,
-        convertClassInstanceToMap: false,
-      },
-      unmarshallOptions: {
-        wrapNumbers: false,
-      },
-    });
     this.cache = cacheService;
+    
+    // Log service initialization
+    this.logger.info('Doctor aggregation service initialized', {
+      service: 'doctor-aggregation-service',
+      operation: 'service_init',
+    });
   }
 
   /**
@@ -57,7 +42,7 @@ export class DoctorAggregationService {
       includeInactiveServices = false,
       includeUnavailableSlots = false,
       useCache = true,
-      cacheTtl = config.cache.defaultTtl
+      cacheTtl = 300000 // 5 minutes default
     } = options;
 
     // Check cache first
@@ -229,16 +214,25 @@ export class DoctorAggregationService {
    */
   private async getDoctorBasicInfo(doctorId: string): Promise<DoctorBasicInfo | null> {
     try {
+      const dbStart = Date.now();
       const command = new GetCommand({
-        TableName: config.tables.doctorBasicInfo,
+        TableName: getTableName('doctorBasicInfo'),
         Key: { doctorId }
       });
 
       const result = await this.dynamoClient.send(command);
+      const duration = Date.now() - dbStart;
+      
+      this.logger.logDatabaseQuery('get', getTableName('doctorBasicInfo'), true, duration, {
+        doctorId,
+        operation: 'get_doctor_basic_info',
+        found: !!result.Item
+      });
+      
       return result.Item as DoctorBasicInfo || null;
 
-    } catch (error) {
-      console.error(`Error fetching basic info for doctor ${doctorId}:`, error);
+    } catch (error: any) {
+      this.logger.error(`Error fetching basic info for doctor ${doctorId}`, { doctorId }, error);
       return null;
     }
   }
@@ -248,16 +242,25 @@ export class DoctorAggregationService {
    */
   private async getDoctorProfile(doctorId: string): Promise<DoctorProfile | null> {
     try {
+      const dbStart = Date.now();
       const command = new GetCommand({
-        TableName: config.tables.doctorProfile,
+        TableName: getTableName('doctorProfile'),
         Key: { doctorId }
       });
 
       const result = await this.dynamoClient.send(command);
+      const duration = Date.now() - dbStart;
+      
+      this.logger.logDatabaseQuery('get', getTableName('doctorProfile'), true, duration, {
+        doctorId,
+        operation: 'get_doctor_profile',
+        found: !!result.Item
+      });
+      
       return result.Item as DoctorProfile || null;
 
-    } catch (error) {
-      console.error(`Error fetching profile for doctor ${doctorId}:`, error);
+    } catch (error: any) {
+      this.logger.error(`Error fetching profile for doctor ${doctorId}`, { doctorId }, error);
       return null;
     }
   }
@@ -270,16 +273,19 @@ export class DoctorAggregationService {
     includeInactive: boolean = false
   ): Promise<ConsultationService[]> {
     try {
-      const command = new QueryCommand({
-        TableName: config.tables.consultationServices,
-        IndexName: 'doctor-services-index',
-        KeyConditionExpression: 'doctorId = :doctorId',
+      const dbStart = Date.now();
+      // Use scan with filter instead of GSI to avoid index issues
+      const command = new ScanCommand({
+        TableName: getTableName('consultationServices'),
+        FilterExpression: "doctorId = :doctorId",
         ExpressionAttributeValues: {
-          ':doctorId': doctorId
+          ":doctorId": doctorId
         }
       });
 
       const result = await this.dynamoClient.send(command);
+      const duration = Date.now() - dbStart;
+      
       let services = (result.Items as ConsultationService[]) || [];
 
       // Filter out inactive services if requested
@@ -287,10 +293,17 @@ export class DoctorAggregationService {
         services = services.filter(service => service.isEnabled);
       }
 
+      this.logger.logDatabaseQuery('scan', getTableName('consultationServices'), true, duration, {
+        doctorId,
+        operation: 'get_consultation_services',
+        serviceCount: services.length,
+        includeInactive
+      });
+
       return services;
 
-    } catch (error) {
-      console.error(`Error fetching consultation services for doctor ${doctorId}:`, error);
+    } catch (error: any) {
+      this.logger.error(`Error fetching consultation services for doctor ${doctorId}`, { doctorId }, error);
       return [];
     }
   }
@@ -300,49 +313,62 @@ export class DoctorAggregationService {
    */
   private async getDoctorAvailability(doctorId: string): Promise<DoctorAvailability | null> {
     try {
-      // Query for recurring availability first
-      const command = new QueryCommand({
-        TableName: config.tables.doctorAvailability,
-        IndexName: 'doctor-availability-index',
-        KeyConditionExpression: 'doctorId = :doctorId',
-        FilterExpression: 'isRecurring = :isRecurring',
+      const dbStart = Date.now();
+      // Use scan with filter to avoid index issues
+      const command = new ScanCommand({
+        TableName: getTableName('doctorAvailability'),
+        FilterExpression: "doctorId = :doctorId AND isRecurring = :isRecurring",
         ExpressionAttributeValues: {
-          ':doctorId': doctorId,
-          ':isRecurring': true
-        },
-        Limit: 1
+          ":doctorId": doctorId,
+          ":isRecurring": true
+        }
       });
 
       const result = await this.dynamoClient.send(command);
+      const duration = Date.now() - dbStart;
       
       if (result.Items && result.Items.length > 0) {
+        this.logger.logDatabaseQuery('scan', getTableName('doctorAvailability'), true, duration, {
+          doctorId,
+          operation: 'get_doctor_availability',
+          found: true,
+          type: 'recurring'
+        });
         return result.Items[0] as DoctorAvailability;
       }
 
       // If no recurring availability, try to get the most recent specific date availability
-      const specificCommand = new QueryCommand({
-        TableName: config.tables.doctorAvailability,
-        IndexName: 'doctor-availability-index',
-        KeyConditionExpression: 'doctorId = :doctorId',
-        FilterExpression: 'isRecurring = :isRecurring',
+      const specificCommand = new ScanCommand({
+        TableName: getTableName('doctorAvailability'),
+        FilterExpression: "doctorId = :doctorId AND isRecurring = :isRecurring",
         ExpressionAttributeValues: {
-          ':doctorId': doctorId,
-          ':isRecurring': false
-        },
-        ScanIndexForward: false, // Get most recent first
-        Limit: 1
+          ":doctorId": doctorId,
+          ":isRecurring": false
+        }
       });
 
       const specificResult = await this.dynamoClient.send(specificCommand);
       
       if (specificResult.Items && specificResult.Items.length > 0) {
+        this.logger.logDatabaseQuery('scan', getTableName('doctorAvailability'), true, Date.now() - dbStart, {
+          doctorId,
+          operation: 'get_doctor_availability',
+          found: true,
+          type: 'specific'
+        });
         return specificResult.Items[0] as DoctorAvailability;
       }
 
+      this.logger.logDatabaseQuery('scan', getTableName('doctorAvailability'), true, duration, {
+        doctorId,
+        operation: 'get_doctor_availability',
+        found: false
+      });
+
       return null;
 
-    } catch (error) {
-      console.error(`Error fetching availability for doctor ${doctorId}:`, error);
+    } catch (error: any) {
+      this.logger.error(`Error fetching availability for doctor ${doctorId}`, { doctorId }, error);
       return null;
     }
   }

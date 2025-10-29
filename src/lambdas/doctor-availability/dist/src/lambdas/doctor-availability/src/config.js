@@ -1,28 +1,13 @@
 "use strict";
+/**
+ * @deprecated Use shared configuration service instead
+ * This file is kept for backward compatibility but should not be used in new code.
+ * Import from '../../../shared/config' instead.
+ */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getDynamoDBClient = getDynamoDBClient;
-const client_dynamodb_1 = require("@aws-sdk/client-dynamodb");
-const lib_dynamodb_1 = require("@aws-sdk/lib-dynamodb");
-let dynamoDBClient = null;
-function getDynamoDBClient() {
-    if (!dynamoDBClient) {
-        const client = new client_dynamodb_1.DynamoDBClient({
-            region: process.env.AWS_REGION || process.env.REGION || "us-east-1",
-            ...(process.env.DYNAMODB_ENDPOINT && {
-                endpoint: process.env.DYNAMODB_ENDPOINT,
-            }),
-        });
-        dynamoDBClient = lib_dynamodb_1.DynamoDBDocumentClient.from(client, {
-            marshallOptions: {
-                convertEmptyValues: false,
-                removeUndefinedValues: true,
-                convertClassInstanceToMap: false,
-            },
-            unmarshallOptions: {
-                wrapNumbers: false,
-            },
-        });
-    }
-    return dynamoDBClient;
-}
+exports.getConfig = exports.getTableName = exports.getDynamoDBClient = void 0;
+var config_1 = require("../../../shared/config");
+Object.defineProperty(exports, "getDynamoDBClient", { enumerable: true, get: function () { return config_1.getDynamoDBClient; } });
+Object.defineProperty(exports, "getTableName", { enumerable: true, get: function () { return config_1.getTableName; } });
+Object.defineProperty(exports, "getConfig", { enumerable: true, get: function () { return config_1.getConfig; } });
 //# sourceMappingURL=config.js.map

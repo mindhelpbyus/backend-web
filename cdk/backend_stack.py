@@ -426,6 +426,8 @@ class TelehealthBackendStack(Stack):
             log_group=doctors_log_group,
             environment={
                 "DOCTORS_TABLE": doctors_table.table_name,
+                "DOCTOR_BASIC_INFO_TABLE": doctor_basic_info_table.table_name,
+                "DOCTOR_PROFILE_TABLE": doctor_profile_table.table_name,
                 "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
                 "REGION": self.region,
                 "NODE_ENV": "production",
@@ -1056,6 +1058,12 @@ class TelehealthBackendStack(Stack):
             integration=doctors_integration
         )
 
+        http_api.add_routes(
+            path="/doctors/search",
+            methods=[apigw.HttpMethod.GET],
+            integration=doctors_integration
+        )
+
         # Doctor Basic Info routes
         http_api.add_routes(
             path="/doctors/basic",
@@ -1071,26 +1079,20 @@ class TelehealthBackendStack(Stack):
 
         # Doctor Profile routes
         http_api.add_routes(
-            path="/doctors/profile",
-            methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
-            integration=doctor_profile_integration
-        )
-
-        http_api.add_routes(
-            path="/doctors/profile/{doctorId}",
-            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.PUT, apigw.HttpMethod.OPTIONS],
+            path="/doctors/{doctorId}/profile",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.POST, apigw.HttpMethod.PUT, apigw.HttpMethod.OPTIONS],
             integration=doctor_profile_integration
         )
 
         # Doctor Profile Review routes
         http_api.add_routes(
-            path="/doctors/profile/{doctorId}/reviews",
+            path="/doctors/{doctorId}/profile/reviews",
             methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
             integration=doctor_profile_integration
         )
 
         http_api.add_routes(
-            path="/doctors/profile/{doctorId}/reviews/{reviewId}",
+            path="/doctors/{doctorId}/profile/reviews/{reviewId}",
             methods=[apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE, apigw.HttpMethod.OPTIONS],
             integration=doctor_profile_integration
         )

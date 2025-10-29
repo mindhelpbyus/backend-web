@@ -1,9 +1,9 @@
 "use strict";
 /**
- * Shared Doctor Schema Module
+ * Shared Infrastructure Module
  *
- * This module exports all doctor-related schemas, validation functions,
- * and transformation utilities for the normalized doctor database structure.
+ * This module exports all shared infrastructure components including configuration,
+ * error handling, referential integrity, logging, and doctor-related utilities.
  */
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -20,14 +20,28 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.DataIntegrityService = exports.ValidationError = exports.validateDoctorAvailabilityCreate = exports.validateConsultationServiceCreate = exports.validateReviewCreate = exports.validateDoctorBasicInfoUpdateLegacy = exports.validateDoctorBasicInfoCreateLegacy = void 0;
+// Export shared infrastructure components
+__exportStar(require("./config"), exports);
+__exportStar(require("./error-handling"), exports);
+__exportStar(require("./referential-integrity"), exports);
+__exportStar(require("./validation"), exports);
+__exportStar(require("./logging"), exports);
 // Export all schema types and interfaces
 __exportStar(require("./doctor-schemas"), exports);
-// Export all validation functions and utilities
-__exportStar(require("./doctor-validation"), exports);
+// Export doctor-specific validation functions (avoiding conflicts with shared validation)
+var doctor_validation_1 = require("./doctor-validation");
+Object.defineProperty(exports, "validateDoctorBasicInfoCreateLegacy", { enumerable: true, get: function () { return doctor_validation_1.validateDoctorBasicInfoCreate; } });
+Object.defineProperty(exports, "validateDoctorBasicInfoUpdateLegacy", { enumerable: true, get: function () { return doctor_validation_1.validateDoctorBasicInfoUpdate; } });
+Object.defineProperty(exports, "validateReviewCreate", { enumerable: true, get: function () { return doctor_validation_1.validateReviewCreate; } });
+Object.defineProperty(exports, "validateConsultationServiceCreate", { enumerable: true, get: function () { return doctor_validation_1.validateConsultationServiceCreate; } });
+Object.defineProperty(exports, "validateDoctorAvailabilityCreate", { enumerable: true, get: function () { return doctor_validation_1.validateDoctorAvailabilityCreate; } });
+Object.defineProperty(exports, "ValidationError", { enumerable: true, get: function () { return doctor_validation_1.ValidationError; } });
 // Export all transformation utilities
 __exportStar(require("./doctor-transformers"), exports);
-// Export data integrity and transaction services
-__exportStar(require("./data-integrity-service"), exports);
+// Export data integrity and transaction services (avoiding ValidationResult conflict)
+var data_integrity_service_1 = require("./data-integrity-service");
+Object.defineProperty(exports, "DataIntegrityService", { enumerable: true, get: function () { return data_integrity_service_1.DataIntegrityService; } });
 __exportStar(require("./transaction-service"), exports);
 __exportStar(require("./doctor-operations-service"), exports);
 __exportStar(require("./data-consistency-validator"), exports);

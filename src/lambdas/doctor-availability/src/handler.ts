@@ -6,7 +6,10 @@ import {
   UpdateCommand,
   DeleteCommand
 } from "@aws-sdk/lib-dynamodb";
-import { getDynamoDBClient } from "./config";
+import { getDynamoDBClient, getTableName } from "../../../shared/config";
+import { createErrorHandler, withCorsHeaders } from "../../../shared/error-handling";
+import { getReferentialIntegrityService } from "../../../shared/referential-integrity";
+import { createEnhancedLogger, EnhancedPerformanceMonitor } from "../../../shared/logging";
 import {
   DoctorAvailability,
   DoctorAvailabilityCreateRequest,
@@ -17,37 +20,26 @@ import {
   validateUpdateRequest,
   validateDoctorId
 } from "./validation";
-import { ReferentialIntegrityService } from "./referential-integrity";
-import { ErrorHandler } from "./error-handler";
-import { createLogger, withLogging, PerformanceMonitor } from "../../../shared/logger";
 
-const TABLE = process.env.DOCTOR_AVAILABILITY_TABLE || "DoctorAvailabilityTable";
+const SERVICE_NAME = 'doctor-availability';
+const TABLE = getTableName('doctorAvailability');
 
 const doc = getDynamoDBClient();
-const logger = createLogger(process.env.SERVICE_NAME || 'doctor-availability');
-const referentialIntegrityService = new ReferentialIntegrityService();
+const logger = createEnhancedLogger(SERVICE_NAME);
+const errorHandler = createErrorHandler(SERVICE_NAME);
+const referentialIntegrityService = getReferentialIntegrityService(SERVICE_NAME);
 
-// Ensure DynamoDB is using local endpoint in test environment
-if (process.env.DYNAMODB_ENDPOINT) {
-  logger.info("Using local DynamoDB endpoint", { endpoint: process.env.DYNAMODB_ENDPOINT });
-}
+// Log service initialization
+logger.info('Doctor availability service initialized', {
+  service: SERVICE_NAME,
+  table: TABLE,
+  operation: 'service_init',
+});
 
-function jsonResponse(statusCode: number, body: any): APIGatewayProxyResultV2 {
-  return {
-    statusCode,
-    headers: {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Headers": "Content-Type,Authorization",
-      "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS"
-    },
-    body: JSON.stringify(body)
-  };
-}
-
-const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> => {
-  const path = event.rawPath || (event.requestContext as any).http?.path || "/";
-  const method = (event.requestContext as any).http?.method || event.requestContext?.http?.method;
+const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
+  // Handle both API Gateway v1 and v2 event formats
+  const path = event.rawPath || event.path || (event.requestContext as any).http?.path || "/";
+  const method = event.httpMethod || (event.requestContext as any).http?.method || event.requestContext?.http?.method;
   const requestId = (event.requestContext as any).requestId;
 
   const logContext = {
@@ -55,64 +47,78 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
     path,
     method,
     userAgent: event.headers?.['user-agent'],
-    ip: event.requestContext?.http?.sourceIp
+    ip: event.requestContext?.http?.sourceIp,
+    service: SERVICE_NAME,
   };
+
+  logger.logApiRequest(method, path, logContext);
 
   try {
     // Handle CORS preflight requests
     if (method === "OPTIONS") {
-      return jsonResponse(200, { message: "CORS preflight" });
+      const response = errorHandler.formatSuccessResponse(
+        { message: "CORS preflight" },
+        requestId
+      );
+      return withCorsHeaders(response);
     }
 
     // Create new doctor availability
     if (path === "/doctors/availability" && method === "POST") {
-      const monitor = new PerformanceMonitor(logger, 'create_doctor_availability', logContext);
+      const monitor = new EnhancedPerformanceMonitor(logger, 'create_doctor_availability', logContext);
 
       const body = event.body ? JSON.parse(event.body) : {};
       const validationErrors = validateCreateRequest(body);
 
       if (validationErrors.length > 0) {
-        logger.logValidationError(validationErrors, logContext);
         monitor.end(false);
-        return jsonResponse(400, ErrorHandler.handleValidationError(validationErrors, requestId));
+        const response = errorHandler.handleValidationError(validationErrors, requestId, {
+          operation: 'create_availability',
+          ...logContext,
+        });
+        return withCorsHeaders(response);
       }
 
       const doctorId = body.doctorId;
       const doctorContext = { ...logContext, doctorId };
 
-      logger.info('Processing doctor availability creation request', {
-        ...doctorContext,
+      logger.logBusinessEvent('doctor_availability_creation_started', true, {
         isRecurring: body.isRecurring,
         specificDate: body.specificDate
-      });
+      }, doctorContext);
 
       // Check if doctor exists
-      const doctorExists = await referentialIntegrityService.validateDoctorExists(doctorId);
-      if (!doctorExists) {
-        logger.warn('Doctor availability creation attempt for non-existent doctor', doctorContext);
+      const doctorValidation = await referentialIntegrityService.validateDoctorExists(doctorId, doctorContext);
+      if (!doctorValidation.isValid || !doctorValidation.exists) {
         monitor.end(false);
-        return jsonResponse(404, ErrorHandler.handleNotFoundError('Doctor', doctorId, requestId));
+        const response = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+          operation: 'create_availability',
+          ...doctorContext,
+        });
+        return withCorsHeaders(response);
       }
 
       // Check for duplicate availability
-      const isDuplicate = await referentialIntegrityService.checkDuplicateAvailability(
+      const availabilityKey = body.isRecurring ? 'recurring' : body.specificDate;
+      const duplicateCheck = await referentialIntegrityService.checkDuplicateAvailability(
         doctorId,
-        body.isRecurring,
-        body.specificDate
+        availabilityKey,
+        'availability',
+        doctorContext
       );
 
-      if (isDuplicate) {
-        logger.warn('Doctor availability creation attempt with duplicate configuration', {
-          ...doctorContext,
-          isRecurring: body.isRecurring,
-          specificDate: body.specificDate
-        });
+      if (duplicateCheck.isDuplicate) {
         monitor.end(false);
-        return jsonResponse(409, ErrorHandler.handleDuplicateError(
+        const response = errorHandler.handleDuplicateError(
           'Doctor availability',
           'doctor/date combination',
-          requestId
-        ));
+          requestId,
+          {
+            operation: 'create_availability',
+            ...doctorContext,
+          }
+        );
+        return withCorsHeaders(response);
       }
 
       // Generate availability ID
@@ -136,76 +142,87 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         createdAt: now
       };
 
-      const putStart = Date.now();
-      await doc.send(new PutCommand({ TableName: TABLE, Item: doctorAvailability }));
-      logger.logDatabaseOperation('put', TABLE, true, Date.now() - putStart, availabilityContext);
+      try {
+        const putStart = Date.now();
+        await (doc as any).send(new PutCommand({ TableName: TABLE, Item: doctorAvailability }));
+        const duration = Date.now() - putStart;
+        logger.logDatabaseQuery('put', TABLE, true, duration, availabilityContext);
 
-      logger.logBusinessLogic('doctor_availability_creation', true, {
-        availabilityId,
-        isRecurring: body.isRecurring
-      }, availabilityContext);
-      monitor.end(true, { availabilityId });
+        logger.logBusinessEvent('doctor_availability_creation', true, {
+          availabilityId,
+          isRecurring: body.isRecurring
+        }, availabilityContext);
+        monitor.end(true, { availabilityId });
 
-      return jsonResponse(201, {
-        availabilityId,
-        message: "Doctor availability created successfully",
-        data: doctorAvailability
-      });
+        const response = errorHandler.formatSuccessResponse(
+          {
+            availabilityId,
+            message: "Doctor availability created successfully",
+            data: doctorAvailability
+          },
+          requestId,
+          "Doctor availability created successfully"
+        );
+        response.statusCode = 201;
+        return withCorsHeaders(response);
+
+      } catch (error: any) {
+        monitor.endWithError(error);
+        const response = errorHandler.handleDatabaseError('create', requestId, error, {
+          operation: 'create_availability',
+          ...availabilityContext,
+        });
+        return withCorsHeaders(response);
+      }
     }
 
-    // Handle doctor-specific availability routes
-    const doctorAvailabilityMatch = path.match(/^\/doctors\/availability\/([^\/]+)$/);
-    if (doctorAvailabilityMatch) {
-      const doctorId = decodeURIComponent(doctorAvailabilityMatch[1]);
+    // Handle /doctors/availability/{doctorId} routes (matches CDK configuration)
+    const availabilityForDoctorMatch = path.match(/^\/doctors\/availability\/([^\/]+)$/);
+    if (availabilityForDoctorMatch) {
+      const doctorId = decodeURIComponent(availabilityForDoctorMatch[1]);
       const doctorContext = { ...logContext, doctorId };
 
       if (!validateDoctorId(doctorId)) {
-        logger.logValidationError(['Invalid doctorId format'], doctorContext);
-        return jsonResponse(400, ErrorHandler.handleValidationError(['Invalid doctorId format'], requestId));
+        const response = errorHandler.handleValidationError(['Invalid doctorId format'], requestId, {
+          operation: 'validate_doctor_id',
+          ...doctorContext,
+        });
+        return withCorsHeaders(response);
       }
 
-      // Get doctor availability
+      // GET doctor availability
       if (method === "GET") {
-        const monitor = new PerformanceMonitor(logger, 'get_doctor_availability', doctorContext);
+        const monitor = new EnhancedPerformanceMonitor(logger, 'get_availability_for_doctor', doctorContext);
 
-        logger.info('Fetching doctor availability', doctorContext);
+        logger.logBusinessEvent('doctor_availability_fetch_started', true, { doctorId }, doctorContext);
 
         let availabilities: DoctorAvailability[] = [];
         
         try {
           const queryStart = Date.now();
-          const result = await doc.send(new QueryCommand({
+          const result = await (doc as any).send(new QueryCommand({
             TableName: TABLE,
             KeyConditionExpression: "doctorId = :doctorId",
             ExpressionAttributeValues: {
               ":doctorId": doctorId
             }
           }));
-          logger.logDatabaseOperation('query', TABLE, true, Date.now() - queryStart, {
+          const duration = Date.now() - queryStart;
+          logger.logDatabaseQuery('query', TABLE, true, duration, {
             ...doctorContext,
             itemCount: result.Items?.length
           });
 
           availabilities = (result.Items || []) as DoctorAvailability[];
         } catch (error: any) {
-          logger.warn('Database query failed, returning mock data', { ...doctorContext, error: error.message });
+          logger.warn('Database query failed, returning empty result', { 
+            ...doctorContext, 
+            error: error.message,
+            operation: 'get_availability_fallback'
+          });
           
-          // Return mock data when database is not available
-          availabilities = [
-            {
-              availabilityId: `${doctorId}#recurring`,
-              doctorId: doctorId,
-              availableDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-              workStartTime: "09:00 AM",
-              workEndTime: "05:00 PM",
-              timeSlots: [],
-              timezone: "America/New_York",
-              isRecurring: true,
-              specificDate: undefined,
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString()
-            }
-          ];
+          // Return empty array instead of mock data for consistency
+          availabilities = [];
         }
 
         // Return only essential availability fields (exclude specificDate and timeSlots)
@@ -221,114 +238,371 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
           updatedAt: availability.updatedAt
         }));
 
+        logger.logBusinessEvent('doctor_availability_fetch', true, {
+          availabilityCount: filteredAvailabilities.length
+        }, doctorContext);
         monitor.end(true, { availabilityCount: filteredAvailabilities.length });
-        return jsonResponse(200, {
-          doctorId,
-          availabilities: filteredAvailabilities,
-          count: filteredAvailabilities.length
-        });
+
+        const response = errorHandler.formatPaginatedResponse(
+          filteredAvailabilities,
+          filteredAvailabilities.length,
+          requestId
+        );
+        return withCorsHeaders(response);
       }
 
-      // Update doctor availability (for recurring availability)
+      // PUT update doctor availability (for recurring availability)
       if (method === "PUT") {
-        const monitor = new PerformanceMonitor(logger, 'update_doctor_availability', doctorContext);
+        const monitor = new EnhancedPerformanceMonitor(logger, 'update_availability_for_doctor', doctorContext);
 
         const body = event.body ? JSON.parse(event.body) : {};
         const updateData: DoctorAvailabilityUpdateRequest = body;
         const validationErrors = validateUpdateRequest(updateData);
 
         if (validationErrors.length > 0) {
-          logger.logValidationError(validationErrors, doctorContext);
           monitor.end(false);
-          return jsonResponse(400, ErrorHandler.handleValidationError(validationErrors, requestId));
+          const response = errorHandler.handleValidationError(validationErrors, requestId, {
+            operation: 'update_availability_for_doctor',
+            ...doctorContext,
+          });
+          return withCorsHeaders(response);
         }
 
         // For updates, we target the recurring availability
         const availabilityId = `${doctorId}#recurring`;
         const availabilityContext = { ...doctorContext, availabilityId };
 
-        logger.info('Updating doctor availability', {
-          ...availabilityContext,
+        logger.logBusinessEvent('doctor_availability_update_started', true, {
           fieldsToUpdate: Object.keys(body)
-        });
-
-        // Check if availability exists
-        const existingResult = await doc.send(new GetCommand({
-          TableName: TABLE,
-          Key: { availabilityId }
-        }));
-
-        if (!existingResult.Item) {
-          logger.warn('Attempted to update non-existent doctor availability', availabilityContext);
-          monitor.end(false);
-          return jsonResponse(404, ErrorHandler.handleNotFoundError('Doctor availability', availabilityId, requestId));
-        }
-
-        const existingAvailability = existingResult.Item as DoctorAvailability;
-
-        // Build update expression
-        const expressions = [];
-        const attrVals: any = {};
-        const attrNames: any = {};
-        let i = 0;
-
-        for (const [key, value] of Object.entries(updateData)) {
-          if (value !== undefined) {
-            i++;
-            const nameKey = `#n${i}`;
-            const valKey = `:v${i}`;
-            expressions.push(`${nameKey} = ${valKey}`);
-            attrNames[nameKey] = key;
-            attrVals[valKey] = value;
-          }
-        }
-
-        if (expressions.length === 0) {
-          logger.logValidationError(['no fields to update'], availabilityContext);
-          monitor.end(false);
-          return jsonResponse(400, { message: "No fields to update" });
-        }
-
-        // Add updatedAt timestamp
-        i++;
-        expressions.push(`#n${i} = :v${i}`);
-        attrNames[`#n${i}`] = "updatedAt";
-        attrVals[`:v${i}`] = new Date().toISOString();
-
-        const updateExpr = "SET " + expressions.join(", ");
-
-        const dbStart = Date.now();
-        const updateResult = await doc.send(new UpdateCommand({
-          TableName: TABLE,
-          Key: { availabilityId },
-          UpdateExpression: updateExpr,
-          ExpressionAttributeNames: attrNames,
-          ExpressionAttributeValues: attrVals,
-          ReturnValues: "ALL_NEW"
-        }));
-        logger.logDatabaseOperation('update', TABLE, true, Date.now() - dbStart, availabilityContext);
-
-        logger.logBusinessLogic('doctor_availability_update', true, {
-          fieldsUpdated: Object.keys(body)
         }, availabilityContext);
-        monitor.end(true);
 
-        return jsonResponse(200, {
-          message: "Doctor availability updated successfully",
-          data: updateResult.Attributes
+        try {
+          // Check if availability exists
+          const existingResult = await (doc as any).send(new GetCommand({
+            TableName: TABLE,
+            Key: { availabilityId }
+          }));
+
+          if (!existingResult.Item) {
+            monitor.end(false);
+            const response = errorHandler.handleNotFoundError('Doctor availability', availabilityId, requestId, {
+              operation: 'update_availability_for_doctor',
+              ...availabilityContext,
+            });
+            return withCorsHeaders(response);
+          }
+
+          const existingAvailability = existingResult.Item as DoctorAvailability;
+
+          // Build update expression
+          const expressions = [];
+          const attrVals: any = {};
+          const attrNames: any = {};
+          let i = 0;
+
+          for (const [key, value] of Object.entries(updateData)) {
+            if (value !== undefined) {
+              i++;
+              const nameKey = `#n${i}`;
+              const valKey = `:v${i}`;
+              expressions.push(`${nameKey} = ${valKey}`);
+              attrNames[nameKey] = key;
+              attrVals[valKey] = value;
+            }
+          }
+
+          if (expressions.length === 0) {
+            monitor.end(false);
+            const response = errorHandler.handleValidationError(['No fields to update'], requestId, {
+              operation: 'update_availability_for_doctor',
+              ...availabilityContext,
+            });
+            return withCorsHeaders(response);
+          }
+
+          // Add updatedAt timestamp
+          i++;
+          expressions.push(`#n${i} = :v${i}`);
+          attrNames[`#n${i}`] = "updatedAt";
+          attrVals[`:v${i}`] = new Date().toISOString();
+
+          const updateExpr = "SET " + expressions.join(", ");
+
+          const dbStart = Date.now();
+          const updateResult = await (doc as any).send(new UpdateCommand({
+            TableName: TABLE,
+            Key: { availabilityId },
+            UpdateExpression: updateExpr,
+            ExpressionAttributeNames: attrNames,
+            ExpressionAttributeValues: attrVals,
+            ReturnValues: "ALL_NEW"
+          }));
+          const duration = Date.now() - dbStart;
+          logger.logDatabaseQuery('update', TABLE, true, duration, availabilityContext);
+
+          logger.logBusinessEvent('doctor_availability_update', true, {
+            fieldsUpdated: Object.keys(body)
+          }, availabilityContext);
+          monitor.end(true);
+
+          const response = errorHandler.formatSuccessResponse(
+            {
+              message: "Doctor availability updated successfully",
+              data: updateResult.Attributes
+            },
+            requestId,
+            "Doctor availability updated successfully"
+          );
+          return withCorsHeaders(response);
+
+        } catch (error: any) {
+          monitor.endWithError(error);
+          const response = errorHandler.handleDatabaseError('update', requestId, error, {
+            operation: 'update_availability_for_doctor',
+            ...availabilityContext,
+          });
+          return withCorsHeaders(response);
+        }
+      }
+    }
+
+    // Handle doctor-specific availability routes
+    const doctorAvailabilityMatch = path.match(/^\/doctors\/([^\/]+)\/availability$/);
+    if (doctorAvailabilityMatch) {
+      const doctorId = decodeURIComponent(doctorAvailabilityMatch[1]);
+      const doctorContext = { ...logContext, doctorId };
+
+      if (!validateDoctorId(doctorId)) {
+        const response = errorHandler.handleValidationError(['Invalid doctorId format'], requestId, {
+          operation: 'validate_doctor_id',
+          ...doctorContext,
         });
+        return withCorsHeaders(response);
+      }
+
+      // Get doctor availability
+      if (method === "GET") {
+        const monitor = new EnhancedPerformanceMonitor(logger, 'get_doctor_availability', doctorContext);
+
+        logger.logBusinessEvent('doctor_availability_fetch_started', true, { doctorId }, doctorContext);
+
+        let availabilities: DoctorAvailability[] = [];
+        
+        try {
+          const queryStart = Date.now();
+          const result = await (doc as any).send(new QueryCommand({
+            TableName: TABLE,
+            KeyConditionExpression: "doctorId = :doctorId",
+            ExpressionAttributeValues: {
+              ":doctorId": doctorId
+            }
+          }));
+          const duration = Date.now() - queryStart;
+          logger.logDatabaseQuery('query', TABLE, true, duration, {
+            ...doctorContext,
+            itemCount: result.Items?.length
+          });
+
+          availabilities = (result.Items || []) as DoctorAvailability[];
+        } catch (error: any) {
+          logger.warn('Database query failed, returning empty result', { 
+            ...doctorContext, 
+            error: error.message,
+            operation: 'get_availability_fallback'
+          });
+          
+          // Return empty array instead of mock data for consistency
+          availabilities = [];
+        }
+
+        // Return only essential availability fields (exclude specificDate and timeSlots)
+        const filteredAvailabilities = availabilities.map(availability => ({
+          availabilityId: availability.availabilityId,
+          doctorId: availability.doctorId,
+          availableDays: availability.availableDays,
+          workStartTime: availability.workStartTime,
+          workEndTime: availability.workEndTime,
+          timezone: availability.timezone,
+          isRecurring: availability.isRecurring,
+          createdAt: availability.createdAt,
+          updatedAt: availability.updatedAt
+        }));
+
+        logger.logBusinessEvent('doctor_availability_fetch', true, {
+          availabilityCount: filteredAvailabilities.length
+        }, doctorContext);
+        monitor.end(true, { availabilityCount: filteredAvailabilities.length });
+
+        const response = errorHandler.formatPaginatedResponse(
+          filteredAvailabilities,
+          filteredAvailabilities.length,
+          requestId
+        );
+        return withCorsHeaders(response);
+      }
+
+      // Update doctor availability (for recurring availability)
+      if (method === "PUT") {
+        const monitor = new EnhancedPerformanceMonitor(logger, 'update_doctor_availability', doctorContext);
+
+        const body = event.body ? JSON.parse(event.body) : {};
+        const updateData: DoctorAvailabilityUpdateRequest = body;
+        const validationErrors = validateUpdateRequest(updateData);
+
+        if (validationErrors.length > 0) {
+          monitor.end(false);
+          const response = errorHandler.handleValidationError(validationErrors, requestId, {
+            operation: 'update_availability',
+            ...doctorContext,
+          });
+          return withCorsHeaders(response);
+        }
+
+        // For updates, we target the recurring availability
+        const availabilityId = `${doctorId}#recurring`;
+        const availabilityContext = { ...doctorContext, availabilityId };
+
+        logger.logBusinessEvent('doctor_availability_update_started', true, {
+          fieldsToUpdate: Object.keys(body)
+        }, availabilityContext);
+
+        try {
+          // Check if availability exists
+          const existingResult = await (doc as any).send(new GetCommand({
+            TableName: TABLE,
+            Key: { availabilityId }
+          }));
+
+          if (!existingResult.Item) {
+            monitor.end(false);
+            const response = errorHandler.handleNotFoundError('Doctor availability', availabilityId, requestId, {
+              operation: 'update_availability',
+              ...availabilityContext,
+            });
+            return withCorsHeaders(response);
+          }
+
+          const existingAvailability = existingResult.Item as DoctorAvailability;
+
+          // Build update expression
+          const expressions = [];
+          const attrVals: any = {};
+          const attrNames: any = {};
+          let i = 0;
+
+          for (const [key, value] of Object.entries(updateData)) {
+            if (value !== undefined) {
+              i++;
+              const nameKey = `#n${i}`;
+              const valKey = `:v${i}`;
+              expressions.push(`${nameKey} = ${valKey}`);
+              attrNames[nameKey] = key;
+              attrVals[valKey] = value;
+            }
+          }
+
+          if (expressions.length === 0) {
+            monitor.end(false);
+            const response = errorHandler.handleValidationError(['No fields to update'], requestId, {
+              operation: 'update_availability',
+              ...availabilityContext,
+            });
+            return withCorsHeaders(response);
+          }
+
+          // Add updatedAt timestamp
+          i++;
+          expressions.push(`#n${i} = :v${i}`);
+          attrNames[`#n${i}`] = "updatedAt";
+          attrVals[`:v${i}`] = new Date().toISOString();
+
+          const updateExpr = "SET " + expressions.join(", ");
+
+          const dbStart = Date.now();
+          const updateResult = await (doc as any).send(new UpdateCommand({
+            TableName: TABLE,
+            Key: { availabilityId },
+            UpdateExpression: updateExpr,
+            ExpressionAttributeNames: attrNames,
+            ExpressionAttributeValues: attrVals,
+            ReturnValues: "ALL_NEW"
+          }));
+          const duration = Date.now() - dbStart;
+          logger.logDatabaseQuery('update', TABLE, true, duration, availabilityContext);
+
+          logger.logBusinessEvent('doctor_availability_update', true, {
+            fieldsUpdated: Object.keys(body)
+          }, availabilityContext);
+          monitor.end(true);
+
+          const response = errorHandler.formatSuccessResponse(
+            {
+              message: "Doctor availability updated successfully",
+              data: updateResult.Attributes
+            },
+            requestId,
+            "Doctor availability updated successfully"
+          );
+          return withCorsHeaders(response);
+
+        } catch (error: any) {
+          monitor.endWithError(error);
+          const response = errorHandler.handleDatabaseError('update', requestId, error, {
+            operation: 'update_availability',
+            ...availabilityContext,
+          });
+          return withCorsHeaders(response);
+        }
       }
     }
 
 
-    logger.warn('Route not found', logContext);
-    return jsonResponse(404, { message: "Route not found" });
+    logger.warn('Route not found', { ...logContext, operation: 'route_not_found' });
+    const response = errorHandler.handleNotFoundError('Route', path, requestId, {
+      operation: 'route_not_found',
+      ...logContext,
+    });
+    return withCorsHeaders(response);
 
   } catch (err: any) {
-    logger.error('Unhandled error in handler', logContext, err);
-    return jsonResponse(500, ErrorHandler.handleInternalError(err, requestId));
+    logger.error('Unhandled error in handler', { ...logContext, operation: 'unhandled_error' }, err);
+    const response = errorHandler.handleInternalError(requestId, err, {
+      operation: 'unhandled_error',
+      ...logContext,
+    });
+    return withCorsHeaders(response);
   }
 };
 
-// Export handler with logging middleware
-export const handler = withLogging(handlerImpl, logger);
+// Export handler with enhanced logging middleware
+export const handler = async (event: any, context: any) => {
+  const startTime = Date.now();
+  
+  try {
+    const result = await handlerImpl(event);
+    const duration = Date.now() - startTime;
+    
+    logger.logApiResponse(
+      (event.requestContext as any).http?.method || 'UNKNOWN',
+      event.rawPath || 'UNKNOWN',
+      (result as any).statusCode || 200,
+      duration,
+      {
+        requestId: (event.requestContext as any).requestId,
+        service: SERVICE_NAME,
+      }
+    );
+    
+    return result;
+  } catch (error) {
+    const duration = Date.now() - startTime;
+    logger.error('Lambda handler error', {
+      requestId: (event.requestContext as any).requestId,
+      service: SERVICE_NAME,
+      duration,
+      operation: 'lambda_handler_error',
+    }, error as Error);
+    
+    throw error;
+  }
+};

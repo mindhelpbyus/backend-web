@@ -1,17 +1,20 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { getConfig } from "../../../shared/config";
 
 let dynamoDBClient: DynamoDBDocumentClient | null = null;
 
 export function getDynamoDBClient(): DynamoDBDocumentClient {
   if (!dynamoDBClient) {
+    const config = getConfig();
+    
     const client = new DynamoDBClient({
-      region: process.env.AWS_REGION || process.env.REGION || "us-east-1",
-      ...(process.env.DYNAMODB_ENDPOINT && {
-        endpoint: process.env.DYNAMODB_ENDPOINT,
+      region: config.region,
+      ...(config.dynamoDbEndpoint && {
+        endpoint: config.dynamoDbEndpoint,
         credentials: {
-          accessKeyId: "dummy",
-          secretAccessKey: "dummy"
+          accessKeyId: config.aws.accessKeyId || "dummy",
+          secretAccessKey: config.aws.secretAccessKey || "dummy"
         }
       })
     });

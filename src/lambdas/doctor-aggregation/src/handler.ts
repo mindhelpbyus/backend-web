@@ -1,72 +1,120 @@
 import { APIGatewayProxyEventV2, APIGatewayProxyResultV2, Context } from 'aws-lambda';
 import { DoctorAggregationService } from './aggregation-service';
-import { ErrorHandler } from './error-handler';
-import { ExtendedAPIGatewayProxyResultV2, AggregationOptions } from './types';
-import { config } from './config';
+import { AggregationOptions } from './types';
+// Use shared infrastructure components for consistency
+import { createErrorHandler, withCorsHeaders } from '../../../shared/error-handling';
+import { createEnhancedLogger, EnhancedPerformanceMonitor } from '../../../shared/logging';
+import { validateDoctorExists } from '../../../shared/referential-integrity';
 
+const SERVICE_NAME = 'doctor-aggregation';
 const aggregationService = new DoctorAggregationService();
+const logger = createEnhancedLogger(SERVICE_NAME);
+const errorHandler = createErrorHandler(SERVICE_NAME);
 
-export const handler = async (
-  event: APIGatewayProxyEventV2,
-  context: Context
-): Promise<APIGatewayProxyResultV2> => {
-  console.log('Event:', JSON.stringify(event, null, 2));
-  console.log('Context:', JSON.stringify(context, null, 2));
+const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
+  // Handle both API Gateway v1 and v2 event formats
+  const path = event.rawPath || event.path || (event.requestContext as any).http?.path || "/";
+  const method = event.httpMethod || (event.requestContext as any).http?.method || event.requestContext?.http?.method;
+  const requestId = (event.requestContext as any).requestId || 'unknown';
+  
+  const logContext = {
+    requestId,
+    path,
+    method,
+    userAgent: event.headers?.['user-agent'],
+    ip: event.requestContext?.http?.sourceIp,
+    service: SERVICE_NAME
+  };
 
-  const requestId = context.awsRequestId;
+  logger.logApiRequest(method, path, logContext);
 
   try {
     const { pathParameters, queryStringParameters, body } = event;
-    const method = event.requestContext?.http?.method;
-    const path = event.requestContext?.http?.path || event.rawPath;
 
     // Handle CORS preflight requests
     if (method === 'OPTIONS') {
-      return createSuccessResponse({}, 200, requestId);
+      const response = errorHandler.formatSuccessResponse({ message: "CORS preflight" }, requestId);
+      return withCorsHeaders(response);
     }
 
     // Route handling
     if (path?.includes('/doctors/') && path?.includes('/complete')) {
       // GET /doctors/{doctorId}/complete - Backward compatibility endpoint
       if (method === 'GET') {
-        return await handleGetCompleteDoctorProfile(pathParameters as Record<string, string>, queryStringParameters as Record<string, string>, requestId);
+        return await handleGetCompleteDoctorProfile(pathParameters as Record<string, string>, queryStringParameters as Record<string, string>, requestId, logContext);
       }
     } else if (path?.includes('/doctors/aggregated/')) {
       // GET /doctors/aggregated/{doctorId} - New aggregated endpoint
       if (method === 'GET') {
-        return await handleGetAggregatedDoctorProfile(pathParameters as Record<string, string>, queryStringParameters as Record<string, string>, requestId);
+        return await handleGetAggregatedDoctorProfile(pathParameters as Record<string, string>, queryStringParameters as Record<string, string>, requestId, logContext);
       }
     } else if (path?.includes('/doctors/aggregated/batch')) {
       // POST /doctors/aggregated/batch - Batch aggregation endpoint
       if (method === 'POST') {
-        return await handleBatchAggregation(body, queryStringParameters as Record<string, string>, requestId);
+        return await handleBatchAggregation(body, queryStringParameters as Record<string, string>, requestId, logContext);
       }
     } else if (path?.includes('/doctors/aggregated/cache')) {
       // GET /doctors/aggregated/cache/stats - Cache statistics
       if (method === 'GET' && path?.includes('/stats')) {
-        return await handleGetCacheStats(requestId);
+        return await handleGetCacheStats(requestId, logContext);
       }
       // DELETE /doctors/aggregated/cache/{doctorId} - Invalidate cache
       if (method === 'DELETE') {
-        return await handleInvalidateCache(pathParameters as Record<string, string>, requestId);
+        return await handleInvalidateCache(pathParameters as Record<string, string>, requestId, logContext);
       }
       // POST /doctors/aggregated/cache/cleanup - Cleanup expired cache
       if (method === 'POST' && path?.includes('/cleanup')) {
-        return await handleCacheCleanup(requestId);
+        return await handleCacheCleanup(requestId, logContext);
       }
     }
 
-    return ErrorHandler.createErrorResponse(
-      404,
-      'NOT_FOUND',
-      'Endpoint not found',
-      { path, method },
-      requestId
-    );
+    logger.warn('Route not found', { ...logContext, operation: 'route_not_found' });
+    const response = errorHandler.handleNotFoundError('Route', path, requestId, {
+      operation: 'route_not_found',
+      ...logContext,
+    });
+    return withCorsHeaders(response);
 
+  } catch (error: any) {
+    logger.error('Unhandled error in handler', { ...logContext, operation: 'unhandled_error' }, error);
+    const response = errorHandler.handleInternalError(requestId, error, {
+      operation: 'unhandled_error',
+      ...logContext,
+    });
+    return withCorsHeaders(response);
+  }
+};
+
+// Export handler with enhanced logging middleware
+export const handler = async (event: any, context: any) => {
+  const startTime = Date.now();
+  
+  try {
+    const result = await handlerImpl(event);
+    const duration = Date.now() - startTime;
+    
+    logger.logApiResponse(
+      (event.requestContext as any).http?.method || 'UNKNOWN',
+      event.rawPath || 'UNKNOWN',
+      (result as any).statusCode || 200,
+      duration,
+      {
+        requestId: (event.requestContext as any).requestId,
+        service: SERVICE_NAME,
+      }
+    );
+    
+    return result;
   } catch (error) {
-    console.error('Unhandled error in handler:', error);
-    return ErrorHandler.handleInternalError(error as Error, requestId);
+    const duration = Date.now() - startTime;
+    logger.error('Lambda handler error', {
+      requestId: (event.requestContext as any).requestId,
+      service: SERVICE_NAME,
+      duration,
+      operation: 'lambda_handler_error',
+    }, error as Error);
+    
+    throw error;
   }
 };
 
@@ -76,33 +124,72 @@ export const handler = async (
 async function handleGetCompleteDoctorProfile(
   pathParameters: Record<string, string> | undefined,
   queryStringParameters: Record<string, string> | undefined,
-  requestId: string
-): Promise<ExtendedAPIGatewayProxyResultV2> {
+  requestId: string,
+  logContext: any
+): Promise<APIGatewayProxyResultV2> {
+  const monitor = new EnhancedPerformanceMonitor(logger, 'get_complete_doctor_profile', logContext);
+  
   try {
     const doctorId = pathParameters?.doctorId;
     if (!doctorId) {
-      return ErrorHandler.handleValidationError(['doctorId is required'], requestId);
+      monitor.end(false);
+      const response = errorHandler.handleValidationError(['doctorId is required'], requestId, {
+        operation: 'get_complete_doctor_profile',
+        ...logContext
+      });
+      return withCorsHeaders(response);
+    }
+
+    const doctorContext = { ...logContext, doctorId };
+    logger.logBusinessEvent('complete_doctor_profile_fetch_started', true, { doctorId }, doctorContext);
+
+    // Validate doctor exists first
+    const doctorValidation = await validateDoctorExists(doctorId, doctorContext);
+    if (!doctorValidation.isValid || !doctorValidation.exists) {
+      monitor.end(false);
+      const response = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+        operation: 'get_complete_doctor_profile',
+        ...doctorContext
+      });
+      return withCorsHeaders(response);
     }
 
     const options = parseAggregationOptions(queryStringParameters);
     const result = await aggregationService.getCompleteDoctorProfile(doctorId, options);
 
     if (!result.data) {
-      return ErrorHandler.handleNotFoundError('Doctor', doctorId, requestId);
+      monitor.end(false);
+      const response = errorHandler.handleNotFoundError('Doctor profile', doctorId, requestId, {
+        operation: 'get_complete_doctor_profile',
+        ...doctorContext
+      });
+      return withCorsHeaders(response);
     }
 
     // Transform to legacy format for backward compatibility
     const legacyDoctor = aggregationService.transformToLegacyFormat(result.data);
 
-    return createSuccessResponse({
+    logger.logBusinessEvent('complete_doctor_profile_fetch', true, {
+      cached: result.cached,
+      servicesCount: result.data.consultationServices.length
+    }, doctorContext);
+    monitor.end(true, { cached: result.cached });
+
+    const response = errorHandler.formatSuccessResponse({
       doctor: legacyDoctor,
       cached: result.cached,
       timestamp: result.timestamp
-    }, 200, requestId);
+    }, requestId);
+    return withCorsHeaders(response);
 
-  } catch (error) {
-    console.error('Error in handleGetCompleteDoctorProfile:', error);
-    return ErrorHandler.handleAggregationError(error as Error, pathParameters?.doctorId || 'unknown', requestId);
+  } catch (error: any) {
+    monitor.endWithError(error);
+    logger.error('Error in handleGetCompleteDoctorProfile', logContext, error);
+    const response = errorHandler.handleInternalError(requestId, error, {
+      operation: 'get_complete_doctor_profile',
+      ...logContext
+    });
+    return withCorsHeaders(response);
   }
 }
 
@@ -112,30 +199,70 @@ async function handleGetCompleteDoctorProfile(
 async function handleGetAggregatedDoctorProfile(
   pathParameters: Record<string, string> | undefined,
   queryStringParameters: Record<string, string> | undefined,
-  requestId: string
-): Promise<ExtendedAPIGatewayProxyResultV2> {
+  requestId: string,
+  logContext: any
+): Promise<APIGatewayProxyResultV2> {
+  const monitor = new EnhancedPerformanceMonitor(logger, 'get_aggregated_doctor_profile', logContext);
+  
   try {
     const doctorId = pathParameters?.doctorId;
     if (!doctorId) {
-      return ErrorHandler.handleValidationError(['doctorId is required'], requestId);
+      monitor.end(false);
+      const response = errorHandler.handleValidationError(['doctorId is required'], requestId, {
+        operation: 'get_aggregated_doctor_profile',
+        ...logContext
+      });
+      return withCorsHeaders(response);
+    }
+
+    const doctorContext = { ...logContext, doctorId };
+    logger.logBusinessEvent('aggregated_doctor_profile_fetch_started', true, { doctorId }, doctorContext);
+
+    // Validate doctor exists first
+    const doctorValidation = await validateDoctorExists(doctorId, doctorContext);
+    if (!doctorValidation.isValid || !doctorValidation.exists) {
+      monitor.end(false);
+      const response = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+        operation: 'get_aggregated_doctor_profile',
+        ...doctorContext
+      });
+      return withCorsHeaders(response);
     }
 
     const options = parseAggregationOptions(queryStringParameters);
     const result = await aggregationService.getCompleteDoctorProfile(doctorId, options);
 
     if (!result.data) {
-      return ErrorHandler.handleNotFoundError('Doctor', doctorId, requestId);
+      monitor.end(false);
+      const response = errorHandler.handleNotFoundError('Doctor profile', doctorId, requestId, {
+        operation: 'get_aggregated_doctor_profile',
+        ...doctorContext
+      });
+      return withCorsHeaders(response);
     }
 
-    return createSuccessResponse({
+    logger.logBusinessEvent('aggregated_doctor_profile_fetch', true, {
+      cached: result.cached,
+      servicesCount: result.data.consultationServices.length,
+      reviewsCount: result.data.reviews.length
+    }, doctorContext);
+    monitor.end(true, { cached: result.cached });
+
+    const response = errorHandler.formatSuccessResponse({
       doctor: result.data,
       cached: result.cached,
       timestamp: result.timestamp
-    }, 200, requestId);
+    }, requestId);
+    return withCorsHeaders(response);
 
-  } catch (error) {
-    console.error('Error in handleGetAggregatedDoctorProfile:', error);
-    return ErrorHandler.handleAggregationError(error as Error, pathParameters?.doctorId || 'unknown', requestId);
+  } catch (error: any) {
+    monitor.endWithError(error);
+    logger.error('Error in handleGetAggregatedDoctorProfile', logContext, error);
+    const response = errorHandler.handleInternalError(requestId, error, {
+      operation: 'get_aggregated_doctor_profile',
+      ...logContext
+    });
+    return withCorsHeaders(response);
   }
 }
 
@@ -145,59 +272,118 @@ async function handleGetAggregatedDoctorProfile(
 async function handleBatchAggregation(
   body: string | undefined,
   queryStringParameters: Record<string, string> | undefined,
-  requestId: string
-): Promise<ExtendedAPIGatewayProxyResultV2> {
+  requestId: string,
+  logContext: any
+): Promise<APIGatewayProxyResultV2> {
+  const monitor = new EnhancedPerformanceMonitor(logger, 'batch_aggregation', logContext);
+  
   try {
     if (!body) {
-      return ErrorHandler.handleValidationError(['Request body is required'], requestId);
+      monitor.end(false);
+      const response = errorHandler.handleValidationError(['Request body is required'], requestId, {
+        operation: 'batch_aggregation',
+        ...logContext
+      });
+      return withCorsHeaders(response);
     }
 
-    const requestData = JSON.parse(body);
+    let requestData;
+    try {
+      requestData = JSON.parse(body);
+    } catch (parseError) {
+      monitor.end(false);
+      const response = errorHandler.handleValidationError(['Invalid JSON in request body'], requestId, {
+        operation: 'batch_aggregation',
+        ...logContext
+      });
+      return withCorsHeaders(response);
+    }
+
     const { doctorIds } = requestData;
 
     if (!Array.isArray(doctorIds) || doctorIds.length === 0) {
-      return ErrorHandler.handleValidationError(['doctorIds array is required and must not be empty'], requestId);
+      monitor.end(false);
+      const response = errorHandler.handleValidationError(['doctorIds array is required and must not be empty'], requestId, {
+        operation: 'batch_aggregation',
+        ...logContext
+      });
+      return withCorsHeaders(response);
     }
 
     if (doctorIds.length > 50) {
-      return ErrorHandler.handleValidationError(['Maximum 50 doctor IDs allowed per batch request'], requestId);
+      monitor.end(false);
+      const response = errorHandler.handleValidationError(['Maximum 50 doctor IDs allowed per batch request'], requestId, {
+        operation: 'batch_aggregation',
+        ...logContext
+      });
+      return withCorsHeaders(response);
     }
+
+    logger.logBusinessEvent('batch_aggregation_started', true, {
+      requestedCount: doctorIds.length
+    }, logContext);
 
     const options = parseAggregationOptions(queryStringParameters);
     const result = await aggregationService.getMultipleCompleteDoctorProfiles(doctorIds, options);
 
-    return createSuccessResponse({
+    logger.logBusinessEvent('batch_aggregation', true, {
+      requestedCount: doctorIds.length,
+      returnedCount: result.data.length,
+      cached: result.cached
+    }, logContext);
+    monitor.end(true, { 
+      requestedCount: doctorIds.length,
+      returnedCount: result.data.length 
+    });
+
+    const response = errorHandler.formatSuccessResponse({
       doctors: result.data,
       count: result.data.length,
       requestedCount: doctorIds.length,
       cached: result.cached,
       timestamp: result.timestamp
-    }, 200, requestId);
+    }, requestId);
+    return withCorsHeaders(response);
 
-  } catch (error) {
-    console.error('Error in handleBatchAggregation:', error);
-    if (error instanceof SyntaxError) {
-      return ErrorHandler.handleValidationError(['Invalid JSON in request body'], requestId);
-    }
-    return ErrorHandler.handleAggregationError(error as Error, 'batch', requestId);
+  } catch (error: any) {
+    monitor.endWithError(error);
+    logger.error('Error in handleBatchAggregation', logContext, error);
+    const response = errorHandler.handleInternalError(requestId, error, {
+      operation: 'batch_aggregation',
+      ...logContext
+    });
+    return withCorsHeaders(response);
   }
 }
 
 /**
  * Handle GET /doctors/aggregated/cache/stats - Cache statistics
  */
-async function handleGetCacheStats(requestId: string): Promise<ExtendedAPIGatewayProxyResultV2> {
+async function handleGetCacheStats(requestId: string, logContext: any): Promise<APIGatewayProxyResultV2> {
+  const monitor = new EnhancedPerformanceMonitor(logger, 'get_cache_stats', logContext);
+  
   try {
+    logger.logBusinessEvent('cache_stats_fetch_started', true, {}, logContext);
+    
     const stats = aggregationService.getCacheStats();
     
-    return createSuccessResponse({
+    logger.logBusinessEvent('cache_stats_fetch', true, { stats }, logContext);
+    monitor.end(true);
+    
+    const response = errorHandler.formatSuccessResponse({
       cache: stats,
       timestamp: new Date().toISOString()
-    }, 200, requestId);
+    }, requestId);
+    return withCorsHeaders(response);
 
-  } catch (error) {
-    console.error('Error in handleGetCacheStats:', error);
-    return ErrorHandler.handleCacheError(error as Error, 'get stats', requestId);
+  } catch (error: any) {
+    monitor.endWithError(error);
+    logger.error('Error in handleGetCacheStats', logContext, error);
+    const response = errorHandler.handleInternalError(requestId, error, {
+      operation: 'get_cache_stats',
+      ...logContext
+    });
+    return withCorsHeaders(response);
   }
 }
 
@@ -206,44 +392,77 @@ async function handleGetCacheStats(requestId: string): Promise<ExtendedAPIGatewa
  */
 async function handleInvalidateCache(
   pathParameters: Record<string, string> | undefined,
-  requestId: string
-): Promise<ExtendedAPIGatewayProxyResultV2> {
+  requestId: string,
+  logContext: any
+): Promise<APIGatewayProxyResultV2> {
+  const monitor = new EnhancedPerformanceMonitor(logger, 'invalidate_cache', logContext);
+  
   try {
     const doctorId = pathParameters?.doctorId;
     if (!doctorId) {
-      return ErrorHandler.handleValidationError(['doctorId is required'], requestId);
+      monitor.end(false);
+      const response = errorHandler.handleValidationError(['doctorId is required'], requestId, {
+        operation: 'invalidate_cache',
+        ...logContext
+      });
+      return withCorsHeaders(response);
     }
+
+    const doctorContext = { ...logContext, doctorId };
+    logger.logBusinessEvent('cache_invalidation_started', true, { doctorId }, doctorContext);
 
     aggregationService.invalidateCache(doctorId);
 
-    return createSuccessResponse({
+    logger.logBusinessEvent('cache_invalidation', true, { doctorId }, doctorContext);
+    monitor.end(true, { doctorId });
+
+    const response = errorHandler.formatSuccessResponse({
       message: `Cache invalidated for doctor ${doctorId}`,
       doctorId,
       timestamp: new Date().toISOString()
-    }, 200, requestId);
+    }, requestId);
+    return withCorsHeaders(response);
 
-  } catch (error) {
-    console.error('Error in handleInvalidateCache:', error);
-    return ErrorHandler.handleCacheError(error as Error, 'invalidate', requestId);
+  } catch (error: any) {
+    monitor.endWithError(error);
+    logger.error('Error in handleInvalidateCache', logContext, error);
+    const response = errorHandler.handleInternalError(requestId, error, {
+      operation: 'invalidate_cache',
+      ...logContext
+    });
+    return withCorsHeaders(response);
   }
 }
 
 /**
  * Handle POST /doctors/aggregated/cache/cleanup - Cleanup expired cache
  */
-async function handleCacheCleanup(requestId: string): Promise<ExtendedAPIGatewayProxyResultV2> {
+async function handleCacheCleanup(requestId: string, logContext: any): Promise<APIGatewayProxyResultV2> {
+  const monitor = new EnhancedPerformanceMonitor(logger, 'cache_cleanup', logContext);
+  
   try {
+    logger.logBusinessEvent('cache_cleanup_started', true, {}, logContext);
+    
     const removedCount = aggregationService.cleanupCache();
 
-    return createSuccessResponse({
+    logger.logBusinessEvent('cache_cleanup', true, { removedCount }, logContext);
+    monitor.end(true, { removedCount });
+
+    const response = errorHandler.formatSuccessResponse({
       message: `Cleaned up ${removedCount} expired cache entries`,
       removedCount,
       timestamp: new Date().toISOString()
-    }, 200, requestId);
+    }, requestId);
+    return withCorsHeaders(response);
 
-  } catch (error) {
-    console.error('Error in handleCacheCleanup:', error);
-    return ErrorHandler.handleCacheError(error as Error, 'cleanup', requestId);
+  } catch (error: any) {
+    monitor.endWithError(error);
+    logger.error('Error in handleCacheCleanup', logContext, error);
+    const response = errorHandler.handleInternalError(requestId, error, {
+      operation: 'cache_cleanup',
+      ...logContext
+    });
+    return withCorsHeaders(response);
   }
 }
 
@@ -274,28 +493,3 @@ function parseAggregationOptions(queryStringParameters: Record<string, string> |
   return options;
 }
 
-/**
- * Create success response with CORS headers
- */
-function createSuccessResponse(
-  data: any,
-  statusCode: number = 200,
-  requestId?: string
-): ExtendedAPIGatewayProxyResultV2 {
-  const response = {
-    ...data,
-    requestId,
-    timestamp: new Date().toISOString()
-  };
-
-  return {
-    statusCode,
-    headers: {
-      'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'Content-Type,Authorization',
-      'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS'
-    },
-    body: JSON.stringify(response)
-  };
-}

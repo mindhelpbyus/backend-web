@@ -6,7 +6,6 @@ import {
   UpdateCommand,
   DeleteCommand
 } from "@aws-sdk/lib-dynamodb";
-import { getDynamoDBClient } from "./config";
 import { v4 as uuidv4 } from "uuid";
 import { 
   DoctorBasicInfo, 
@@ -15,15 +14,21 @@ import {
   PaginationParams,
   PaginatedResponse
 } from "./types";
-import { validateCreateRequest, validateUpdateRequest } from "./validation";
-import { ReferentialIntegrityService } from "./referential-integrity";
-import { ErrorHandler } from "./error-handler";
+// Use shared infrastructure components for configuration and error handling
+import { getTableName } from "../../../shared/config";
+import { createErrorHandler, withCorsHeaders } from "../../../shared/error-handling";
+import { validateDoctorBasicInfoCreate, validateDoctorBasicInfoUpdate, validatePaginationParams } from "../../../shared/validation";
 import { createLogger, withLogging, PerformanceMonitor } from "../../../shared/logger";
 
-const TABLE = process.env.DOCTOR_BASIC_INFO_TABLE || "DoctorBasicInfoTable";
+// Use local DynamoDB client to avoid version conflicts
+import { getDynamoDBClient } from "./config";
+import { ReferentialIntegrityService } from "./referential-integrity";
+
+const SERVICE_NAME = 'doctor-basic-info';
 
 const doc = getDynamoDBClient();
-const logger = createLogger(process.env.SERVICE_NAME || 'doctor-basic-info');
+const logger = createLogger(SERVICE_NAME);
+const errorHandler = createErrorHandler(SERVICE_NAME);
 const referentialIntegrityService = new ReferentialIntegrityService();
 
 // Ensure DynamoDB is using local endpoint in test environment
@@ -31,23 +36,18 @@ if (process.env.DYNAMODB_ENDPOINT) {
   logger.info("Using local DynamoDB endpoint", { endpoint: process.env.DYNAMODB_ENDPOINT });
 }
 
-function jsonResponse(statusCode: number, body: any): APIGatewayProxyResultV2 {
-  return {
+function jsonResponse(statusCode: number, body: string): APIGatewayProxyResultV2 {
+  return withCorsHeaders({
     statusCode,
-    headers: { 
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Headers": "Content-Type,Authorization",
-      "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS"
-    },
-    body: JSON.stringify(body)
-  };
+    body
+  });
 }
 
-const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> => {
-  const path = event.rawPath || (event.requestContext as any).http?.path || "/";
-  const method = (event.requestContext as any).http?.method || event.requestContext?.http?.method;
-  const requestId = (event.requestContext as any).requestId;
+const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
+  // Handle both API Gateway v1 and v2 event formats
+  const path = event.rawPath || event.path || (event.requestContext as any).http?.path || "/";
+  const method = event.httpMethod || (event.requestContext as any).http?.method || event.requestContext?.http?.method;
+  const requestId = (event.requestContext as any).requestId || event.requestContext?.requestId;
   
   const logContext = {
     requestId,
@@ -60,7 +60,7 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
   try {
     // Handle CORS preflight requests
     if (method === "OPTIONS") {
-      return jsonResponse(200, { message: "CORS preflight" });
+      return jsonResponse(200, JSON.stringify({ message: "CORS preflight" }));
     }
 
     // Create new doctor basic info
@@ -68,12 +68,16 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
       const monitor = new PerformanceMonitor(logger, 'create_doctor_basic_info', logContext);
       
       const body = event.body ? JSON.parse(event.body) : {};
-      const validationErrors = validateCreateRequest(body);
+      const validationResult = validateDoctorBasicInfoCreate(body);
       
-      if (validationErrors.length > 0) {
-        logger.logValidationError(validationErrors, logContext);
+      if (!validationResult.isValid) {
+        logger.logValidationError(validationResult.errors, logContext);
         monitor.end(false);
-        return jsonResponse(400, ErrorHandler.handleValidationError(validationErrors, requestId));
+        const errorResponse = errorHandler.handleValidationError(validationResult.errors, requestId, {
+          operation: 'create_doctor_basic_info',
+          ...logContext
+        });
+        return jsonResponse(errorResponse.statusCode, errorResponse.body);
       }
       
       logger.info('Processing doctor basic info creation request', { 
@@ -95,11 +99,16 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
           location: body.location 
         });
         monitor.end(false);
-        return jsonResponse(409, ErrorHandler.handleDuplicateError(
+        const errorResponse = errorHandler.handleDuplicateError(
           'Doctor', 
           'name/location combination', 
-          requestId
-        ));
+          requestId,
+          {
+            operation: 'create_doctor_basic_info',
+            ...logContext
+          }
+        );
+        return jsonResponse(errorResponse.statusCode, errorResponse.body);
       }
       
       const doctorId = uuidv4();
@@ -119,8 +128,11 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
       };
       
       const putStart = Date.now();
-      await doc.send(new PutCommand({ TableName: TABLE, Item: doctorBasicInfo }));
-      logger.logDatabaseOperation('put', TABLE, true, Date.now() - putStart, doctorContext);
+      await doc.send(new PutCommand({ 
+        TableName: getTableName('doctorBasicInfo'), 
+        Item: doctorBasicInfo 
+      }));
+      logger.logDatabaseOperation('put', getTableName('doctorBasicInfo'), true, Date.now() - putStart, doctorContext);
       
       logger.logBusinessLogic('doctor_basic_info_creation', true, { 
         doctorId, 
@@ -129,11 +141,13 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
       }, doctorContext);
       monitor.end(true, { doctorId });
       
-      return jsonResponse(201, { 
-        doctorId, 
-        message: "Doctor basic info created successfully",
-        data: doctorBasicInfo
-      });
+      const successResponse = errorHandler.createSuccessResponse(
+        doctorBasicInfo,
+        requestId,
+        "Doctor basic info created successfully"
+      );
+      
+      return jsonResponse(201, JSON.stringify(successResponse));
     }
 
     // Get all doctors basic info with pagination
@@ -141,6 +155,23 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
       const monitor = new PerformanceMonitor(logger, 'get_doctors_basic_info', logContext);
       
       const queryParams = event.queryStringParameters || {};
+      
+      // Validate pagination parameters
+      const paginationValidation = validatePaginationParams(queryParams);
+      if (!paginationValidation.isValid) {
+        logger.logValidationError(paginationValidation.errors, logContext);
+        monitor.end(false);
+        const errorResponse = errorHandler.handleValidationError(
+          paginationValidation.errors, 
+          requestId,
+          {
+            operation: 'get_doctors_basic_info',
+            ...logContext
+          }
+        );
+        return jsonResponse(errorResponse.statusCode, errorResponse.body);
+      }
+      
       const limit = parseInt(queryParams.limit || "20");
       const lastEvaluatedKey = queryParams.lastEvaluatedKey;
       
@@ -151,7 +182,7 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
       });
       
       const scanParams: any = {
-        TableName: TABLE,
+        TableName: getTableName('doctorBasicInfo'),
         Limit: Math.min(limit, 100) // Cap at 100 items per request
       };
       
@@ -161,27 +192,42 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         } catch (error) {
           logger.logValidationError(['Invalid lastEvaluatedKey format'], logContext);
           monitor.end(false);
-          return jsonResponse(400, { message: "Invalid pagination key" });
+          const errorResponse = errorHandler.handleValidationError(
+            ['Invalid lastEvaluatedKey format'], 
+            requestId,
+            {
+              operation: 'get_doctors_basic_info',
+              ...logContext
+            }
+          );
+          return jsonResponse(errorResponse.statusCode, errorResponse.body);
         }
       }
       
       const dbStart = Date.now();
       const result = await doc.send(new ScanCommand(scanParams));
-      logger.logDatabaseOperation('scan', TABLE, true, Date.now() - dbStart, { 
+      logger.logDatabaseOperation('scan', getTableName('doctorBasicInfo'), true, Date.now() - dbStart, { 
         ...logContext, 
         itemCount: result.Items?.length 
       });
       
-      const response: PaginatedResponse<DoctorBasicInfo> = {
-        items: (result.Items || []) as DoctorBasicInfo[],
-        count: result.Items?.length || 0,
-        ...(result.LastEvaluatedKey && {
-          lastEvaluatedKey: encodeURIComponent(JSON.stringify(result.LastEvaluatedKey))
-        })
-      };
+      const items = (result.Items || []) as DoctorBasicInfo[];
+      const count = result.Items?.length || 0;
+      const lastKey = result.LastEvaluatedKey ? 
+        encodeURIComponent(JSON.stringify(result.LastEvaluatedKey)) : 
+        undefined;
       
-      monitor.end(true, { itemCount: response.count });
-      return jsonResponse(200, response);
+      monitor.end(true, { itemCount: count });
+      
+      const paginatedResponse = errorHandler.formatPaginatedResponse(
+        items,
+        count,
+        requestId,
+        undefined,
+        lastKey
+      );
+      
+      return jsonResponse(paginatedResponse.statusCode, paginatedResponse.body);
     }
 
     // Handle doctor-specific routes
@@ -198,19 +244,32 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         
         const dbStart = Date.now();
         const result = await doc.send(new GetCommand({ 
-          TableName: TABLE, 
+          TableName: getTableName('doctorBasicInfo'), 
           Key: { doctorId } 
         }));
-        logger.logDatabaseOperation('get', TABLE, true, Date.now() - dbStart, doctorContext);
+        logger.logDatabaseOperation('get', getTableName('doctorBasicInfo'), true, Date.now() - dbStart, doctorContext);
         
         if (!result.Item) {
           logger.warn('Doctor basic info not found', doctorContext);
           monitor.end(false);
-          return jsonResponse(404, ErrorHandler.handleNotFoundError('Doctor', doctorId, requestId));
+          const errorResponse = errorHandler.handleNotFoundError(
+            'Doctor', 
+            doctorId, 
+            requestId,
+            {
+              operation: 'get_doctor_basic_info',
+              ...doctorContext
+            }
+          );
+          return jsonResponse(errorResponse.statusCode, errorResponse.body);
         }
         
         monitor.end(true);
-        return jsonResponse(200, result.Item);
+        const successResponse = errorHandler.formatSuccessResponse(
+          result.Item,
+          requestId
+        );
+        return jsonResponse(successResponse.statusCode, successResponse.body);
       }
 
       // Update doctor basic info
@@ -219,12 +278,20 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         
         const body = event.body ? JSON.parse(event.body) : {};
         const updateData: DoctorBasicInfoUpdateRequest = body;
-        const validationErrors = validateUpdateRequest(updateData);
+        const validationResult = validateDoctorBasicInfoUpdate(updateData);
         
-        if (validationErrors.length > 0) {
-          logger.logValidationError(validationErrors, doctorContext);
+        if (!validationResult.isValid) {
+          logger.logValidationError(validationResult.errors, doctorContext);
           monitor.end(false);
-          return jsonResponse(400, ErrorHandler.handleValidationError(validationErrors, requestId));
+          const errorResponse = errorHandler.handleValidationError(
+            validationResult.errors, 
+            requestId,
+            {
+              operation: 'update_doctor_basic_info',
+              ...doctorContext
+            }
+          );
+          return jsonResponse(errorResponse.statusCode, errorResponse.body);
         }
         
         logger.info('Updating doctor basic info', { 
@@ -234,14 +301,23 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         
         // Check if doctor exists first
         const existingResult = await doc.send(new GetCommand({ 
-          TableName: TABLE, 
+          TableName: getTableName('doctorBasicInfo'), 
           Key: { doctorId } 
         }));
         
         if (!existingResult.Item) {
           logger.warn('Attempted to update non-existent doctor', doctorContext);
           monitor.end(false);
-          return jsonResponse(404, ErrorHandler.handleNotFoundError('Doctor', doctorId, requestId));
+          const errorResponse = errorHandler.handleNotFoundError(
+            'Doctor', 
+            doctorId, 
+            requestId,
+            {
+              operation: 'update_doctor_basic_info',
+              ...doctorContext
+            }
+          );
+          return jsonResponse(errorResponse.statusCode, errorResponse.body);
         }
         
         // Check for duplicate if name or location is being updated
@@ -252,7 +328,7 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
           
           const isDuplicate = await referentialIntegrityService.checkDuplicateDoctor(
             newName, 
-            newLocation, 
+            newLocation,
             doctorId
           );
           
@@ -263,11 +339,16 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
               location: newLocation 
             });
             monitor.end(false);
-            return jsonResponse(409, ErrorHandler.handleDuplicateError(
+            const errorResponse = errorHandler.handleDuplicateError(
               'Doctor', 
               'name/location combination', 
-              requestId
-            ));
+              requestId,
+              {
+                operation: 'update_doctor_basic_info',
+                ...doctorContext
+              }
+            );
+            return jsonResponse(errorResponse.statusCode, errorResponse.body);
           }
         }
         
@@ -291,7 +372,15 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         if (expressions.length === 0) {
           logger.logValidationError(['no fields to update'], doctorContext);
           monitor.end(false);
-          return jsonResponse(400, { message: "No fields to update" });
+          const errorResponse = errorHandler.handleValidationError(
+            ['No fields to update'], 
+            requestId,
+            {
+              operation: 'update_doctor_basic_info',
+              ...doctorContext
+            }
+          );
+          return jsonResponse(errorResponse.statusCode, errorResponse.body);
         }
         
         // Add updatedAt timestamp
@@ -303,24 +392,28 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         const updateExpr = "SET " + expressions.join(", ");
         
         const dbStart = Date.now();
-        await doc.send(new UpdateCommand({
-          TableName: TABLE,
+        const updateResult = await doc.send(new UpdateCommand({
+          TableName: getTableName('doctorBasicInfo'),
           Key: { doctorId },
           UpdateExpression: updateExpr,
           ExpressionAttributeNames: attrNames,
           ExpressionAttributeValues: attrVals,
           ReturnValues: "ALL_NEW"
         }));
-        logger.logDatabaseOperation('update', TABLE, true, Date.now() - dbStart, doctorContext);
+        logger.logDatabaseOperation('update', getTableName('doctorBasicInfo'), true, Date.now() - dbStart, doctorContext);
         
         logger.logBusinessLogic('doctor_basic_info_update', true, { 
           fieldsUpdated: Object.keys(body) 
         }, doctorContext);
         monitor.end(true);
         
-        return jsonResponse(200, { 
-          message: "Doctor basic info updated successfully" 
-        });
+        const successResponse = errorHandler.formatSuccessResponse(
+          updateResult.Attributes,
+          requestId,
+          "Doctor basic info updated successfully"
+        );
+        
+        return jsonResponse(successResponse.statusCode, successResponse.body);
       }
 
       // Delete doctor basic info
@@ -331,14 +424,23 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         
         // Check if doctor exists first
         const existingResult = await doc.send(new GetCommand({ 
-          TableName: TABLE, 
+          TableName: getTableName('doctorBasicInfo'), 
           Key: { doctorId } 
         }));
         
         if (!existingResult.Item) {
           logger.warn('Attempted to delete non-existent doctor', doctorContext);
           monitor.end(false);
-          return jsonResponse(404, ErrorHandler.handleNotFoundError('Doctor', doctorId, requestId));
+          const errorResponse = errorHandler.handleNotFoundError(
+            'Doctor', 
+            doctorId, 
+            requestId,
+            {
+              operation: 'delete_doctor_basic_info',
+              ...doctorContext
+            }
+          );
+          return jsonResponse(errorResponse.statusCode, errorResponse.body);
         }
         
         // Validate referential integrity before deletion
@@ -350,57 +452,65 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
             relatedTables: integrityCheck.relatedTables 
           });
           monitor.end(false);
-          return jsonResponse(409, ErrorHandler.handleReferentialIntegrityError(
+          const errorResponse = errorHandler.handleReferentialIntegrityError(
+            'Doctor',
             doctorId, 
             integrityCheck.relatedTables, 
-            requestId
-          ));
+            requestId,
+            {
+              operation: 'delete_doctor_basic_info',
+              ...doctorContext
+            }
+          );
+          return jsonResponse(errorResponse.statusCode, errorResponse.body);
         }
         
         const dbStart = Date.now();
         await doc.send(new DeleteCommand({ 
-          TableName: TABLE, 
+          TableName: getTableName('doctorBasicInfo'), 
           Key: { doctorId } 
         }));
-        logger.logDatabaseOperation('delete', TABLE, true, Date.now() - dbStart, doctorContext);
+        logger.logDatabaseOperation('delete', getTableName('doctorBasicInfo'), true, Date.now() - dbStart, doctorContext);
         
         logger.logBusinessLogic('doctor_basic_info_deletion', true, {}, doctorContext);
         monitor.end(true);
         
-        return jsonResponse(200, { 
-          message: "Doctor basic info deleted successfully" 
-        });
+        const successResponse = errorHandler.formatSuccessResponse(
+          { doctorId },
+          requestId,
+          "Doctor basic info deleted successfully"
+        );
+        
+        return jsonResponse(successResponse.statusCode, successResponse.body);
       }
     }
 
     logger.warn('Route not found', logContext);
-    return jsonResponse(404, { message: "Route not found" });
+    const errorResponse = errorHandler.handleNotFoundError(
+      'Route', 
+      path, 
+      requestId,
+      {
+        operation: 'route_handler',
+        ...logContext
+      }
+    );
+    return jsonResponse(errorResponse.statusCode, errorResponse.body);
     
   } catch (err: any) {
     logger.error('Unhandled error in handler', logContext, err);
     
-    // Ensure we always return a valid JSON response
-    try {
-      return jsonResponse(500, ErrorHandler.handleInternalError(err, requestId));
-    } catch (responseError: any) {
-      // Fallback response if even error handling fails
-      logger.error('Error creating error response', logContext, responseError);
-      return {
-        statusCode: 500,
-        headers: { 
-          "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Headers": "Content-Type,Authorization",
-          "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS"
-        },
-        body: JSON.stringify({
-          error: 'INTERNAL_SERVER_ERROR',
-          message: 'An unexpected error occurred',
-          timestamp: new Date().toISOString(),
-          requestId
-        })
-      };
-    }
+    // Use shared error handler for consistent error responses
+    const errorResponse = errorHandler.handleInternalError(
+      requestId,
+      err,
+      {
+        operation: 'handler_error',
+        ...logContext
+      }
+    );
+    
+    return jsonResponse(errorResponse.statusCode, errorResponse.body);
   }
 };
 

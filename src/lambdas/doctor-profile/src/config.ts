@@ -36,3 +36,11 @@ export function getDynamoDBClient(): DynamoDBDocumentClient {
   
   return dynamoDBClient;
 }
+
+// Re-export shared configuration for table names and other utilities
+export { 
+  getTableName, 
+  getConfig, 
+  isLocalEnvironment, 
+  isProduction 
+} from '../../../shared/config';

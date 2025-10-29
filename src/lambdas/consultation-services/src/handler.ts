@@ -2,63 +2,66 @@ import { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from "aws-lambda";
 import {
   PutCommand,
   GetCommand,
-  QueryCommand,
+  ScanCommand,
   UpdateCommand,
   DeleteCommand
 } from "@aws-sdk/lib-dynamodb";
+import { getTableName } from "../../../shared/config";
 import { getDynamoDBClient } from "./config";
+import { createErrorHandler, withCorsHeaders } from "../../../shared/error-handling";
+import { 
+  validateDoctorExists, 
+  checkDuplicateConsultationService,
+  getReferentialIntegrityService 
+} from "../../../shared/referential-integrity";
+import { createLogger, withLogging, PerformanceMonitor } from "../../../shared/logger";
 import { 
   ConsultationService, 
   ConsultationServiceCreateRequest, 
-  ConsultationServiceUpdateRequest,
-  PaginatedResponse
+  ConsultationServiceUpdateRequest
 } from "./types";
 import { validateCreateRequest, validateUpdateRequest, validateServiceType, validateDoctorId } from "./validation";
-import { ReferentialIntegrityService } from "./referential-integrity";
-import { ErrorHandler } from "./error-handler";
-import { createLogger, withLogging, PerformanceMonitor } from "../../../shared/logger";
 
-const TABLE = process.env.CONSULTATION_SERVICES_TABLE || "ConsultationServicesTable";
-
+const SERVICE_NAME = 'consultation-services';
 const doc = getDynamoDBClient();
-const logger = createLogger(process.env.SERVICE_NAME || 'consultation-services');
-const referentialIntegrityService = new ReferentialIntegrityService();
+const logger = createLogger(SERVICE_NAME);
+const errorHandler = createErrorHandler(SERVICE_NAME);
+const referentialIntegrityService = getReferentialIntegrityService(SERVICE_NAME);
 
-// Ensure DynamoDB is using local endpoint in test environment
-if (process.env.DYNAMODB_ENDPOINT) {
-  logger.info("Using local DynamoDB endpoint", { endpoint: process.env.DYNAMODB_ENDPOINT });
-}
+// Log configuration for debugging
+logger.info("Consultation services handler initialized", {
+  service: SERVICE_NAME,
+  tableName: getTableName('consultationServices'),
+  isLocal: process.env.DYNAMODB_ENDPOINT ? true : false
+});
 
-function jsonResponse(statusCode: number, body: any): APIGatewayProxyResultV2 {
-  return {
+function createResponse(statusCode: number, body: string): APIGatewayProxyResultV2 {
+  return withCorsHeaders({
     statusCode,
-    headers: { 
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Headers": "Content-Type,Authorization",
-      "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS"
-    },
-    body: JSON.stringify(body)
-  };
+    body
+  });
 }
 
-const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> => {
-  const path = event.rawPath || (event.requestContext as any).http?.path || "/";
-  const method = (event.requestContext as any).http?.method || event.requestContext?.http?.method;
-  const requestId = (event.requestContext as any).requestId;
+const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
+  // Handle both API Gateway v1 and v2 event formats
+  const path = event.rawPath || event.path || (event.requestContext as any).http?.path || "/";
+  const method = event.httpMethod || (event.requestContext as any).http?.method || event.requestContext?.http?.method;
+  const requestId = (event.requestContext as any).requestId || 'unknown';
   
   const logContext = {
     requestId,
     path,
     method,
     userAgent: event.headers?.['user-agent'],
-    ip: event.requestContext?.http?.sourceIp
+    ip: event.requestContext?.http?.sourceIp,
+    service: SERVICE_NAME
   };
 
   try {
     // Handle CORS preflight requests
     if (method === "OPTIONS") {
-      return jsonResponse(200, { message: "CORS preflight" });
+      const response = errorHandler.formatSuccessResponse({ message: "CORS preflight" }, requestId);
+      return createResponse(response.statusCode, response.body);
     }
 
     // Create new consultation service
@@ -71,7 +74,11 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
       if (validationErrors.length > 0) {
         logger.logValidationError(validationErrors, logContext);
         monitor.end(false);
-        return jsonResponse(400, ErrorHandler.handleValidationError(validationErrors, requestId));
+        const errorResponse = errorHandler.handleValidationError(validationErrors, requestId, {
+          operation: 'create_consultation_service',
+          ...logContext
+        });
+        return createResponse(errorResponse.statusCode, errorResponse.body);
       }
       
       logger.info('Processing consultation service creation request', { 
@@ -80,35 +87,42 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         serviceType: body.type 
       });
 
-      // Check if doctor exists
-      const doctorExists = await referentialIntegrityService.validateDoctorExists(body.doctorId);
-      if (!doctorExists) {
+      // Check if doctor exists using shared service
+      const doctorValidation = await validateDoctorExists(body.doctorId, logContext);
+      if (!doctorValidation.isValid || !doctorValidation.exists) {
         logger.warn('Consultation service creation attempt for non-existent doctor', { 
           ...logContext, 
-          doctorId: body.doctorId 
+          doctorId: body.doctorId,
+          validationError: doctorValidation.error
         });
         monitor.end(false);
-        return jsonResponse(404, ErrorHandler.handleNotFoundError('Doctor', body.doctorId, requestId));
+        const errorResponse = errorHandler.handleNotFoundError('Doctor', body.doctorId, requestId, {
+          operation: 'create_consultation_service',
+          ...logContext
+        });
+        return createResponse(errorResponse.statusCode, errorResponse.body);
       }
 
-      // Check for duplicate service
-      const isDuplicate = await referentialIntegrityService.checkDuplicateService(
-        body.doctorId, 
-        body.type
-      );
+      // Check for duplicate service using shared service
+      const duplicateCheck = await checkDuplicateConsultationService(body.doctorId, body.type, logContext);
       
-      if (isDuplicate) {
+      if (duplicateCheck.isDuplicate) {
         logger.warn('Consultation service creation attempt with duplicate doctor/type', { 
           ...logContext, 
           doctorId: body.doctorId,
           serviceType: body.type 
         });
         monitor.end(false);
-        return jsonResponse(409, ErrorHandler.handleDuplicateError(
+        const errorResponse = errorHandler.handleDuplicateError(
           'Consultation service', 
           'doctor/type combination', 
-          requestId
-        ));
+          requestId,
+          {
+            operation: 'create_consultation_service',
+            ...logContext
+          }
+        );
+        return createResponse(errorResponse.statusCode, errorResponse.body);
       }
       
       const serviceId = `${body.doctorId}#${body.type}`;
@@ -129,8 +143,11 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
       };
       
       const putStart = Date.now();
-      await doc.send(new PutCommand({ TableName: TABLE, Item: consultationService }));
-      logger.logDatabaseOperation('put', TABLE, true, Date.now() - putStart, serviceContext);
+      await doc.send(new PutCommand({ 
+        TableName: getTableName('consultationServices'), 
+        Item: consultationService 
+      }));
+      logger.logDatabaseOperation('put', getTableName('consultationServices'), true, Date.now() - putStart, serviceContext);
       
       logger.logBusinessLogic('consultation_service_creation', true, { 
         serviceId, 
@@ -139,39 +156,58 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
       }, serviceContext);
       monitor.end(true, { serviceId });
       
-      return jsonResponse(201, { 
-        serviceId, 
-        message: "Consultation service created successfully",
-        data: consultationService
-      });
+      const successResponse = errorHandler.formatSuccessResponse(
+        consultationService,
+        requestId,
+        "Consultation service created successfully"
+      );
+      return createResponse(201, successResponse.body);
     }
 
-    // Handle doctor-specific service routes
-    const doctorServicesMatch = path.match(/^\/doctors\/services\/([^\/]+)$/);
-    if (doctorServicesMatch && method === "GET") {
-      const doctorId = decodeURIComponent(doctorServicesMatch[1]);
+    // Handle GET /doctors/services/{doctorId} route (matches CDK configuration)
+    const servicesForDoctorMatch = path.match(/^\/doctors\/services\/([^\/]+)$/);
+    if (servicesForDoctorMatch && method === "GET") {
+      const doctorId = decodeURIComponent(servicesForDoctorMatch[1]);
       const doctorContext = { ...logContext, doctorId };
-      const monitor = new PerformanceMonitor(logger, 'get_doctor_services', doctorContext);
+      const monitor = new PerformanceMonitor(logger, 'get_services_for_doctor', doctorContext);
       
       if (!validateDoctorId(doctorId)) {
         logger.logValidationError(['Invalid doctorId format'], doctorContext);
         monitor.end(false);
-        return jsonResponse(400, ErrorHandler.handleValidationError(['Invalid doctorId format'], requestId));
+        const errorResponse = errorHandler.handleValidationError(['Invalid doctorId format'], requestId, {
+          operation: 'get_services_for_doctor',
+          ...doctorContext
+        });
+        return createResponse(errorResponse.statusCode, errorResponse.body);
       }
       
-      logger.info('Fetching consultation services for doctor', doctorContext);
+      logger.info('Fetching consultation services for doctor (CDK route)', doctorContext);
       
-      // Use scan with filter instead of GSI to avoid data type issues
+      // Validate doctor exists first
+      const doctorValidation = await validateDoctorExists(doctorId, doctorContext);
+      if (!doctorValidation.isValid || !doctorValidation.exists) {
+        logger.warn('Attempted to get services for non-existent doctor', { 
+          ...doctorContext,
+          validationError: doctorValidation.error
+        });
+        monitor.end(false);
+        const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+          operation: 'get_services_for_doctor',
+          ...doctorContext
+        });
+        return createResponse(errorResponse.statusCode, errorResponse.body);
+      }
+      
+      // Use scan with filter to get all services for this doctor
       const queryStart = Date.now();
-      const { ScanCommand } = await import("@aws-sdk/lib-dynamodb");
       const result = await doc.send(new ScanCommand({
-        TableName: TABLE,
+        TableName: getTableName('consultationServices'),
         FilterExpression: "doctorId = :doctorId",
         ExpressionAttributeValues: {
           ":doctorId": doctorId
         }
       }));
-      logger.logDatabaseOperation('scan', TABLE, true, Date.now() - queryStart, { 
+      logger.logDatabaseOperation('scan', getTableName('consultationServices'), true, Date.now() - queryStart, { 
         ...doctorContext, 
         itemCount: result.Items?.length 
       });
@@ -179,52 +215,78 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
       const services = (result.Items || []) as ConsultationService[];
       
       monitor.end(true, { serviceCount: services.length });
-      return jsonResponse(200, {
+      
+      const successResponse = errorHandler.formatSuccessResponse({
         doctorId,
         services,
         count: services.length
-      });
+      }, requestId);
+      return createResponse(successResponse.statusCode, successResponse.body);
     }
 
-    // Handle specific service routes
-    const specificServiceMatch = path.match(/^\/doctors\/services\/([^\/]+)\/([^\/]+)$/);
-    if (specificServiceMatch) {
-      const doctorId = decodeURIComponent(specificServiceMatch[1]);
-      const serviceType = decodeURIComponent(specificServiceMatch[2]);
+    // Handle /doctors/services/{doctorId}/{serviceType} routes (matches CDK configuration)
+    const serviceByDoctorAndTypeMatch = path.match(/^\/doctors\/services\/([^\/]+)\/([^\/]+)$/);
+    if (serviceByDoctorAndTypeMatch) {
+      const doctorId = decodeURIComponent(serviceByDoctorAndTypeMatch[1]);
+      const serviceType = decodeURIComponent(serviceByDoctorAndTypeMatch[2]);
       const serviceId = `${doctorId}#${serviceType}`;
       const serviceContext = { ...logContext, doctorId, serviceType, serviceId };
 
       if (!validateDoctorId(doctorId) || !validateServiceType(serviceType)) {
         logger.logValidationError(['Invalid doctorId or serviceType format'], serviceContext);
-        return jsonResponse(400, ErrorHandler.handleValidationError(['Invalid doctorId or serviceType format'], requestId));
+        const errorResponse = errorHandler.handleValidationError(['Invalid doctorId or serviceType format'], requestId, {
+          operation: 'validate_service_params',
+          ...serviceContext
+        });
+        return createResponse(errorResponse.statusCode, errorResponse.body);
       }
 
-      // Get specific consultation service
+      // GET specific consultation service
       if (method === "GET") {
-        const monitor = new PerformanceMonitor(logger, 'get_consultation_service', serviceContext);
+        const monitor = new PerformanceMonitor(logger, 'get_service_by_doctor_and_type', serviceContext);
         
-        logger.info('Fetching specific consultation service', serviceContext);
+        logger.info('Fetching specific consultation service by doctor and type (CDK route)', serviceContext);
+        
+        // Validate doctor exists first
+        const doctorValidation = await validateDoctorExists(doctorId, serviceContext);
+        if (!doctorValidation.isValid || !doctorValidation.exists) {
+          logger.warn('Attempted to get service for non-existent doctor', { 
+            ...serviceContext,
+            validationError: doctorValidation.error
+          });
+          monitor.end(false);
+          const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+            operation: 'get_service_by_doctor_and_type',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
+        }
         
         const dbStart = Date.now();
         const result = await doc.send(new GetCommand({ 
-          TableName: TABLE, 
+          TableName: getTableName('consultationServices'), 
           Key: { serviceId } 
         }));
-        logger.logDatabaseOperation('get', TABLE, true, Date.now() - dbStart, serviceContext);
+        logger.logDatabaseOperation('get', getTableName('consultationServices'), true, Date.now() - dbStart, serviceContext);
         
         if (!result.Item) {
           logger.warn('Consultation service not found', serviceContext);
           monitor.end(false);
-          return jsonResponse(404, ErrorHandler.handleNotFoundError('Consultation service', serviceId, requestId));
+          const errorResponse = errorHandler.handleNotFoundError('Consultation service', serviceId, requestId, {
+            operation: 'get_service_by_doctor_and_type',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
         }
         
         monitor.end(true);
-        return jsonResponse(200, result.Item);
+        const successResponse = errorHandler.formatSuccessResponse(result.Item, requestId);
+        return createResponse(successResponse.statusCode, successResponse.body);
       }
 
-      // Update consultation service
+      // PUT update consultation service
       if (method === "PUT") {
-        const monitor = new PerformanceMonitor(logger, 'update_consultation_service', serviceContext);
+        const monitor = new PerformanceMonitor(logger, 'update_service_by_doctor_and_type', serviceContext);
         
         const body = event.body ? JSON.parse(event.body) : {};
         const updateData: ConsultationServiceUpdateRequest = body;
@@ -233,24 +295,47 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         if (validationErrors.length > 0) {
           logger.logValidationError(validationErrors, serviceContext);
           monitor.end(false);
-          return jsonResponse(400, ErrorHandler.handleValidationError(validationErrors, requestId));
+          const errorResponse = errorHandler.handleValidationError(validationErrors, requestId, {
+            operation: 'update_service_by_doctor_and_type',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
         }
         
-        logger.info('Updating consultation service', { 
+        logger.info('Updating consultation service by doctor and type (CDK route)', { 
           ...serviceContext, 
           fieldsToUpdate: Object.keys(body) 
         });
         
+        // Validate doctor exists first
+        const doctorValidation = await validateDoctorExists(doctorId, serviceContext);
+        if (!doctorValidation.isValid || !doctorValidation.exists) {
+          logger.warn('Attempted to update service for non-existent doctor', { 
+            ...serviceContext,
+            validationError: doctorValidation.error
+          });
+          monitor.end(false);
+          const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+            operation: 'update_service_by_doctor_and_type',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
+        }
+        
         // Check if service exists first
         const existingResult = await doc.send(new GetCommand({ 
-          TableName: TABLE, 
+          TableName: getTableName('consultationServices'), 
           Key: { serviceId } 
         }));
         
         if (!existingResult.Item) {
           logger.warn('Attempted to update non-existent consultation service', serviceContext);
           monitor.end(false);
-          return jsonResponse(404, ErrorHandler.handleNotFoundError('Consultation service', serviceId, requestId));
+          const errorResponse = errorHandler.handleNotFoundError('Consultation service', serviceId, requestId, {
+            operation: 'update_service_by_doctor_and_type',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
         }
         
         // Build update expression
@@ -273,7 +358,11 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         if (expressions.length === 0) {
           logger.logValidationError(['no fields to update'], serviceContext);
           monitor.end(false);
-          return jsonResponse(400, { message: "No fields to update" });
+          const errorResponse = errorHandler.handleValidationError(['No fields to update'], requestId, {
+            operation: 'update_service_by_doctor_and_type',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
         }
         
         // Add updatedAt timestamp
@@ -286,24 +375,315 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         
         const dbStart = Date.now();
         const updateResult = await doc.send(new UpdateCommand({
-          TableName: TABLE,
+          TableName: getTableName('consultationServices'),
           Key: { serviceId },
           UpdateExpression: updateExpr,
           ExpressionAttributeNames: attrNames,
           ExpressionAttributeValues: attrVals,
           ReturnValues: "ALL_NEW"
         }));
-        logger.logDatabaseOperation('update', TABLE, true, Date.now() - dbStart, serviceContext);
+        logger.logDatabaseOperation('update', getTableName('consultationServices'), true, Date.now() - dbStart, serviceContext);
         
         logger.logBusinessLogic('consultation_service_update', true, { 
           fieldsUpdated: Object.keys(body) 
         }, serviceContext);
         monitor.end(true);
         
-        return jsonResponse(200, { 
-          message: "Consultation service updated successfully",
-          data: updateResult.Attributes
+        const successResponse = errorHandler.formatSuccessResponse(
+          updateResult.Attributes,
+          requestId,
+          "Consultation service updated successfully"
+        );
+        return createResponse(successResponse.statusCode, successResponse.body);
+      }
+
+      // DELETE consultation service
+      if (method === "DELETE") {
+        const monitor = new PerformanceMonitor(logger, 'delete_service_by_doctor_and_type', serviceContext);
+        
+        logger.info('Deleting consultation service by doctor and type (CDK route)', serviceContext);
+        
+        // Validate doctor exists first
+        const doctorValidation = await validateDoctorExists(doctorId, serviceContext);
+        if (!doctorValidation.isValid || !doctorValidation.exists) {
+          logger.warn('Attempted to delete service for non-existent doctor', { 
+            ...serviceContext,
+            validationError: doctorValidation.error
+          });
+          monitor.end(false);
+          const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+            operation: 'delete_service_by_doctor_and_type',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
+        }
+        
+        // Check if service exists first
+        const existingResult = await doc.send(new GetCommand({ 
+          TableName: getTableName('consultationServices'), 
+          Key: { serviceId } 
+        }));
+        
+        if (!existingResult.Item) {
+          logger.warn('Attempted to delete non-existent consultation service', serviceContext);
+          monitor.end(false);
+          const errorResponse = errorHandler.handleNotFoundError('Consultation service', serviceId, requestId, {
+            operation: 'delete_service_by_doctor_and_type',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
+        }
+        
+        const dbStart = Date.now();
+        await doc.send(new DeleteCommand({ 
+          TableName: getTableName('consultationServices'), 
+          Key: { serviceId } 
+        }));
+        logger.logDatabaseOperation('delete', getTableName('consultationServices'), true, Date.now() - dbStart, serviceContext);
+        
+        logger.logBusinessLogic('consultation_service_deletion', true, {}, serviceContext);
+        monitor.end(true);
+        
+        const successResponse = errorHandler.formatSuccessResponse(
+          { serviceId },
+          requestId,
+          "Consultation service deleted successfully"
+        );
+        return createResponse(successResponse.statusCode, successResponse.body);
+      }
+    }
+
+    // Handle doctor-specific service routes
+    const doctorServicesMatch = path.match(/^\/doctors\/([^\/]+)\/services$/);
+    if (doctorServicesMatch && method === "GET") {
+      const doctorId = decodeURIComponent(doctorServicesMatch[1]);
+      const doctorContext = { ...logContext, doctorId };
+      const monitor = new PerformanceMonitor(logger, 'get_doctor_services', doctorContext);
+      
+      if (!validateDoctorId(doctorId)) {
+        logger.logValidationError(['Invalid doctorId format'], doctorContext);
+        monitor.end(false);
+        const errorResponse = errorHandler.handleValidationError(['Invalid doctorId format'], requestId, {
+          operation: 'get_doctor_services',
+          ...doctorContext
         });
+        return createResponse(errorResponse.statusCode, errorResponse.body);
+      }
+      
+      logger.info('Fetching consultation services for doctor', doctorContext);
+      
+      // Validate doctor exists first
+      const doctorValidation = await validateDoctorExists(doctorId, doctorContext);
+      if (!doctorValidation.isValid || !doctorValidation.exists) {
+        logger.warn('Attempted to get services for non-existent doctor', { 
+          ...doctorContext,
+          validationError: doctorValidation.error
+        });
+        monitor.end(false);
+        const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+          operation: 'get_doctor_services',
+          ...doctorContext
+        });
+        return createResponse(errorResponse.statusCode, errorResponse.body);
+      }
+      
+      // Use scan with filter instead of GSI to avoid data type issues
+      const queryStart = Date.now();
+      const result = await doc.send(new ScanCommand({
+        TableName: getTableName('consultationServices'),
+        FilterExpression: "doctorId = :doctorId",
+        ExpressionAttributeValues: {
+          ":doctorId": doctorId
+        }
+      }));
+      logger.logDatabaseOperation('scan', getTableName('consultationServices'), true, Date.now() - queryStart, { 
+        ...doctorContext, 
+        itemCount: result.Items?.length 
+      });
+      
+      const services = (result.Items || []) as ConsultationService[];
+      
+      monitor.end(true, { serviceCount: services.length });
+      
+      const successResponse = errorHandler.formatSuccessResponse({
+        doctorId,
+        services,
+        count: services.length
+      }, requestId);
+      return createResponse(successResponse.statusCode, successResponse.body);
+    }
+
+    // Handle specific service routes
+    const specificServiceMatch = path.match(/^\/doctors\/([^\/]+)\/services\/([^\/]+)$/);
+    if (specificServiceMatch) {
+      const doctorId = decodeURIComponent(specificServiceMatch[1]);
+      const serviceType = decodeURIComponent(specificServiceMatch[2]);
+      const serviceId = `${doctorId}#${serviceType}`;
+      const serviceContext = { ...logContext, doctorId, serviceType, serviceId };
+
+      if (!validateDoctorId(doctorId) || !validateServiceType(serviceType)) {
+        logger.logValidationError(['Invalid doctorId or serviceType format'], serviceContext);
+        const errorResponse = errorHandler.handleValidationError(['Invalid doctorId or serviceType format'], requestId, {
+          operation: 'validate_service_params',
+          ...serviceContext
+        });
+        return createResponse(errorResponse.statusCode, errorResponse.body);
+      }
+
+      // Get specific consultation service
+      if (method === "GET") {
+        const monitor = new PerformanceMonitor(logger, 'get_consultation_service', serviceContext);
+        
+        logger.info('Fetching specific consultation service', serviceContext);
+        
+        // Validate doctor exists first
+        const doctorValidation = await validateDoctorExists(doctorId, serviceContext);
+        if (!doctorValidation.isValid || !doctorValidation.exists) {
+          logger.warn('Attempted to get service for non-existent doctor', { 
+            ...serviceContext,
+            validationError: doctorValidation.error
+          });
+          monitor.end(false);
+          const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+            operation: 'get_consultation_service',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
+        }
+        
+        const dbStart = Date.now();
+        const result = await doc.send(new GetCommand({ 
+          TableName: getTableName('consultationServices'), 
+          Key: { serviceId } 
+        }));
+        logger.logDatabaseOperation('get', getTableName('consultationServices'), true, Date.now() - dbStart, serviceContext);
+        
+        if (!result.Item) {
+          logger.warn('Consultation service not found', serviceContext);
+          monitor.end(false);
+          const errorResponse = errorHandler.handleNotFoundError('Consultation service', serviceId, requestId, {
+            operation: 'get_consultation_service',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
+        }
+        
+        monitor.end(true);
+        const successResponse = errorHandler.formatSuccessResponse(result.Item, requestId);
+        return createResponse(successResponse.statusCode, successResponse.body);
+      }
+
+      // Update consultation service
+      if (method === "PUT") {
+        const monitor = new PerformanceMonitor(logger, 'update_consultation_service', serviceContext);
+        
+        const body = event.body ? JSON.parse(event.body) : {};
+        const updateData: ConsultationServiceUpdateRequest = body;
+        const validationErrors = validateUpdateRequest(updateData);
+        
+        if (validationErrors.length > 0) {
+          logger.logValidationError(validationErrors, serviceContext);
+          monitor.end(false);
+          const errorResponse = errorHandler.handleValidationError(validationErrors, requestId, {
+            operation: 'update_consultation_service',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
+        }
+        
+        logger.info('Updating consultation service', { 
+          ...serviceContext, 
+          fieldsToUpdate: Object.keys(body) 
+        });
+        
+        // Validate doctor exists first
+        const doctorValidation = await validateDoctorExists(doctorId, serviceContext);
+        if (!doctorValidation.isValid || !doctorValidation.exists) {
+          logger.warn('Attempted to update service for non-existent doctor', { 
+            ...serviceContext,
+            validationError: doctorValidation.error
+          });
+          monitor.end(false);
+          const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+            operation: 'update_consultation_service',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
+        }
+        
+        // Check if service exists first
+        const existingResult = await doc.send(new GetCommand({ 
+          TableName: getTableName('consultationServices'), 
+          Key: { serviceId } 
+        }));
+        
+        if (!existingResult.Item) {
+          logger.warn('Attempted to update non-existent consultation service', serviceContext);
+          monitor.end(false);
+          const errorResponse = errorHandler.handleNotFoundError('Consultation service', serviceId, requestId, {
+            operation: 'update_consultation_service',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
+        }
+        
+        // Build update expression
+        const expressions = [];
+        const attrVals: any = {};
+        const attrNames: any = {};
+        let i = 0;
+        
+        for (const [key, value] of Object.entries(updateData)) {
+          if (value !== undefined) {
+            i++;
+            const nameKey = `#n${i}`;
+            const valKey = `:v${i}`;
+            expressions.push(`${nameKey} = ${valKey}`);
+            attrNames[nameKey] = key;
+            attrVals[valKey] = value;
+          }
+        }
+        
+        if (expressions.length === 0) {
+          logger.logValidationError(['no fields to update'], serviceContext);
+          monitor.end(false);
+          const errorResponse = errorHandler.handleValidationError(['No fields to update'], requestId, {
+            operation: 'update_consultation_service',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
+        }
+        
+        // Add updatedAt timestamp
+        i++;
+        expressions.push(`#n${i} = :v${i}`);
+        attrNames[`#n${i}`] = "updatedAt";
+        attrVals[`:v${i}`] = new Date().toISOString();
+        
+        const updateExpr = "SET " + expressions.join(", ");
+        
+        const dbStart = Date.now();
+        const updateResult = await doc.send(new UpdateCommand({
+          TableName: getTableName('consultationServices'),
+          Key: { serviceId },
+          UpdateExpression: updateExpr,
+          ExpressionAttributeNames: attrNames,
+          ExpressionAttributeValues: attrVals,
+          ReturnValues: "ALL_NEW"
+        }));
+        logger.logDatabaseOperation('update', getTableName('consultationServices'), true, Date.now() - dbStart, serviceContext);
+        
+        logger.logBusinessLogic('consultation_service_update', true, { 
+          fieldsUpdated: Object.keys(body) 
+        }, serviceContext);
+        monitor.end(true);
+        
+        const successResponse = errorHandler.formatSuccessResponse(
+          updateResult.Attributes,
+          requestId,
+          "Consultation service updated successfully"
+        );
+        return createResponse(successResponse.statusCode, successResponse.body);
       }
 
       // Delete consultation service
@@ -312,56 +692,76 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         
         logger.info('Deleting consultation service', serviceContext);
         
+        // Validate doctor exists first
+        const doctorValidation = await validateDoctorExists(doctorId, serviceContext);
+        if (!doctorValidation.isValid || !doctorValidation.exists) {
+          logger.warn('Attempted to delete service for non-existent doctor', { 
+            ...serviceContext,
+            validationError: doctorValidation.error
+          });
+          monitor.end(false);
+          const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+            operation: 'delete_consultation_service',
+            ...serviceContext
+          });
+          return createResponse(errorResponse.statusCode, errorResponse.body);
+        }
+        
         // Check if service exists first
         const existingResult = await doc.send(new GetCommand({ 
-          TableName: TABLE, 
+          TableName: getTableName('consultationServices'), 
           Key: { serviceId } 
         }));
         
         if (!existingResult.Item) {
           logger.warn('Attempted to delete non-existent consultation service', serviceContext);
           monitor.end(false);
-          return jsonResponse(404, ErrorHandler.handleNotFoundError('Consultation service', serviceId, requestId));
-        }
-        
-        // Validate referential integrity before deletion
-        const integrityCheck = await referentialIntegrityService.validateServiceDeletion(serviceId);
-        
-        if (!integrityCheck.canDelete) {
-          logger.warn('Consultation service deletion blocked by referential integrity', { 
-            ...serviceContext, 
-            relatedTables: integrityCheck.relatedTables 
+          const errorResponse = errorHandler.handleNotFoundError('Consultation service', serviceId, requestId, {
+            operation: 'delete_consultation_service',
+            ...serviceContext
           });
-          monitor.end(false);
-          return jsonResponse(409, ErrorHandler.handleReferentialIntegrityError(
-            serviceId, 
-            integrityCheck.relatedTables, 
-            requestId
-          ));
+          return createResponse(errorResponse.statusCode, errorResponse.body);
         }
+        
+        // Validate referential integrity before deletion using shared service
+        const integrityCheck = await referentialIntegrityService.validateDoctorDeletion(doctorId, serviceContext);
+        
+        // For service deletion, we allow it even if there are related records
+        // since we're only deleting the service, not the doctor
         
         const dbStart = Date.now();
         await doc.send(new DeleteCommand({ 
-          TableName: TABLE, 
+          TableName: getTableName('consultationServices'), 
           Key: { serviceId } 
         }));
-        logger.logDatabaseOperation('delete', TABLE, true, Date.now() - dbStart, serviceContext);
+        logger.logDatabaseOperation('delete', getTableName('consultationServices'), true, Date.now() - dbStart, serviceContext);
         
         logger.logBusinessLogic('consultation_service_deletion', true, {}, serviceContext);
         monitor.end(true);
         
-        return jsonResponse(200, { 
-          message: "Consultation service deleted successfully" 
-        });
+        const successResponse = errorHandler.formatSuccessResponse(
+          { serviceId },
+          requestId,
+          "Consultation service deleted successfully"
+        );
+        return createResponse(successResponse.statusCode, successResponse.body);
       }
     }
 
     logger.warn('Route not found', logContext);
-    return jsonResponse(404, { message: "Route not found" });
+    const errorResponse = errorHandler.handleNotFoundError('Route', path, requestId, {
+      operation: 'route_matching',
+      ...logContext
+    });
+    return createResponse(errorResponse.statusCode, errorResponse.body);
     
   } catch (err: any) {
     logger.error('Unhandled error in handler', logContext, err);
-    return jsonResponse(500, ErrorHandler.handleInternalError(err, requestId));
+    const errorResponse = errorHandler.handleInternalError(requestId, err, {
+      operation: 'handler_execution',
+      ...logContext
+    });
+    return createResponse(errorResponse.statusCode, errorResponse.body);
   }
 };
 

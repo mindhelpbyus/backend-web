@@ -1,0 +1,494 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Unified SAM template for telehealth API local development and deployment
+
+Parameters:
+  Environment:
+    Type: String
+    Default: local
+    AllowedValues: [local, dev, staging, prod]
+    Description: Environment name for deployment
+  
+  DynamoDBEndpoint:
+    Type: String
+    Default: http://host.docker.internal:8000
+    Description: DynamoDB endpoint for local development
+
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: 512
+    Runtime: nodejs18.x
+    Environment:
+      Variables:
+        NODE_ENV: !Ref Environment
+        AWS_REGION: !Ref AWS::Region
+        LOG_LEVEL: !If [IsLocal, debug, info]
+        DYNAMODB_ENDPOINT: !If [IsLocal, !Ref DynamoDBEndpoint, !Ref AWS::NoValue]
+        # Unified table names with environment prefix
+        DOCTORS_TABLE: !Sub "${Environment}-doctors"
+        PATIENTS_TABLE: !Sub "${Environment}-patients"
+        APPOINTMENTS_TABLE: !Sub "${Environment}-appointments"
+        DOCTOR_BASIC_INFO_TABLE: !Sub "${Environment}-doctor-basic-info"
+        DOCTOR_PROFILE_TABLE: !Sub "${Environment}-doctor-profile"
+        CONSULTATION_SERVICES_TABLE: !Sub "${Environment}-consultation-services"
+        DOCTOR_AVAILABILITY_TABLE: !Sub "${Environment}-doctor-availability"
+        # Service configuration
+        ENABLE_DETAILED_ERRORS: !If [IsLocal, true, false]
+        ENABLE_STACK_TRACES: !If [IsLocal, true, false]
+        REQUEST_TIMEOUT: 30000
+        MAX_REQUEST_SIZE: 1mb
+  
+  Api:
+    Cors:
+      AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+      AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Request-ID'"
+      AllowOrigin: "'*'"
+
+Conditions:
+  IsLocal: !Equals [!Ref Environment, local]
+  IsProduction: !Equals [!Ref Environment, prod]
+
+Resources:
+  # Unified API Gateway
+  TelehealthApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: !Ref Environment
+      Name: !Sub "telehealth-api-${Environment}"
+      Description: Unified telehealth API
+      EndpointConfiguration:
+        Type: REGIONAL
+
+  # Doctor Basic Info Lambda Function
+  DoctorBasicInfoFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${Environment}-doctor-basic-info"
+      CodeUri: src/lambdas/doctor-basic-info/dist/
+      Handler: handler.handler
+      Description: Handles doctor basic information CRUD operations
+      Environment:
+        Variables:
+          SERVICE_NAME: doctor-basic-info
+      Events:
+        GetDoctors:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/basic
+            Method: GET
+        CreateDoctor:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/basic
+            Method: POST
+        GetDoctorById:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/basic/{doctorId}
+            Method: GET
+        UpdateDoctor:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/basic/{doctorId}
+            Method: PUT
+        DeleteDoctor:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/basic/{doctorId}
+            Method: DELETE
+
+  # Doctor Profile Lambda Function
+  DoctorProfileFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${Environment}-doctor-profile"
+      CodeUri: src/lambdas/doctor-profile/dist/
+      Handler: handler.handler
+      Description: Handles doctor profile management and reviews
+      Environment:
+        Variables:
+          SERVICE_NAME: doctor-profile
+      Events:
+        GetProfile:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/profile
+            Method: GET
+        CreateProfile:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/profile
+            Method: POST
+        UpdateProfile:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/profile
+            Method: PUT
+        DeleteProfile:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/profile
+            Method: DELETE
+        GetReviews:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/profile/reviews
+            Method: GET
+        AddReview:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/profile/reviews
+            Method: POST
+
+  # Consultation Services Lambda Function
+  ConsultationServicesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${Environment}-consultation-services"
+      CodeUri: src/lambdas/consultation-services/dist/
+      Handler: handler.handler
+      Description: Manages doctor consultation services and specializations
+      Environment:
+        Variables:
+          SERVICE_NAME: consultation-services
+      Events:
+        # Main services endpoint (matches CDK configuration)
+        CreateServiceMain:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/services
+            Method: POST
+        GetServicesMain:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/services
+            Method: GET
+        # Doctor-specific services endpoints (matches CDK configuration)
+        GetServicesByDoctorId:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/services/{doctorId}
+            Method: GET
+        GetServicesByDoctorIdAndType:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/services/{doctorId}/{serviceType}
+            Method: GET
+        UpdateServiceByDoctorIdAndType:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/services/{doctorId}/{serviceType}
+            Method: PUT
+        DeleteServiceByDoctorIdAndType:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/services/{doctorId}/{serviceType}
+            Method: DELETE
+        # Legacy endpoints for backward compatibility
+        GetServices:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/services
+            Method: GET
+        CreateService:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/services
+            Method: POST
+        UpdateService:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/services/{serviceId}
+            Method: PUT
+        DeleteService:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/services/{serviceId}
+            Method: DELETE
+
+  # Doctor Availability Lambda Function
+  DoctorAvailabilityFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${Environment}-doctor-availability"
+      CodeUri: src/lambdas/doctor-availability/dist/
+      Handler: handler.handler
+      Description: Manages doctor availability schedules and time slots
+      Environment:
+        Variables:
+          SERVICE_NAME: doctor-availability
+      Events:
+        # Main availability endpoints (matches CDK configuration)
+        CreateAvailability:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/availability
+            Method: POST
+        GetAvailabilityByDoctorId:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/availability/{doctorId}
+            Method: GET
+        UpdateAvailabilityByDoctorId:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/availability/{doctorId}
+            Method: PUT
+        GetAvailabilitySlots:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/availability/{doctorId}/slots
+            Method: GET
+        GenerateAvailabilitySlots:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/availability/{doctorId}/generate-slots
+            Method: POST
+        # Legacy endpoints for backward compatibility
+        GetAvailability:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/availability
+            Method: GET
+        SetAvailability:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/availability
+            Method: POST
+        UpdateAvailability:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/availability/{availabilityId}
+            Method: PUT
+        DeleteAvailability:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/availability/{availabilityId}
+            Method: DELETE
+
+  # Doctor Aggregation Lambda Function
+  DoctorAggregationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${Environment}-doctor-aggregation"
+      CodeUri: src/lambdas/doctor-aggregation/dist/
+      Handler: handler.handler
+      Description: Provides aggregated doctor data from multiple services
+      Environment:
+        Variables:
+          SERVICE_NAME: doctor-aggregation
+      Events:
+        GetCompleteProfile:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/complete
+            Method: GET
+        GetAggregatedProfile:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/aggregated/{doctorId}
+            Method: GET
+
+  # Legacy Lambda Functions (for backward compatibility)
+  DoctorsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${Environment}-doctors"
+      CodeUri: src/lambdas/doctors/dist/
+      Handler: handler.handler
+      Description: Legacy doctors API endpoint
+      Environment:
+        Variables:
+          SERVICE_NAME: doctors
+      Events:
+        LegacyDoctorsApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /legacy/doctors/{proxy+}
+            Method: ANY
+        DoctorsMain:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors
+            Method: GET
+        DoctorsPost:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors
+            Method: POST
+        DoctorById:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}
+            Method: ANY
+        DoctorsByEmail:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/by-email
+            Method: GET
+        DoctorsBySpecialization:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/by-specialization
+            Method: GET
+        DoctorsSearch:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/search
+            Method: GET
+
+  PatientsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${Environment}-patients"
+      CodeUri: src/lambdas/patients/dist/
+      Handler: handler.handler
+      Description: Patients management API
+      Environment:
+        Variables:
+          SERVICE_NAME: patients
+      Events:
+        PatientsApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /patients/{proxy+}
+            Method: ANY
+
+  AppointmentsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${Environment}-appointments"
+      CodeUri: src/lambdas/appointments/dist/
+      Handler: handler.handler
+      Description: Appointments management API
+      Environment:
+        Variables:
+          SERVICE_NAME: appointments
+      Events:
+        AppointmentsApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /appointments/{proxy+}
+            Method: ANY
+
+  # Chatbot Functions
+  ChatbotFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${Environment}-chatbot"
+      CodeUri: src/lambdas/chatbot/dist/
+      Handler: handler.handler
+      Description: Chatbot API for patient interactions
+      Environment:
+        Variables:
+          SERVICE_NAME: chatbot
+      Events:
+        ChatbotApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /chatbot/{proxy+}
+            Method: ANY
+
+  ChatbotWebsocketFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${Environment}-chatbot-websocket"
+      CodeUri: src/lambdas/chatbot-websocket/dist/
+      Handler: handler.handler
+      Description: WebSocket handler for real-time chatbot interactions
+      Environment:
+        Variables:
+          SERVICE_NAME: chatbot-websocket
+      Events:
+        WebSocketApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /ws/{proxy+}
+            Method: ANY
+
+Outputs:
+  ApiGatewayEndpoint:
+    Description: "API Gateway endpoint URL"
+    Value: !Sub "https://${TelehealthApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}"
+    Export:
+      Name: !Sub "${Environment}-api-endpoint"
+  
+  ApiGatewayId:
+    Description: "API Gateway ID"
+    Value: !Ref TelehealthApi
+    Export:
+      Name: !Sub "${Environment}-api-id"
+  
+  DoctorBasicInfoFunctionArn:
+    Description: "Doctor Basic Info Lambda Function ARN"
+    Value: !GetAtt DoctorBasicInfoFunction.Arn
+    Export:
+      Name: !Sub "${Environment}-doctor-basic-info-arn"
+  
+  DoctorProfileFunctionArn:
+    Description: "Doctor Profile Lambda Function ARN"
+    Value: !GetAtt DoctorProfileFunction.Arn
+    Export:
+      Name: !Sub "${Environment}-doctor-profile-arn"
+  
+  ConsultationServicesFunctionArn:
+    Description: "Consultation Services Lambda Function ARN"
+    Value: !GetAtt ConsultationServicesFunction.Arn
+    Export:
+      Name: !Sub "${Environment}-consultation-services-arn"
+  
+  DoctorAvailabilityFunctionArn:
+    Description: "Doctor Availability Lambda Function ARN"
+    Value: !GetAtt DoctorAvailabilityFunction.Arn
+    Export:
+      Name: !Sub "${Environment}-doctor-availability-arn"
+  
+  DoctorAggregationFunctionArn:
+    Description: "Doctor Aggregation Lambda Function ARN"
+    Value: !GetAtt DoctorAggregationFunction.Arn
+    Export:
+      Name: !Sub "${Environment}-doctor-aggregation-arn"

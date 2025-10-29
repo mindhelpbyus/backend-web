@@ -1,17 +1,7 @@
-export interface ApiErrorResponse {
-    error: string;
-    message: string;
-    details?: any;
-    timestamp: string;
-    requestId: string;
-}
-export declare class ErrorHandler {
-    static handleValidationError(errors: string[], requestId: string): ApiErrorResponse;
-    static handleNotFoundError(resourceType: string, resourceId: string, requestId: string): ApiErrorResponse;
-    static handleDuplicateError(resourceType: string, field: string, requestId: string): ApiErrorResponse;
-    static handleReferentialIntegrityError(resourceId: string, relatedTables: string[], requestId: string): ApiErrorResponse;
-    static handleSlotNotFoundError(slotId: string, requestId: string): ApiErrorResponse;
-    static handleSlotUnavailableError(slotId: string, requestId: string): ApiErrorResponse;
-    static handleInternalError(error: any, requestId: string): ApiErrorResponse;
-}
+/**
+ * @deprecated Use shared error handling service instead
+ * This file is kept for backward compatibility but should not be used in new code.
+ * Import from '../../../shared/error-handling' instead.
+ */
+export * from '../../../shared/error-handling';
 //# sourceMappingURL=error-handler.d.ts.map

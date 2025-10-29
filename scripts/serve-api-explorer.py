@@ -28,28 +28,28 @@ class CORSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         if self.path.startswith('/lambda-proxy/'):
             self.handle_lambda_proxy()
         # Handle API Gateway proxy (both local and AWS)
-        elif self.path.startswith('/api-proxy') or self.path.startswith('/aws-api-proxy'):
+        elif self.path.startswith('/api-proxy') or self.path.startswith('/aws-api-proxy') or self.path.startswith('/api/'):
             self.handle_api_proxy()
         else:
             super().do_POST()
 
     def do_GET(self):
         # Handle API Gateway proxy for GET requests (both local and AWS)
-        if self.path.startswith('/api-proxy') or self.path.startswith('/aws-api-proxy'):
+        if self.path.startswith('/api-proxy') or self.path.startswith('/aws-api-proxy') or self.path.startswith('/api/'):
             self.handle_api_proxy()
         else:
             super().do_GET()
 
     def do_PUT(self):
         # Handle API Gateway proxy for PUT requests (both local and AWS)
-        if self.path.startswith('/api-proxy') or self.path.startswith('/aws-api-proxy'):
+        if self.path.startswith('/api-proxy') or self.path.startswith('/aws-api-proxy') or self.path.startswith('/api/'):
             self.handle_api_proxy()
         else:
             super().do_PUT()
 
     def do_DELETE(self):
         # Handle API Gateway proxy for DELETE requests (both local and AWS)
-        if self.path.startswith('/api-proxy') or self.path.startswith('/aws-api-proxy'):
+        if self.path.startswith('/api-proxy') or self.path.startswith('/aws-api-proxy') or self.path.startswith('/api/'):
             self.handle_api_proxy()
         else:
             super().do_DELETE()
@@ -106,11 +106,18 @@ class CORSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             # Extract API path from proxy path
             # /api-proxy/auth/signup -> /auth/signup
             # /aws-api-proxy/auth/signup -> /auth/signup (for AWS)
+            # /api/auth/signup -> /auth/signup (for normalized explorer)
             if self.path.startswith('/aws-api-proxy'):
                 api_path = self.path.replace('/aws-api-proxy', '')
                 is_aws_request = True
-            else:
+            elif self.path.startswith('/api-proxy'):
                 api_path = self.path.replace('/api-proxy', '')
+                is_aws_request = False
+            elif self.path.startswith('/api/'):
+                api_path = self.path.replace('/api', '')
+                is_aws_request = False
+            else:
+                api_path = self.path
                 is_aws_request = False
             
             # Read request body for POST/PUT requests
@@ -189,12 +196,12 @@ class CORSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         """Map API paths to Lambda function names"""
         # Map API paths to their corresponding Lambda functions
         path_mappings = {
-            '/doctors/basic': 'TelehealthBackend-dev-DoctorBasicInfoLambda9BD-d9c43585',
-            '/doctors/profile': 'TelehealthBackend-dev-DoctorProfileLambda18960-c8c62d8a',
+            '/doctors/basic': 'TelehealthBackend-dev-DoctorBasicInfoLambda9BD-a0dccef0',
+            '/doctors/profile': 'TelehealthBackend-dev-DoctorProfileLambda18960-52f588ae',
             '/doctors/services': 'TelehealthBackend-dev-ConsultationServicesLamb-724dc45a',
-            '/doctors/availability': 'TelehealthBackend-dev-DoctorAvailabilityLambda-ef45bdc7',
-            '/doctors/aggregated': 'TelehealthBackend-dev-DoctorAggregationLambdaF-f18f36fd',
-            '/doctors': 'TelehealthBackend-dev-DoctorsLambda94A0C7B8-dbec77cd',
+            '/doctors/availability': 'TelehealthBackend-dev-DoctorAvailabilityLambda-3e5f57eb',
+            '/doctors/aggregated': 'TelehealthBackend-dev-DoctorAggregationLambdaF-df99d874',
+            '/doctors': 'TelehealthBackend-dev-DoctorsLambda94A0C7B8-30ea8ccb',
             '/patients': 'TelehealthBackend-dev-PatientsLambda',
             '/appointments': 'TelehealthBackend-dev-AppointmentsLambda',
             '/chatbot/message': 'TelehealthBackend-dev-ChatbotLambda',
@@ -206,7 +213,7 @@ class CORSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         
         # Special handling for backward compatibility endpoint /doctors/{doctorId}/complete
         if api_path.startswith('/doctors/') and api_path.endswith('/complete'):
-            return 'TelehealthBackend-dev-DoctorAggregationLambdaF-f18f36fd'
+            return 'TelehealthBackend-dev-DoctorAggregationLambdaF-df99d874'
         
         # Check for path patterns with IDs
         for pattern, function_name in path_mappings.items():

@@ -77,8 +77,11 @@ function validateDoctorData(data: DoctorCreateRequest): string[] {
 }
 
 const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> => {
-  const path = event.rawPath || (event.requestContext as any).http?.path || "/";
-  const method = (event.requestContext as any).http?.method || event.requestContext?.http?.method;
+  // Handle both REST API (SAM local) and HTTP API event formats
+  // For REST API events: event.path and event.httpMethod
+  // For HTTP API events: event.rawPath and event.requestContext.http.method
+  const path = (event as any).path || event.rawPath || (event.requestContext as any).http?.path || (event.requestContext as any).path || "/";
+  const method = (event as any).httpMethod || (event.requestContext as any).http?.method || (event.requestContext as any).httpMethod || event.requestContext?.http?.method;
   const requestId = (event.requestContext as any).requestId;
   
   const logContext = {
@@ -201,29 +204,273 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
       return jsonResponse(200, { doctors: result.Items || [] });
     }
 
-    // Search doctors (using DoctorBasicInfoTable with specialty field)
+    // Comprehensive search doctors across all 4 tables
     if (path === "/doctors/search" && method === "GET") {
-      const monitor = new PerformanceMonitor(logger, 'search_doctors', logContext);
+      const monitor = new PerformanceMonitor(logger, 'comprehensive_search_doctors', logContext);
       
-      const specialty = (event.queryStringParameters || {})["specialty"];
-      if (!specialty) {
-        logger.logValidationError(['specialty query parameter required'], logContext);
+      const queryParams = event.queryStringParameters || {};
+      const {
+        specialty,
+        name,
+        location,
+        minRating,
+        maxPrice,
+        serviceType,
+        availableOn,
+        limit = "20"
+      } = queryParams;
+      
+      // At least one search parameter is required
+      if (!specialty && !name && !location && !minRating && !maxPrice && !serviceType && !availableOn) {
+        logger.logValidationError(['at least one search parameter required'], logContext);
         monitor.end(false);
-        return jsonResponse(400, { message: "specialty query parameter is required" });
+        return jsonResponse(400, { 
+          message: "At least one search parameter is required",
+          supportedParams: ["specialty", "name", "location", "minRating", "maxPrice", "serviceType", "availableOn", "limit"]
+        });
       }
       
-      logger.info('Searching doctors by specialty in DoctorBasicInfoTable', { ...logContext, specialty });
+      logger.info('Performing comprehensive doctor search', { 
+        ...logContext, 
+        searchParams: { specialty, name, location, minRating, maxPrice, serviceType, availableOn, limit }
+      });
       
-      const dbStart = Date.now();
-      const result = await doc.send(new ScanCommand({
-        TableName: DOCTOR_BASIC_INFO_TABLE,
-        FilterExpression: "specialty = :s",
-        ExpressionAttributeValues: { ":s": specialty }
-      }));
-      logger.logDatabaseOperation('scan', DOCTOR_BASIC_INFO_TABLE, true, Date.now() - dbStart, { ...logContext, itemCount: result.Items?.length });
-      
-      monitor.end(true, { itemCount: result.Items?.length });
-      return jsonResponse(200, { doctors: result.Items || [] });
+      try {
+        // Step 1: Search DoctorBasicInfoTable for matching doctors
+        const basicInfoSearchStart = Date.now();
+        let filterExpression = "";
+        const expressionAttributeValues: any = {};
+        const expressionAttributeNames: any = {};
+        const filterConditions: string[] = [];
+        
+        // Build filter expression for basic info search
+        if (specialty) {
+          filterConditions.push("contains(#title, :specialty)");
+          expressionAttributeNames["#title"] = "title";
+          expressionAttributeValues[":specialty"] = specialty;
+        }
+        
+        if (name) {
+          filterConditions.push("contains(#name, :name)");
+          expressionAttributeNames["#name"] = "name";
+          expressionAttributeValues[":name"] = name;
+        }
+        
+        if (location) {
+          filterConditions.push("contains(#location, :location)");
+          expressionAttributeNames["#location"] = "location";
+          expressionAttributeValues[":location"] = location;
+        }
+        
+        if (minRating) {
+          filterConditions.push("#rating >= :minRating");
+          expressionAttributeNames["#rating"] = "rating";
+          expressionAttributeValues[":minRating"] = parseFloat(minRating);
+        }
+        
+        // Always filter for active doctors
+        filterConditions.push("#isActive = :isActive");
+        expressionAttributeNames["#isActive"] = "isActive";
+        expressionAttributeValues[":isActive"] = true;
+        
+        filterExpression = filterConditions.join(" AND ");
+        
+        const scanCommand = new ScanCommand({
+          TableName: process.env.DOCTOR_BASIC_INFO_TABLE || "DoctorBasicInfoTable",
+          FilterExpression: filterExpression,
+          ExpressionAttributeNames: Object.keys(expressionAttributeNames).length > 0 ? expressionAttributeNames : undefined,
+          ExpressionAttributeValues: Object.keys(expressionAttributeValues).length > 0 ? expressionAttributeValues : undefined,
+          Limit: parseInt(limit) * 2 // Get more than needed to account for filtering
+        });
+        
+        const basicInfoResult = await doc.send(scanCommand);
+        const basicInfoDuration = Date.now() - basicInfoSearchStart;
+        
+        logger.logDatabaseOperation('scan', process.env.DOCTOR_BASIC_INFO_TABLE || "DoctorBasicInfoTable", true, basicInfoDuration, {
+          ...logContext,
+          operation: 'search_basic_info',
+          itemCount: basicInfoResult.Items?.length,
+          filterExpression
+        });
+        
+        if (!basicInfoResult.Items || basicInfoResult.Items.length === 0) {
+          monitor.end(true, { itemCount: 0 });
+          return jsonResponse(200, { doctors: [], totalCount: 0 });
+        }
+        
+        // Step 2: For each matching doctor, get comprehensive profile
+        const doctorIds = basicInfoResult.Items.map(item => item.doctorId);
+        const aggregationStart = Date.now();
+        
+        const comprehensiveProfiles = await Promise.all(
+          doctorIds.map(async (doctorId) => {
+            try {
+              // Get data from all 4 tables
+              const [basicInfo, profile, services, availability] = await Promise.all([
+                // Basic info (already have it, but get fresh copy for consistency)
+                doc.send(new GetCommand({
+                  TableName: process.env.DOCTOR_BASIC_INFO_TABLE || "DoctorBasicInfoTable",
+                  Key: { doctorId }
+                })),
+                // Profile info
+                doc.send(new GetCommand({
+                  TableName: process.env.DOCTOR_PROFILE_TABLE || "DoctorProfileTable",
+                  Key: { doctorId }
+                })),
+                // Consultation services
+                doc.send(new ScanCommand({
+                  TableName: process.env.CONSULTATION_SERVICES_TABLE || "ConsultationServicesTable",
+                  FilterExpression: "doctorId = :doctorId AND isEnabled = :isEnabled",
+                  ExpressionAttributeValues: {
+                    ":doctorId": doctorId,
+                    ":isEnabled": true
+                  }
+                })),
+                // Availability
+                doc.send(new ScanCommand({
+                  TableName: process.env.DOCTOR_AVAILABILITY_TABLE || "DoctorAvailabilityTable",
+                  FilterExpression: "doctorId = :doctorId",
+                  ExpressionAttributeValues: {
+                    ":doctorId": doctorId
+                  },
+                  Limit: 1
+                }))
+              ]);
+              
+              const basicInfoData = basicInfo.Item;
+              const profileData = profile.Item;
+              const servicesData = services.Items || [];
+              const availabilityData = availability.Items?.[0];
+              
+              if (!basicInfoData) return null;
+              
+              // Build comprehensive profile
+              const comprehensiveProfile = {
+                // Basic Information
+                doctorId: basicInfoData.doctorId,
+                name: basicInfoData.name,
+                title: basicInfoData.title,
+                location: basicInfoData.location,
+                rating: basicInfoData.rating,
+                yearsExperience: basicInfoData.yearsExperience,
+                imagePath: basicInfoData.imagePath,
+                isActive: basicInfoData.isActive,
+                createdAt: basicInfoData.createdAt,
+                updatedAt: basicInfoData.updatedAt,
+                
+                // Profile Information (with defaults if not found)
+                educationalQualification: profileData?.educationalQualification || '',
+                specialties: profileData?.specialties || [basicInfoData.title],
+                bio: profileData?.bio || '',
+                profileImagePath: profileData?.profileImagePath || basicInfoData.imagePath,
+                reviews: profileData?.reviews || [],
+                
+                // Consultation Services
+                consultationServices: servicesData,
+                
+                // Availability (with default if not found)
+                availability: availabilityData || {
+                  availabilityId: `${doctorId}#default`,
+                  doctorId,
+                  availableDays: [],
+                  workStartTime: '09:00 AM',
+                  workEndTime: '05:00 PM',
+                  timeSlots: [],
+                  isRecurring: true,
+                  createdAt: new Date().toISOString()
+                }
+              };
+              
+              return comprehensiveProfile;
+            } catch (error: any) {
+              logger.error(`Error aggregating profile for doctor ${doctorId}`, { doctorId }, error);
+              return null;
+            }
+          })
+        );
+        
+        const aggregationDuration = Date.now() - aggregationStart;
+        logger.info('Completed profile aggregation', {
+          ...logContext,
+          operation: 'aggregate_profiles',
+          duration: aggregationDuration,
+          doctorCount: doctorIds.length,
+          successCount: comprehensiveProfiles.filter(p => p !== null).length
+        });
+        
+        // Step 3: Apply additional filters on aggregated data
+        let filteredProfiles = comprehensiveProfiles.filter((profile): profile is NonNullable<typeof profile> => profile !== null);
+        
+        // Filter by specialty in profile specialties array
+        if (specialty) {
+          filteredProfiles = filteredProfiles.filter(profile => 
+            profile.specialties.some((s: string) => s.toLowerCase().includes(specialty.toLowerCase())) ||
+            profile.title.toLowerCase().includes(specialty.toLowerCase())
+          );
+        }
+        
+        // Filter by service type
+        if (serviceType) {
+          filteredProfiles = filteredProfiles.filter(profile =>
+            profile.consultationServices.some(service => 
+              service.type.toLowerCase() === serviceType.toLowerCase()
+            )
+          );
+        }
+        
+        // Filter by max price
+        if (maxPrice) {
+          const maxPriceNum = parseFloat(maxPrice);
+          filteredProfiles = filteredProfiles.filter(profile =>
+            profile.consultationServices.some(service => 
+              service.pricePerHour <= maxPriceNum
+            )
+          );
+        }
+        
+        // Filter by availability on specific day
+        if (availableOn) {
+          filteredProfiles = filteredProfiles.filter(profile => {
+            if (!profile.availability) return false;
+            
+            // Ensure availableDays is an array
+            const availableDays = profile.availability.availableDays;
+            if (!Array.isArray(availableDays)) return false;
+            
+            // Check if the requested day is available
+            return availableDays.some(day => 
+              day && typeof day === 'string' && 
+              day.toLowerCase() === availableOn.toLowerCase()
+            );
+          });
+        }
+        
+        // Step 4: Sort by rating (highest first) and limit results
+        filteredProfiles.sort((a, b) => b.rating - a.rating);
+        const limitNum = parseInt(limit);
+        const finalResults = filteredProfiles.slice(0, limitNum);
+        
+        monitor.end(true, { 
+          itemCount: finalResults.length,
+          totalScanned: basicInfoResult.Items.length,
+          aggregationDuration,
+          totalDuration: Date.now() - basicInfoSearchStart
+        });
+        
+        return jsonResponse(200, { 
+          doctors: finalResults,
+          totalCount: finalResults.length,
+          searchParams: { specialty, name, location, minRating, maxPrice, serviceType, availableOn, limit }
+        });
+        
+      } catch (error: any) {
+        logger.error('Error in comprehensive doctor search', logContext, error);
+        monitor.end(false);
+        return jsonResponse(500, { 
+          message: "Internal server error during search", 
+          error: error.message 
+        });
+      }
     }
 
     // Get doctor by email
@@ -358,6 +605,24 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         
         return jsonResponse(200, { message: "Doctor deleted successfully" });
       }
+    }
+
+    // Debug endpoint - return extracted values for troubleshooting
+    if (path === "/doctors/debug") {
+      return jsonResponse(200, { 
+        debug: {
+          extractedPath: path,
+          extractedMethod: method,
+          eventKeys: Object.keys(event),
+          eventPath: (event as any).path,
+          eventHttpMethod: (event as any).httpMethod,
+          eventRawPath: event.rawPath,
+          requestContextKeys: Object.keys(event.requestContext || {}),
+          requestContextHttpMethod: (event.requestContext as any)?.httpMethod,
+          requestContextHttpPath: (event.requestContext as any)?.http?.path,
+          queryParams: event.queryStringParameters
+        }
+      });
     }
 
     logger.warn('Route not found', logContext);

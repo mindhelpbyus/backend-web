@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.isProduction = exports.isLocalEnvironment = exports.getConfig = exports.getTableName = void 0;
 exports.getDynamoDBClient = getDynamoDBClient;
 const client_dynamodb_1 = require("@aws-sdk/client-dynamodb");
 const lib_dynamodb_1 = require("@aws-sdk/lib-dynamodb");
@@ -33,4 +34,10 @@ function getDynamoDBClient() {
     }
     return dynamoDBClient;
 }
+// Re-export shared configuration for table names and other utilities
+var config_1 = require("../../../shared/config");
+Object.defineProperty(exports, "getTableName", { enumerable: true, get: function () { return config_1.getTableName; } });
+Object.defineProperty(exports, "getConfig", { enumerable: true, get: function () { return config_1.getConfig; } });
+Object.defineProperty(exports, "isLocalEnvironment", { enumerable: true, get: function () { return config_1.isLocalEnvironment; } });
+Object.defineProperty(exports, "isProduction", { enumerable: true, get: function () { return config_1.isProduction; } });
 //# sourceMappingURL=config.js.map

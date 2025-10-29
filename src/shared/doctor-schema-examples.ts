@@ -204,9 +204,9 @@ export function createDoctorBasicInfoExample(): DoctorBasicInfo {
   };
 
   // Validate the request
-  const validationErrors = validateDoctorBasicInfoCreate(createRequest);
-  if (validationErrors.length > 0) {
-    throw new ValidationError(validationErrors);
+  const validationResult = validateDoctorBasicInfoCreate(createRequest);
+  if (!validationResult.isValid) {
+    throw new ValidationError(validationResult.errors);
   }
 
   // Create the doctor basic info record
@@ -406,13 +406,13 @@ export function validationErrorExample(): void {
       imagePath: 'path/to/image.jpg'
     };
 
-    const errors = validateDoctorBasicInfoCreate(invalidData);
-    if (errors.length > 0) {
-      throw new ValidationError(errors);
+    const validationResult = validateDoctorBasicInfoCreate(invalidData);
+    if (!validationResult.isValid) {
+      throw new ValidationError(validationResult.errors);
     }
   } catch (error) {
     if (error instanceof ValidationError) {
-      console.log('Validation errors:', error.errors);
+      console.log('Validation errors:', (error as ValidationError).errors);
     }
   }
 }

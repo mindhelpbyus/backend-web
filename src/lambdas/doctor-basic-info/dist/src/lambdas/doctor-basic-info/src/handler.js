@@ -2,36 +2,35 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
 const lib_dynamodb_1 = require("@aws-sdk/lib-dynamodb");
-const config_1 = require("./config");
 const uuid_1 = require("uuid");
-const validation_1 = require("./validation");
-const referential_integrity_1 = require("./referential-integrity");
-const error_handler_1 = require("./error-handler");
+// Use shared infrastructure components for configuration and error handling
+const config_1 = require("../../../shared/config");
+const error_handling_1 = require("../../../shared/error-handling");
+const validation_1 = require("../../../shared/validation");
 const logger_1 = require("../../../shared/logger");
-const TABLE = process.env.DOCTOR_BASIC_INFO_TABLE || "DoctorBasicInfoTable";
-const doc = (0, config_1.getDynamoDBClient)();
-const logger = (0, logger_1.createLogger)(process.env.SERVICE_NAME || 'doctor-basic-info');
+// Use local DynamoDB client to avoid version conflicts
+const config_2 = require("./config");
+const referential_integrity_1 = require("./referential-integrity");
+const SERVICE_NAME = 'doctor-basic-info';
+const doc = (0, config_2.getDynamoDBClient)();
+const logger = (0, logger_1.createLogger)(SERVICE_NAME);
+const errorHandler = (0, error_handling_1.createErrorHandler)(SERVICE_NAME);
 const referentialIntegrityService = new referential_integrity_1.ReferentialIntegrityService();
 // Ensure DynamoDB is using local endpoint in test environment
 if (process.env.DYNAMODB_ENDPOINT) {
     logger.info("Using local DynamoDB endpoint", { endpoint: process.env.DYNAMODB_ENDPOINT });
 }
 function jsonResponse(statusCode, body) {
-    return {
+    return (0, error_handling_1.withCorsHeaders)({
         statusCode,
-        headers: {
-            "Content-Type": "application/json",
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Headers": "Content-Type,Authorization",
-            "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS"
-        },
-        body: JSON.stringify(body)
-    };
+        body
+    });
 }
 const handlerImpl = async (event) => {
-    const path = event.rawPath || event.requestContext.http?.path || "/";
-    const method = event.requestContext.http?.method || event.requestContext?.http?.method;
-    const requestId = event.requestContext.requestId;
+    // Handle both API Gateway v1 and v2 event formats
+    const path = event.rawPath || event.path || event.requestContext.http?.path || "/";
+    const method = event.httpMethod || event.requestContext.http?.method || event.requestContext?.http?.method;
+    const requestId = event.requestContext.requestId || event.requestContext?.requestId;
     const logContext = {
         requestId,
         path,
@@ -42,17 +41,21 @@ const handlerImpl = async (event) => {
     try {
         // Handle CORS preflight requests
         if (method === "OPTIONS") {
-            return jsonResponse(200, { message: "CORS preflight" });
+            return jsonResponse(200, JSON.stringify({ message: "CORS preflight" }));
         }
         // Create new doctor basic info
         if (path === "/doctors/basic" && method === "POST") {
             const monitor = new logger_1.PerformanceMonitor(logger, 'create_doctor_basic_info', logContext);
             const body = event.body ? JSON.parse(event.body) : {};
-            const validationErrors = (0, validation_1.validateCreateRequest)(body);
-            if (validationErrors.length > 0) {
-                logger.logValidationError(validationErrors, logContext);
+            const validationResult = (0, validation_1.validateDoctorBasicInfoCreate)(body);
+            if (!validationResult.isValid) {
+                logger.logValidationError(validationResult.errors, logContext);
                 monitor.end(false);
-                return jsonResponse(400, error_handler_1.ErrorHandler.handleValidationError(validationErrors, requestId));
+                const errorResponse = errorHandler.handleValidationError(validationResult.errors, requestId, {
+                    operation: 'create_doctor_basic_info',
+                    ...logContext
+                });
+                return jsonResponse(errorResponse.statusCode, errorResponse.body);
             }
             logger.info('Processing doctor basic info creation request', {
                 ...logContext,
@@ -68,7 +71,11 @@ const handlerImpl = async (event) => {
                     location: body.location
                 });
                 monitor.end(false);
-                return jsonResponse(409, error_handler_1.ErrorHandler.handleDuplicateError('Doctor', 'name/location combination', requestId));
+                const errorResponse = errorHandler.handleDuplicateError('Doctor', 'name/location combination', requestId, {
+                    operation: 'create_doctor_basic_info',
+                    ...logContext
+                });
+                return jsonResponse(errorResponse.statusCode, errorResponse.body);
             }
             const doctorId = (0, uuid_1.v4)();
             const now = new Date().toISOString();
@@ -85,24 +92,35 @@ const handlerImpl = async (event) => {
                 isActive: true
             };
             const putStart = Date.now();
-            await doc.send(new lib_dynamodb_1.PutCommand({ TableName: TABLE, Item: doctorBasicInfo }));
-            logger.logDatabaseOperation('put', TABLE, true, Date.now() - putStart, doctorContext);
+            await doc.send(new lib_dynamodb_1.PutCommand({
+                TableName: (0, config_1.getTableName)('doctorBasicInfo'),
+                Item: doctorBasicInfo
+            }));
+            logger.logDatabaseOperation('put', (0, config_1.getTableName)('doctorBasicInfo'), true, Date.now() - putStart, doctorContext);
             logger.logBusinessLogic('doctor_basic_info_creation', true, {
                 doctorId,
                 name: body.name,
                 location: body.location
             }, doctorContext);
             monitor.end(true, { doctorId });
-            return jsonResponse(201, {
-                doctorId,
-                message: "Doctor basic info created successfully",
-                data: doctorBasicInfo
-            });
+            const successResponse = errorHandler.createSuccessResponse(doctorBasicInfo, requestId, "Doctor basic info created successfully");
+            return jsonResponse(201, JSON.stringify(successResponse));
         }
         // Get all doctors basic info with pagination
         if (path === "/doctors/basic" && method === "GET") {
             const monitor = new logger_1.PerformanceMonitor(logger, 'get_doctors_basic_info', logContext);
             const queryParams = event.queryStringParameters || {};
+            // Validate pagination parameters
+            const paginationValidation = (0, validation_1.validatePaginationParams)(queryParams);
+            if (!paginationValidation.isValid) {
+                logger.logValidationError(paginationValidation.errors, logContext);
+                monitor.end(false);
+                const errorResponse = errorHandler.handleValidationError(paginationValidation.errors, requestId, {
+                    operation: 'get_doctors_basic_info',
+                    ...logContext
+                });
+                return jsonResponse(errorResponse.statusCode, errorResponse.body);
+            }
             const limit = parseInt(queryParams.limit || "20");
             const lastEvaluatedKey = queryParams.lastEvaluatedKey;
             logger.info('Fetching doctors basic info list', {
@@ -111,7 +129,7 @@ const handlerImpl = async (event) => {
                 hasLastKey: !!lastEvaluatedKey
             });
             const scanParams = {
-                TableName: TABLE,
+                TableName: (0, config_1.getTableName)('doctorBasicInfo'),
                 Limit: Math.min(limit, 100) // Cap at 100 items per request
             };
             if (lastEvaluatedKey) {
@@ -121,24 +139,27 @@ const handlerImpl = async (event) => {
                 catch (error) {
                     logger.logValidationError(['Invalid lastEvaluatedKey format'], logContext);
                     monitor.end(false);
-                    return jsonResponse(400, { message: "Invalid pagination key" });
+                    const errorResponse = errorHandler.handleValidationError(['Invalid lastEvaluatedKey format'], requestId, {
+                        operation: 'get_doctors_basic_info',
+                        ...logContext
+                    });
+                    return jsonResponse(errorResponse.statusCode, errorResponse.body);
                 }
             }
             const dbStart = Date.now();
             const result = await doc.send(new lib_dynamodb_1.ScanCommand(scanParams));
-            logger.logDatabaseOperation('scan', TABLE, true, Date.now() - dbStart, {
+            logger.logDatabaseOperation('scan', (0, config_1.getTableName)('doctorBasicInfo'), true, Date.now() - dbStart, {
                 ...logContext,
                 itemCount: result.Items?.length
             });
-            const response = {
-                items: (result.Items || []),
-                count: result.Items?.length || 0,
-                ...(result.LastEvaluatedKey && {
-                    lastEvaluatedKey: encodeURIComponent(JSON.stringify(result.LastEvaluatedKey))
-                })
-            };
-            monitor.end(true, { itemCount: response.count });
-            return jsonResponse(200, response);
+            const items = (result.Items || []);
+            const count = result.Items?.length || 0;
+            const lastKey = result.LastEvaluatedKey ?
+                encodeURIComponent(JSON.stringify(result.LastEvaluatedKey)) :
+                undefined;
+            monitor.end(true, { itemCount: count });
+            const paginatedResponse = errorHandler.formatPaginatedResponse(items, count, requestId, undefined, lastKey);
+            return jsonResponse(paginatedResponse.statusCode, paginatedResponse.body);
         }
         // Handle doctor-specific routes
         const doctorIdMatch = path.match(/^\/doctors\/basic\/([^\/]+)$/);
@@ -151,28 +172,37 @@ const handlerImpl = async (event) => {
                 logger.info('Fetching doctor basic info', doctorContext);
                 const dbStart = Date.now();
                 const result = await doc.send(new lib_dynamodb_1.GetCommand({
-                    TableName: TABLE,
+                    TableName: (0, config_1.getTableName)('doctorBasicInfo'),
                     Key: { doctorId }
                 }));
-                logger.logDatabaseOperation('get', TABLE, true, Date.now() - dbStart, doctorContext);
+                logger.logDatabaseOperation('get', (0, config_1.getTableName)('doctorBasicInfo'), true, Date.now() - dbStart, doctorContext);
                 if (!result.Item) {
                     logger.warn('Doctor basic info not found', doctorContext);
                     monitor.end(false);
-                    return jsonResponse(404, error_handler_1.ErrorHandler.handleNotFoundError('Doctor', doctorId, requestId));
+                    const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+                        operation: 'get_doctor_basic_info',
+                        ...doctorContext
+                    });
+                    return jsonResponse(errorResponse.statusCode, errorResponse.body);
                 }
                 monitor.end(true);
-                return jsonResponse(200, result.Item);
+                const successResponse = errorHandler.formatSuccessResponse(result.Item, requestId);
+                return jsonResponse(successResponse.statusCode, successResponse.body);
             }
             // Update doctor basic info
             if (method === "PUT") {
                 const monitor = new logger_1.PerformanceMonitor(logger, 'update_doctor_basic_info', doctorContext);
                 const body = event.body ? JSON.parse(event.body) : {};
                 const updateData = body;
-                const validationErrors = (0, validation_1.validateUpdateRequest)(updateData);
-                if (validationErrors.length > 0) {
-                    logger.logValidationError(validationErrors, doctorContext);
+                const validationResult = (0, validation_1.validateDoctorBasicInfoUpdate)(updateData);
+                if (!validationResult.isValid) {
+                    logger.logValidationError(validationResult.errors, doctorContext);
                     monitor.end(false);
-                    return jsonResponse(400, error_handler_1.ErrorHandler.handleValidationError(validationErrors, requestId));
+                    const errorResponse = errorHandler.handleValidationError(validationResult.errors, requestId, {
+                        operation: 'update_doctor_basic_info',
+                        ...doctorContext
+                    });
+                    return jsonResponse(errorResponse.statusCode, errorResponse.body);
                 }
                 logger.info('Updating doctor basic info', {
                     ...doctorContext,
@@ -180,13 +210,17 @@ const handlerImpl = async (event) => {
                 });
                 // Check if doctor exists first
                 const existingResult = await doc.send(new lib_dynamodb_1.GetCommand({
-                    TableName: TABLE,
+                    TableName: (0, config_1.getTableName)('doctorBasicInfo'),
                     Key: { doctorId }
                 }));
                 if (!existingResult.Item) {
                     logger.warn('Attempted to update non-existent doctor', doctorContext);
                     monitor.end(false);
-                    return jsonResponse(404, error_handler_1.ErrorHandler.handleNotFoundError('Doctor', doctorId, requestId));
+                    const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+                        operation: 'update_doctor_basic_info',
+                        ...doctorContext
+                    });
+                    return jsonResponse(errorResponse.statusCode, errorResponse.body);
                 }
                 // Check for duplicate if name or location is being updated
                 if (updateData.name || updateData.location) {
@@ -201,7 +235,11 @@ const handlerImpl = async (event) => {
                             location: newLocation
                         });
                         monitor.end(false);
-                        return jsonResponse(409, error_handler_1.ErrorHandler.handleDuplicateError('Doctor', 'name/location combination', requestId));
+                        const errorResponse = errorHandler.handleDuplicateError('Doctor', 'name/location combination', requestId, {
+                            operation: 'update_doctor_basic_info',
+                            ...doctorContext
+                        });
+                        return jsonResponse(errorResponse.statusCode, errorResponse.body);
                     }
                 }
                 // Build update expression
@@ -222,7 +260,11 @@ const handlerImpl = async (event) => {
                 if (expressions.length === 0) {
                     logger.logValidationError(['no fields to update'], doctorContext);
                     monitor.end(false);
-                    return jsonResponse(400, { message: "No fields to update" });
+                    const errorResponse = errorHandler.handleValidationError(['No fields to update'], requestId, {
+                        operation: 'update_doctor_basic_info',
+                        ...doctorContext
+                    });
+                    return jsonResponse(errorResponse.statusCode, errorResponse.body);
                 }
                 // Add updatedAt timestamp
                 i++;
@@ -231,22 +273,21 @@ const handlerImpl = async (event) => {
                 attrVals[`:v${i}`] = new Date().toISOString();
                 const updateExpr = "SET " + expressions.join(", ");
                 const dbStart = Date.now();
-                await doc.send(new lib_dynamodb_1.UpdateCommand({
-                    TableName: TABLE,
+                const updateResult = await doc.send(new lib_dynamodb_1.UpdateCommand({
+                    TableName: (0, config_1.getTableName)('doctorBasicInfo'),
                     Key: { doctorId },
                     UpdateExpression: updateExpr,
                     ExpressionAttributeNames: attrNames,
                     ExpressionAttributeValues: attrVals,
                     ReturnValues: "ALL_NEW"
                 }));
-                logger.logDatabaseOperation('update', TABLE, true, Date.now() - dbStart, doctorContext);
+                logger.logDatabaseOperation('update', (0, config_1.getTableName)('doctorBasicInfo'), true, Date.now() - dbStart, doctorContext);
                 logger.logBusinessLogic('doctor_basic_info_update', true, {
                     fieldsUpdated: Object.keys(body)
                 }, doctorContext);
                 monitor.end(true);
-                return jsonResponse(200, {
-                    message: "Doctor basic info updated successfully"
-                });
+                const successResponse = errorHandler.formatSuccessResponse(updateResult.Attributes, requestId, "Doctor basic info updated successfully");
+                return jsonResponse(successResponse.statusCode, successResponse.body);
             }
             // Delete doctor basic info
             if (method === "DELETE") {
@@ -254,13 +295,17 @@ const handlerImpl = async (event) => {
                 logger.info('Deleting doctor basic info', doctorContext);
                 // Check if doctor exists first
                 const existingResult = await doc.send(new lib_dynamodb_1.GetCommand({
-                    TableName: TABLE,
+                    TableName: (0, config_1.getTableName)('doctorBasicInfo'),
                     Key: { doctorId }
                 }));
                 if (!existingResult.Item) {
                     logger.warn('Attempted to delete non-existent doctor', doctorContext);
                     monitor.end(false);
-                    return jsonResponse(404, error_handler_1.ErrorHandler.handleNotFoundError('Doctor', doctorId, requestId));
+                    const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+                        operation: 'delete_doctor_basic_info',
+                        ...doctorContext
+                    });
+                    return jsonResponse(errorResponse.statusCode, errorResponse.body);
                 }
                 // Validate referential integrity before deletion
                 const integrityCheck = await referentialIntegrityService.validateDoctorDeletion(doctorId);
@@ -270,49 +315,39 @@ const handlerImpl = async (event) => {
                         relatedTables: integrityCheck.relatedTables
                     });
                     monitor.end(false);
-                    return jsonResponse(409, error_handler_1.ErrorHandler.handleReferentialIntegrityError(doctorId, integrityCheck.relatedTables, requestId));
+                    const errorResponse = errorHandler.handleReferentialIntegrityError('Doctor', doctorId, integrityCheck.relatedTables, requestId, {
+                        operation: 'delete_doctor_basic_info',
+                        ...doctorContext
+                    });
+                    return jsonResponse(errorResponse.statusCode, errorResponse.body);
                 }
                 const dbStart = Date.now();
                 await doc.send(new lib_dynamodb_1.DeleteCommand({
-                    TableName: TABLE,
+                    TableName: (0, config_1.getTableName)('doctorBasicInfo'),
                     Key: { doctorId }
                 }));
-                logger.logDatabaseOperation('delete', TABLE, true, Date.now() - dbStart, doctorContext);
+                logger.logDatabaseOperation('delete', (0, config_1.getTableName)('doctorBasicInfo'), true, Date.now() - dbStart, doctorContext);
                 logger.logBusinessLogic('doctor_basic_info_deletion', true, {}, doctorContext);
                 monitor.end(true);
-                return jsonResponse(200, {
-                    message: "Doctor basic info deleted successfully"
-                });
+                const successResponse = errorHandler.formatSuccessResponse({ doctorId }, requestId, "Doctor basic info deleted successfully");
+                return jsonResponse(successResponse.statusCode, successResponse.body);
             }
         }
         logger.warn('Route not found', logContext);
-        return jsonResponse(404, { message: "Route not found" });
+        const errorResponse = errorHandler.handleNotFoundError('Route', path, requestId, {
+            operation: 'route_handler',
+            ...logContext
+        });
+        return jsonResponse(errorResponse.statusCode, errorResponse.body);
     }
     catch (err) {
         logger.error('Unhandled error in handler', logContext, err);
-        // Ensure we always return a valid JSON response
-        try {
-            return jsonResponse(500, error_handler_1.ErrorHandler.handleInternalError(err, requestId));
-        }
-        catch (responseError) {
-            // Fallback response if even error handling fails
-            logger.error('Error creating error response', logContext, responseError);
-            return {
-                statusCode: 500,
-                headers: {
-                    "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*",
-                    "Access-Control-Allow-Headers": "Content-Type,Authorization",
-                    "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS"
-                },
-                body: JSON.stringify({
-                    error: 'INTERNAL_SERVER_ERROR',
-                    message: 'An unexpected error occurred',
-                    timestamp: new Date().toISOString(),
-                    requestId
-                })
-            };
-        }
+        // Use shared error handler for consistent error responses
+        const errorResponse = errorHandler.handleInternalError(requestId, err, {
+            operation: 'handler_error',
+            ...logContext
+        });
+        return jsonResponse(errorResponse.statusCode, errorResponse.body);
     }
 };
 // Export handler with logging middleware

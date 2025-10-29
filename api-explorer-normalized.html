@@ -490,7 +490,7 @@
                             <div class="api-header">
                                 <span class="method-badge method-post">POST</span>
                                 <div>
-                                    <div class="api-path">/doctors/profile</div>
+                                    <div class="api-path">/doctors/{doctorId}/profile</div>
                                     <div class="api-description">Create doctor profile</div>
                                 </div>
                             </div>
@@ -499,7 +499,7 @@
                             <div class="api-header">
                                 <span class="method-badge method-get">GET</span>
                                 <div>
-                                    <div class="api-path">/doctors/profile/{doctorId}</div>
+                                    <div class="api-path">/doctors/{doctorId}/profile</div>
                                     <div class="api-description">Get doctor profile</div>
                                 </div>
                             </div>
@@ -508,7 +508,7 @@
                             <div class="api-header">
                                 <span class="method-badge method-put">PUT</span>
                                 <div>
-                                    <div class="api-path">/doctors/profile/{doctorId}</div>
+                                    <div class="api-path">/doctors/{doctorId}/profile</div>
                                     <div class="api-description">Update doctor profile</div>
                                 </div>
                             </div>
@@ -517,7 +517,7 @@
                             <div class="api-header">
                                 <span class="method-badge method-post">POST</span>
                                 <div>
-                                    <div class="api-path">/doctors/profile/{doctorId}/reviews</div>
+                                    <div class="api-path">/doctors/{doctorId}/profile/reviews</div>
                                     <div class="api-description">Add review to doctor profile</div>
                                 </div>
                             </div>
@@ -1119,8 +1119,8 @@
         let currentSchema = 'legacy';
 
         // API Configuration
-        const API_BASE_URL = window.location.origin;
-        const PROXY_ENDPOINT = '/api';
+        const API_BASE_URL = 'http://localhost:3000';
+        const PROXY_ENDPOINT = '';
         
         // Lambda Function Names (will be updated by build script)
         const PATIENTS_LAMBDA_FUNCTION = 'TelehealthBackend-dev-PatientsLambda2BB68394-c0615049';
@@ -1507,8 +1507,7 @@
                 throw new Error('Doctor ID, educational qualification, and specialties are required');
             }
 
-            return await callAPI('POST', '/doctors/profile', {
-                doctorId,
+            return await callAPI('POST', `/doctors/${doctorId}/profile`, {
                 educationalQualification: education,
                 specialties: specialties.split(',').map(s => s.trim()),
                 bio: bio || 'No biography available',
@@ -1520,7 +1519,7 @@
         async function handleGetDoctorProfile() {
             const doctorId = document.getElementById('get-profile-doctorId').value;
             if (!doctorId) throw new Error('Doctor ID is required');
-            return await callAPI('GET', `/doctors/profile/${doctorId}`);
+            return await callAPI('GET', `/doctors/${doctorId}/profile`);
         }      
   async function handleUpdateDoctorProfile() {
             const doctorId = document.getElementById('update-profile-doctorId').value;
@@ -1539,7 +1538,7 @@
                 throw new Error('At least one field must be provided for update');
             }
 
-            return await callAPI('PUT', `/doctors/profile/${doctorId}`, updateData, authToken);
+            return await callAPI('PUT', `/doctors/${doctorId}/profile`, updateData, authToken);
         }
 
         async function handleAddDoctorReview() {
@@ -1553,7 +1552,7 @@
                 throw new Error('Doctor ID, reviewer name, rating, and comment are required');
             }
 
-            return await callAPI('POST', `/doctors/profile/${doctorId}/reviews`, {
+            return await callAPI('POST', `/doctors/${doctorId}/profile/reviews`, {
                 reviewerName,
                 rating: parseInt(rating),
                 comment,

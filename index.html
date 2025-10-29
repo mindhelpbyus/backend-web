@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Telehealth API Explorer</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-align: center;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 40px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        .explorer-links {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin: 30px 0;
+        }
+        .explorer-link {
+            display: inline-block;
+            padding: 15px 30px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+        .explorer-link:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+        .primary {
+            background: rgba(76, 175, 80, 0.8);
+        }
+        .primary:hover {
+            background: rgba(76, 175, 80, 1);
+        }
+        .status {
+            margin-top: 30px;
+            padding: 15px;
+            background: rgba(76, 175, 80, 0.2);
+            border-radius: 8px;
+            border-left: 4px solid #4CAF50;
+        }
+        .endpoint-test {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            font-family: monospace;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏥 Telehealth API Explorer</h1>
+        <p>Welcome to the Telehealth API development environment. Choose an explorer to get started:</p>
+        
+        <div class="explorer-links">
+            <a href="/api-explorer-normalized.html" class="explorer-link primary">
+                📊 Normalized Schema API Explorer
+            </a>
+            <a href="/api-explorer.html" class="explorer-link">
+                📋 Legacy API Explorer
+            </a>
+            <a href="/api-explorer-aws.html" class="explorer-link">
+                ☁️ AWS Production Explorer
+            </a>
+        </div>
+
+        <div class="status">
+            <strong>✅ API Status:</strong> Local development server running on port 8080
+        </div>
+
+        <div class="endpoint-test">
+            <strong>Test the fixed endpoint:</strong><br>
+            <code>GET /api-proxy/doctors/{doctorId}/complete</code><br><br>
+            <strong>Example:</strong><br>
+            <code>curl http://localhost:8080/api-proxy/doctors/doctor-3-1761622583127/complete</code>
+        </div>
+    </div>
+
+    <script>
+        // Auto-redirect to normalized explorer after 3 seconds if no interaction
+        let redirectTimer = setTimeout(() => {
+            window.location.href = '/api-explorer-normalized.html';
+        }, 5000);
+
+        // Cancel auto-redirect if user interacts with the page
+        document.addEventListener('click', () => {
+            clearTimeout(redirectTimer);
+        });
+        
+        document.addEventListener('keydown', () => {
+            clearTimeout(redirectTimer);
+        });
+    </script>
+</body>
+</html>

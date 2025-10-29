@@ -5,7 +5,11 @@ import {
   UpdateCommand,
   DeleteCommand
 } from "@aws-sdk/lib-dynamodb";
+import { getTableName } from "../../../shared/config";
 import { getDynamoDBClient } from "./config";
+import { createErrorHandler, withCorsHeaders } from "../../../shared/error-handling";
+import { getReferentialIntegrityService } from "../../../shared/referential-integrity";
+import { createLogger, withLogging, PerformanceMonitor } from "../../../shared/logger";
 import { v4 as uuidv4 } from "uuid";
 import { 
   DoctorProfile, 
@@ -24,32 +28,19 @@ import {
   validateReviewUniqueness,
   validateReviewDuplication
 } from "./validation";
-import { ReferentialIntegrityService } from "./referential-integrity";
-import { ErrorHandler } from "./error-handler";
-import { createLogger, withLogging, PerformanceMonitor } from "../../../shared/logger";
 
-const TABLE = process.env.DOCTOR_PROFILE_TABLE || "DoctorProfileTable";
-
+const SERVICE_NAME = 'doctor-profile';
 const doc = getDynamoDBClient();
-const logger = createLogger(process.env.SERVICE_NAME || 'doctor-profile');
-const referentialIntegrityService = new ReferentialIntegrityService();
-
-// Ensure DynamoDB is using local endpoint in test environment
-if (process.env.DYNAMODB_ENDPOINT) {
-  logger.info("Using local DynamoDB endpoint", { endpoint: process.env.DYNAMODB_ENDPOINT });
-}
+const logger = createLogger(SERVICE_NAME);
+const errorHandler = createErrorHandler(SERVICE_NAME);
+const referentialIntegrityService = getReferentialIntegrityService(SERVICE_NAME);
 
 function jsonResponse(statusCode: number, body: any): APIGatewayProxyResultV2 {
-  return {
+  const response = {
     statusCode,
-    headers: { 
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Headers": "Content-Type,Authorization",
-      "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS"
-    },
     body: JSON.stringify(body)
   };
+  return withCorsHeaders(response);
 }
 
 /**
@@ -63,9 +54,10 @@ function generateTimeAgo(): string {
   return timeOptions[Math.floor(Math.random() * timeOptions.length)];
 }
 
-const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> => {
-  const path = event.rawPath || (event.requestContext as any).http?.path || "/";
-  const method = (event.requestContext as any).http?.method || event.requestContext?.http?.method;
+const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
+  // Handle both API Gateway v1 and v2 event formats
+  const path = event.rawPath || event.path || (event.requestContext as any).http?.path || "/";
+  const method = event.httpMethod || (event.requestContext as any).http?.method || event.requestContext?.http?.method;
   const requestId = (event.requestContext as any).requestId;
   
   const logContext = {
@@ -82,77 +74,10 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
       return jsonResponse(200, { message: "CORS preflight" });
     }
 
-    // Create new doctor profile
-    if (path === "/doctors/profile" && method === "POST") {
-      const monitor = new PerformanceMonitor(logger, 'create_doctor_profile', logContext);
-      
-      const body = event.body ? JSON.parse(event.body) : {};
-      const validationErrors = validateCreateRequest(body);
-      
-      if (validationErrors.length > 0) {
-        logger.logValidationError(validationErrors, logContext);
-        monitor.end(false);
-        return jsonResponse(400, ErrorHandler.handleValidationError(validationErrors, requestId));
-      }
-      
-      const doctorId = body.doctorId;
-      const doctorContext = { ...logContext, doctorId };
-      
-      logger.info('Processing doctor profile creation request', doctorContext);
 
-      // Check if doctor exists in basic info table
-      const doctorExists = await referentialIntegrityService.validateDoctorExists(doctorId);
-      
-      if (!doctorExists) {
-        logger.warn('Doctor profile creation attempt for non-existent doctor', doctorContext);
-        monitor.end(false);
-        return jsonResponse(404, ErrorHandler.handleNotFoundError('Doctor', doctorId, requestId));
-      }
-      
-      // Check for duplicate profile
-      const isDuplicate = await referentialIntegrityService.checkDuplicateProfile(doctorId);
-      
-      if (isDuplicate) {
-        logger.warn('Doctor profile creation attempt for existing profile', doctorContext);
-        monitor.end(false);
-        return jsonResponse(409, ErrorHandler.handleDuplicateError(
-          'Doctor Profile', 
-          'doctorId', 
-          requestId
-        ));
-      }
-      
-      const now = new Date().toISOString();
-      
-      const doctorProfile: DoctorProfile = {
-        doctorId,
-        educationalQualification: body.educationalQualification,
-        specialties: body.specialties,
-        bio: body.bio,
-        profileImagePath: body.profileImagePath,
-        reviews: [], // Start with empty reviews array
-        createdAt: now
-      };
-      
-      const putStart = Date.now();
-      await doc.send(new PutCommand({ TableName: TABLE, Item: doctorProfile }));
-      logger.logDatabaseOperation('put', TABLE, true, Date.now() - putStart, doctorContext);
-      
-      logger.logBusinessLogic('doctor_profile_creation', true, { 
-        specialties: body.specialties,
-        bioLength: body.bio.length 
-      }, doctorContext);
-      monitor.end(true, { doctorId });
-      
-      return jsonResponse(201, { 
-        doctorId, 
-        message: "Doctor profile created successfully",
-        data: doctorProfile
-      });
-    }
 
     // Handle doctor-specific profile routes
-    const doctorIdMatch = path.match(/^\/doctors\/profile\/([^\/]+)$/);
+    const doctorIdMatch = path.match(/^\/doctors\/([^\/]+)\/profile$/);
     if (doctorIdMatch) {
       const doctorId = decodeURIComponent(doctorIdMatch[1]);
       const doctorContext = { ...logContext, doctorId };
@@ -165,19 +90,112 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         
         const dbStart = Date.now();
         const result = await doc.send(new GetCommand({ 
-          TableName: TABLE, 
+          TableName: getTableName('doctorProfile'), 
           Key: { doctorId } 
         }));
-        logger.logDatabaseOperation('get', TABLE, true, Date.now() - dbStart, doctorContext);
+        logger.logDatabaseOperation('get', getTableName('doctorProfile'), true, Date.now() - dbStart, doctorContext);
         
         if (!result.Item) {
           logger.warn('Doctor profile not found', doctorContext);
           monitor.end(false);
-          return jsonResponse(404, ErrorHandler.handleNotFoundError('Doctor Profile', doctorId, requestId));
+          const errorResponse = errorHandler.handleNotFoundError('Doctor Profile', doctorId, requestId, {
+            operation: 'get_doctor_profile',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
         
         monitor.end(true);
-        return jsonResponse(200, result.Item);
+        const successResponse = errorHandler.formatSuccessResponse(result.Item, requestId);
+        return jsonResponse(200, JSON.parse(successResponse.body));
+      }
+
+      // Create new doctor profile
+      if (method === "POST") {
+        const monitor = new PerformanceMonitor(logger, 'create_doctor_profile', doctorContext);
+        
+        const body = event.body ? JSON.parse(event.body) : {};
+        // Add doctorId from URL path to validation data
+        const validationData = { ...body, doctorId };
+        const validationErrors = validateCreateRequest(validationData);
+        
+        if (validationErrors.length > 0) {
+          logger.logValidationError(validationErrors, doctorContext);
+          monitor.end(false);
+          const errorResponse = errorHandler.handleValidationError(validationErrors, requestId, {
+            operation: 'create_doctor_profile',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
+        }
+        
+        logger.info('Processing doctor profile creation request', doctorContext);
+
+        // Check if doctor exists in basic info table
+        const doctorValidation = await referentialIntegrityService.validateDoctorExists(doctorId, doctorContext);
+        
+        if (!doctorValidation.isValid || !doctorValidation.exists) {
+          logger.warn('Doctor profile creation attempt for non-existent doctor', doctorContext);
+          monitor.end(false);
+          const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+            operation: 'create_doctor_profile',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
+        }
+        
+        // Check for duplicate profile using shared service
+        const duplicateCheck = await referentialIntegrityService.checkDuplicateProfile(
+          doctorId,
+          doctorContext
+        );
+        
+        if (duplicateCheck.isDuplicate) {
+          logger.warn('Doctor profile creation attempt for existing profile', doctorContext);
+          monitor.end(false);
+          const errorResponse = errorHandler.handleDuplicateError(
+            'Doctor Profile', 
+            'doctorId', 
+            requestId,
+            {
+              operation: 'create_doctor_profile',
+              ...doctorContext
+            }
+          );
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
+        }
+        
+        const now = new Date().toISOString();
+        
+        const doctorProfile: DoctorProfile = {
+          doctorId,
+          educationalQualification: body.educationalQualification,
+          specialties: body.specialties,
+          bio: body.bio,
+          profileImagePath: body.profileImagePath,
+          reviews: [], // Start with empty reviews array
+          createdAt: now
+        };
+        
+        const putStart = Date.now();
+        await doc.send(new PutCommand({ 
+          TableName: getTableName('doctorProfile'), 
+          Item: doctorProfile 
+        }));
+        logger.logDatabaseOperation('put', getTableName('doctorProfile'), true, Date.now() - putStart, doctorContext);
+        
+        logger.logBusinessLogic('doctor_profile_creation', true, { 
+          specialties: body.specialties,
+          bioLength: body.bio?.length || 0
+        }, doctorContext);
+        monitor.end(true, { doctorId });
+        
+        const successResponse = errorHandler.formatSuccessResponse(
+          doctorProfile,
+          requestId,
+          "Doctor profile created successfully"
+        );
+        return jsonResponse(201, JSON.parse(successResponse.body));
       }
 
       // Update doctor profile
@@ -191,7 +209,11 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         if (validationErrors.length > 0) {
           logger.logValidationError(validationErrors, doctorContext);
           monitor.end(false);
-          return jsonResponse(400, ErrorHandler.handleValidationError(validationErrors, requestId));
+          const errorResponse = errorHandler.handleValidationError(validationErrors, requestId, {
+            operation: 'update_doctor_profile',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
         
         logger.info('Updating doctor profile', { 
@@ -201,14 +223,37 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         
         // Check if profile exists first
         const existingResult = await doc.send(new GetCommand({ 
-          TableName: TABLE, 
+          TableName: getTableName('doctorProfile'), 
           Key: { doctorId } 
         }));
         
         if (!existingResult.Item) {
           logger.warn('Attempted to update non-existent doctor profile', doctorContext);
           monitor.end(false);
-          return jsonResponse(404, ErrorHandler.handleNotFoundError('Doctor Profile', doctorId, requestId));
+          const errorResponse = errorHandler.handleNotFoundError('Doctor Profile', doctorId, requestId, {
+            operation: 'update_doctor_profile',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
+        }
+        
+        // Validate doctor still exists in basic info table
+        const doctorValidation = await referentialIntegrityService.validateDoctorExists(doctorId, doctorContext);
+        
+        if (!doctorValidation.isValid || !doctorValidation.exists) {
+          logger.warn('Attempted to update profile for non-existent doctor', doctorContext);
+          monitor.end(false);
+          const errorResponse = errorHandler.handleReferentialIntegrityError(
+            'Doctor Profile',
+            doctorId,
+            ['doctor_basic_info'],
+            requestId,
+            {
+              operation: 'update_doctor_profile',
+              ...doctorContext
+            }
+          );
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
         
         // Build update expression
@@ -231,7 +276,11 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         if (expressions.length === 0) {
           logger.logValidationError(['no fields to update'], doctorContext);
           monitor.end(false);
-          return jsonResponse(400, { message: "No fields to update" });
+          const errorResponse = errorHandler.handleValidationError(['No fields to update'], requestId, {
+            operation: 'update_doctor_profile',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
         
         // Add updatedAt timestamp
@@ -243,29 +292,32 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         const updateExpr = "SET " + expressions.join(", ");
         
         const dbStart = Date.now();
-        await doc.send(new UpdateCommand({
-          TableName: TABLE,
+        const updateResult = await doc.send(new UpdateCommand({
+          TableName: getTableName('doctorProfile'),
           Key: { doctorId },
           UpdateExpression: updateExpr,
           ExpressionAttributeNames: attrNames,
           ExpressionAttributeValues: attrVals,
           ReturnValues: "ALL_NEW"
         }));
-        logger.logDatabaseOperation('update', TABLE, true, Date.now() - dbStart, doctorContext);
+        logger.logDatabaseOperation('update', getTableName('doctorProfile'), true, Date.now() - dbStart, doctorContext);
         
         logger.logBusinessLogic('doctor_profile_update', true, { 
           fieldsUpdated: Object.keys(body) 
         }, doctorContext);
         monitor.end(true);
         
-        return jsonResponse(200, { 
-          message: "Doctor profile updated successfully" 
-        });
+        const successResponse = errorHandler.formatSuccessResponse(
+          updateResult.Attributes,
+          requestId,
+          "Doctor profile updated successfully"
+        );
+        return jsonResponse(200, JSON.parse(successResponse.body));
       }
     }
 
     // Handle review-specific routes
-    const reviewRouteMatch = path.match(/^\/doctors\/profile\/([^\/]+)\/reviews(?:\/([^\/]+))?$/);
+    const reviewRouteMatch = path.match(/^\/doctors\/([^\/]+)\/profile\/reviews(?:\/([^\/]+))?$/);
     if (reviewRouteMatch) {
       const doctorId = decodeURIComponent(reviewRouteMatch[1]);
       const reviewId = reviewRouteMatch[2] ? decodeURIComponent(reviewRouteMatch[2]) : null;
@@ -281,21 +333,42 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         if (validationErrors.length > 0) {
           logger.logValidationError(validationErrors, doctorContext);
           monitor.end(false);
-          return jsonResponse(400, ErrorHandler.handleValidationError(validationErrors, requestId));
+          const errorResponse = errorHandler.handleValidationError(validationErrors, requestId, {
+            operation: 'add_review',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
         
         logger.info('Adding review to doctor profile', doctorContext);
         
+        // Validate doctor exists first
+        const doctorValidation = await referentialIntegrityService.validateDoctorExists(doctorId, doctorContext);
+        
+        if (!doctorValidation.isValid || !doctorValidation.exists) {
+          logger.warn('Attempted to add review to non-existent doctor', doctorContext);
+          monitor.end(false);
+          const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+            operation: 'add_review',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
+        }
+        
         // Get existing profile
         const existingResult = await doc.send(new GetCommand({ 
-          TableName: TABLE, 
+          TableName: getTableName('doctorProfile'), 
           Key: { doctorId } 
         }));
         
         if (!existingResult.Item) {
           logger.warn('Attempted to add review to non-existent doctor profile', doctorContext);
           monitor.end(false);
-          return jsonResponse(404, ErrorHandler.handleNotFoundError('Doctor Profile', doctorId, requestId));
+          const errorResponse = errorHandler.handleNotFoundError('Doctor Profile', doctorId, requestId, {
+            operation: 'add_review',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
         
         const profile = existingResult.Item as DoctorProfile;
@@ -309,11 +382,16 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
             reviewerName: body.reviewerName 
           });
           monitor.end(false);
-          return jsonResponse(409, ErrorHandler.handleDuplicateError(
+          const errorResponse = errorHandler.handleDuplicateError(
             'Review', 
             'reviewer name', 
-            requestId
-          ));
+            requestId,
+            {
+              operation: 'add_review',
+              ...doctorContext
+            }
+          );
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
         
         const newReviewId = uuidv4();
@@ -333,7 +411,7 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         
         const dbStart = Date.now();
         await doc.send(new UpdateCommand({
-          TableName: TABLE,
+          TableName: getTableName('doctorProfile'),
           Key: { doctorId },
           UpdateExpression: "SET reviews = :reviews, updatedAt = :updatedAt",
           ExpressionAttributeValues: {
@@ -342,7 +420,7 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
           },
           ReturnValues: "ALL_NEW"
         }));
-        logger.logDatabaseOperation('update', TABLE, true, Date.now() - dbStart, doctorContext);
+        logger.logDatabaseOperation('update', getTableName('doctorProfile'), true, Date.now() - dbStart, doctorContext);
         
         logger.logBusinessLogic('review_addition', true, { 
           reviewId: newReviewId,
@@ -351,11 +429,12 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         }, doctorContext);
         monitor.end(true, { reviewId: newReviewId });
         
-        return jsonResponse(201, { 
-          reviewId: newReviewId,
-          message: "Review added successfully",
-          data: newReview
-        });
+        const successResponse = errorHandler.formatSuccessResponse(
+          newReview,
+          requestId,
+          "Review added successfully"
+        );
+        return jsonResponse(201, JSON.parse(successResponse.body));
       }
 
       // Update existing review
@@ -368,21 +447,42 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         if (validationErrors.length > 0) {
           logger.logValidationError(validationErrors, doctorContext);
           monitor.end(false);
-          return jsonResponse(400, ErrorHandler.handleValidationError(validationErrors, requestId));
+          const errorResponse = errorHandler.handleValidationError(validationErrors, requestId, {
+            operation: 'update_review',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
         
         logger.info('Updating review in doctor profile', doctorContext);
         
+        // Validate doctor exists first
+        const doctorValidation = await referentialIntegrityService.validateDoctorExists(doctorId, doctorContext);
+        
+        if (!doctorValidation.isValid || !doctorValidation.exists) {
+          logger.warn('Attempted to update review for non-existent doctor', doctorContext);
+          monitor.end(false);
+          const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+            operation: 'update_review',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
+        }
+        
         // Get existing profile
         const existingResult = await doc.send(new GetCommand({ 
-          TableName: TABLE, 
+          TableName: getTableName('doctorProfile'), 
           Key: { doctorId } 
         }));
         
         if (!existingResult.Item) {
           logger.warn('Attempted to update review in non-existent doctor profile', doctorContext);
           monitor.end(false);
-          return jsonResponse(404, ErrorHandler.handleNotFoundError('Doctor Profile', doctorId, requestId));
+          const errorResponse = errorHandler.handleNotFoundError('Doctor Profile', doctorId, requestId, {
+            operation: 'update_review',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
         
         const profile = existingResult.Item as DoctorProfile;
@@ -394,7 +494,11 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         if (reviewIndex === -1) {
           logger.warn('Attempted to update non-existent review', doctorContext);
           monitor.end(false);
-          return jsonResponse(404, ErrorHandler.handleReviewNotFoundError(reviewId, requestId));
+          const errorResponse = errorHandler.handleNotFoundError('Review', reviewId, requestId, {
+            operation: 'update_review',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
         
         // Check for duplicate reviewer name if being updated
@@ -406,11 +510,16 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
               reviewerName: body.reviewerName 
             });
             monitor.end(false);
-            return jsonResponse(409, ErrorHandler.handleDuplicateError(
+            const errorResponse = errorHandler.handleDuplicateError(
               'Review', 
               'reviewer name', 
-              requestId
-            ));
+              requestId,
+              {
+                operation: 'update_review',
+                ...doctorContext
+              }
+            );
+            return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
           }
         }
         
@@ -429,7 +538,7 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         
         const dbStart = Date.now();
         await doc.send(new UpdateCommand({
-          TableName: TABLE,
+          TableName: getTableName('doctorProfile'),
           Key: { doctorId },
           UpdateExpression: "SET reviews = :reviews, updatedAt = :updatedAt",
           ExpressionAttributeValues: {
@@ -438,17 +547,19 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
           },
           ReturnValues: "ALL_NEW"
         }));
-        logger.logDatabaseOperation('update', TABLE, true, Date.now() - dbStart, doctorContext);
+        logger.logDatabaseOperation('update', getTableName('doctorProfile'), true, Date.now() - dbStart, doctorContext);
         
         logger.logBusinessLogic('review_update', true, { 
           fieldsUpdated: Object.keys(body)
         }, doctorContext);
         monitor.end(true);
         
-        return jsonResponse(200, { 
-          message: "Review updated successfully",
-          data: updatedReview
-        });
+        const successResponse = errorHandler.formatSuccessResponse(
+          updatedReview,
+          requestId,
+          "Review updated successfully"
+        );
+        return jsonResponse(200, JSON.parse(successResponse.body));
       }
 
       // Delete review
@@ -457,16 +568,33 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         
         logger.info('Deleting review from doctor profile', doctorContext);
         
+        // Validate doctor exists first
+        const doctorValidation = await referentialIntegrityService.validateDoctorExists(doctorId, doctorContext);
+        
+        if (!doctorValidation.isValid || !doctorValidation.exists) {
+          logger.warn('Attempted to delete review for non-existent doctor', doctorContext);
+          monitor.end(false);
+          const errorResponse = errorHandler.handleNotFoundError('Doctor', doctorId, requestId, {
+            operation: 'delete_review',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
+        }
+        
         // Get existing profile
         const existingResult = await doc.send(new GetCommand({ 
-          TableName: TABLE, 
+          TableName: getTableName('doctorProfile'), 
           Key: { doctorId } 
         }));
         
         if (!existingResult.Item) {
           logger.warn('Attempted to delete review from non-existent doctor profile', doctorContext);
           monitor.end(false);
-          return jsonResponse(404, ErrorHandler.handleNotFoundError('Doctor Profile', doctorId, requestId));
+          const errorResponse = errorHandler.handleNotFoundError('Doctor Profile', doctorId, requestId, {
+            operation: 'delete_review',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
         
         const profile = existingResult.Item as DoctorProfile;
@@ -478,7 +606,11 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         if (reviewIndex === -1) {
           logger.warn('Attempted to delete non-existent review', doctorContext);
           monitor.end(false);
-          return jsonResponse(404, ErrorHandler.handleReviewNotFoundError(reviewId, requestId));
+          const errorResponse = errorHandler.handleNotFoundError('Review', reviewId, requestId, {
+            operation: 'delete_review',
+            ...doctorContext
+          });
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
         
         // Remove the review
@@ -487,7 +619,7 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
         
         const dbStart = Date.now();
         await doc.send(new UpdateCommand({
-          TableName: TABLE,
+          TableName: getTableName('doctorProfile'),
           Key: { doctorId },
           UpdateExpression: "SET reviews = :reviews, updatedAt = :updatedAt",
           ExpressionAttributeValues: {
@@ -496,25 +628,36 @@ const handlerImpl = async (event: APIGatewayProxyEventV2): Promise<APIGatewayPro
           },
           ReturnValues: "ALL_NEW"
         }));
-        logger.logDatabaseOperation('update', TABLE, true, Date.now() - dbStart, doctorContext);
+        logger.logDatabaseOperation('update', getTableName('doctorProfile'), true, Date.now() - dbStart, doctorContext);
         
         logger.logBusinessLogic('review_deletion', true, { 
           remainingReviews: updatedReviews.length
         }, doctorContext);
         monitor.end(true);
         
-        return jsonResponse(200, { 
-          message: "Review deleted successfully" 
-        });
+        const successResponse = errorHandler.formatSuccessResponse(
+          { remainingReviews: updatedReviews.length },
+          requestId,
+          "Review deleted successfully"
+        );
+        return jsonResponse(200, JSON.parse(successResponse.body));
       }
     }
 
     logger.warn('Route not found', logContext);
-    return jsonResponse(404, { message: "Route not found" });
+    const errorResponse = errorHandler.handleNotFoundError('Route', path, requestId, {
+      operation: 'route_handler',
+      ...logContext
+    });
+    return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
     
   } catch (err: any) {
     logger.error('Unhandled error in handler', logContext, err);
-    return jsonResponse(500, ErrorHandler.handleInternalError(err, requestId));
+    const errorResponse = errorHandler.handleInternalError(requestId, err as Error, {
+      operation: 'handler',
+      ...logContext
+    });
+    return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
   }
 };
 

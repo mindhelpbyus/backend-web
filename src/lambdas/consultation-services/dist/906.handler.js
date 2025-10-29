@@ -2961,8 +2961,8 @@ var emitWarningIfUnsupportedVersion = __webpack_require__(5122);
 var NODE_AUTH_SCHEME_PREFERENCE_OPTIONS = __webpack_require__(4472);
 // EXTERNAL MODULE: ./node_modules/@aws-sdk/core/dist-es/submodules/httpAuthSchemes/aws_sdk/AwsSdkSigV4Signer.js + 4 modules
 var AwsSdkSigV4Signer = __webpack_require__(6228);
-// EXTERNAL MODULE: ./node_modules/@aws-sdk/util-user-agent-node/dist-es/defaultUserAgent.js + 3 modules
-var defaultUserAgent = __webpack_require__(8246);
+// EXTERNAL MODULE: ./node_modules/@aws-sdk/util-user-agent-node/dist-es/defaultUserAgent.js + 2 modules
+var defaultUserAgent = __webpack_require__(7093);
 // EXTERNAL MODULE: ./node_modules/@aws-sdk/util-user-agent-node/dist-es/nodeAppIdConfigOptions.js
 var nodeAppIdConfigOptions = __webpack_require__(9915);
 // EXTERNAL MODULE: ./node_modules/@smithy/config-resolver/dist-es/regionConfig/config.js
@@ -2977,8 +2977,8 @@ var noAuth = __webpack_require__(5536);
 var hash_node_dist_es = __webpack_require__(1701);
 // EXTERNAL MODULE: ./node_modules/@smithy/node-config-provider/dist-es/configLoader.js + 5 modules
 var configLoader = __webpack_require__(4013);
-// EXTERNAL MODULE: ./node_modules/@smithy/node-http-handler/dist-es/node-http-handler.js + 10 modules
-var node_http_handler = __webpack_require__(9637);
+// EXTERNAL MODULE: ./node_modules/@smithy/node-http-handler/dist-es/node-http-handler.js + 9 modules
+var node_http_handler = __webpack_require__(9522);
 // EXTERNAL MODULE: ./node_modules/@smithy/node-http-handler/dist-es/stream-collector/index.js + 1 modules
 var stream_collector = __webpack_require__(5178);
 // EXTERNAL MODULE: ./node_modules/@smithy/util-body-length-node/dist-es/calculateBodyLength.js + 1 modules

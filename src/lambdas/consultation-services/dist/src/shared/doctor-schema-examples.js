@@ -171,9 +171,9 @@ function createDoctorBasicInfoExample() {
         imagePath: 'public/images/doctor-smith.png'
     };
     // Validate the request
-    const validationErrors = (0, index_1.validateDoctorBasicInfoCreate)(createRequest);
-    if (validationErrors.length > 0) {
-        throw new index_1.ValidationError(validationErrors);
+    const validationResult = (0, index_1.validateDoctorBasicInfoCreate)(createRequest);
+    if (!validationResult.isValid) {
+        throw new index_1.ValidationError(validationResult.errors);
     }
     // Create the doctor basic info record
     const doctorBasicInfo = {
@@ -331,9 +331,9 @@ function validationErrorExample() {
             yearsExperience: -1, // Invalid experience (< 0)
             imagePath: 'path/to/image.jpg'
         };
-        const errors = (0, index_1.validateDoctorBasicInfoCreate)(invalidData);
-        if (errors.length > 0) {
-            throw new index_1.ValidationError(errors);
+        const validationResult = (0, index_1.validateDoctorBasicInfoCreate)(invalidData);
+        if (!validationResult.isValid) {
+            throw new index_1.ValidationError(validationResult.errors);
         }
     }
     catch (error) {

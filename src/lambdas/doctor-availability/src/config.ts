@@ -1,28 +1,7 @@
-import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+/**
+ * @deprecated Use shared configuration service instead
+ * This file is kept for backward compatibility but should not be used in new code.
+ * Import from '../../../shared/config' instead.
+ */
 
-let dynamoDBClient: DynamoDBDocumentClient | null = null;
-
-export function getDynamoDBClient(): DynamoDBDocumentClient {
-  if (!dynamoDBClient) {
-    const client = new DynamoDBClient({
-      region: process.env.AWS_REGION || process.env.REGION || "us-east-1",
-      ...(process.env.DYNAMODB_ENDPOINT && {
-        endpoint: process.env.DYNAMODB_ENDPOINT,
-      }),
-    });
-    
-    dynamoDBClient = DynamoDBDocumentClient.from(client, {
-      marshallOptions: {
-        convertEmptyValues: false,
-        removeUndefinedValues: true,
-        convertClassInstanceToMap: false,
-      },
-      unmarshallOptions: {
-        wrapNumbers: false,
-      },
-    });
-  }
-  
-  return dynamoDBClient;
-}
+export { getDynamoDBClient, getTableName, getConfig } from '../../../shared/config';

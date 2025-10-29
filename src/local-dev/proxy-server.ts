@@ -70,6 +70,7 @@ const routeMappings: RouteMapping[] = [
   
   // Doctor Aggregation routes
   { path: '/doctors/aggregated/:doctorId', method: 'GET', lambdaFunction: 'doctor-aggregation', timeout: 30000 },
+  { path: '/doctors/:doctorId/complete', method: 'GET', lambdaFunction: 'doctor-aggregation', timeout: 30000 },
   
   // Legacy routes
   { path: '/doctors', method: 'GET', lambdaFunction: 'doctors', timeout: 30000 },
