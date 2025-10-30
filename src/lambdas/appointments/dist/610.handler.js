@@ -14,8 +14,8 @@ __webpack_require__.d(__webpack_exports__, {
 
 // EXTERNAL MODULE: ./node_modules/@aws-sdk/core/dist-es/submodules/client/setCredentialFeature.js
 var setCredentialFeature = __webpack_require__(244);
-// EXTERNAL MODULE: ./node_modules/@smithy/node-http-handler/dist-es/index.js + 16 modules
-var dist_es = __webpack_require__(3621);
+// EXTERNAL MODULE: ./node_modules/@smithy/node-http-handler/dist-es/index.js + 14 modules
+var dist_es = __webpack_require__(3071);
 // EXTERNAL MODULE: ./node_modules/@smithy/property-provider/dist-es/index.js + 6 modules
 var property_provider_dist_es = __webpack_require__(8112);
 // EXTERNAL MODULE: external "fs/promises"
@@ -69,8 +69,8 @@ const checkUrl = (url, logger) => {
 var protocol_http_dist_es = __webpack_require__(5479);
 // EXTERNAL MODULE: ./node_modules/@smithy/smithy-client/dist-es/index.js + 26 modules
 var smithy_client_dist_es = __webpack_require__(4820);
-// EXTERNAL MODULE: ./node_modules/@smithy/util-stream/dist-es/index.js + 17 modules
-var util_stream_dist_es = __webpack_require__(6728);
+// EXTERNAL MODULE: ./node_modules/@smithy/util-stream/dist-es/index.js + 16 modules
+var util_stream_dist_es = __webpack_require__(9904);
 ;// ./node_modules/@aws-sdk/credential-provider-http/dist-es/fromHttp/requestHelpers.js
 
 

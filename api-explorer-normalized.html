@@ -602,7 +602,61 @@
                                 </div>
                             </div>
                         </div>
-                    </div>  
+                    </div>
+
+                    <div class="api-section">
+                        <h3>📅 Appointments</h3>
+                        <div class="api-item" onclick="selectAPI('createAppointment')">
+                            <div class="api-method post">POST</div>
+                            <div>
+                                <div class="api-path">/appointments</div>
+                                <div class="api-description">Create a new appointment</div>
+                            </div>
+                        </div>
+                        <div class="api-item" onclick="selectAPI('getAppointments')">
+                            <div class="api-method get">GET</div>
+                            <div>
+                                <div class="api-path">/appointments</div>
+                                <div class="api-description">Get all appointments with filters</div>
+                            </div>
+                        </div>
+                        <div class="api-item" onclick="selectAPI('getAppointment')">
+                            <div class="api-method get">GET</div>
+                            <div>
+                                <div class="api-path">/appointments/{appointmentId}</div>
+                                <div class="api-description">Get specific appointment details</div>
+                            </div>
+                        </div>
+                        <div class="api-item" onclick="selectAPI('updateAppointment')">
+                            <div class="api-method put">PUT</div>
+                            <div>
+                                <div class="api-path">/appointments/{appointmentId}</div>
+                                <div class="api-description">Update appointment details</div>
+                            </div>
+                        </div>
+                        <div class="api-item" onclick="selectAPI('cancelAppointment')">
+                            <div class="api-method delete">DELETE</div>
+                            <div>
+                                <div class="api-path">/appointments/{appointmentId}</div>
+                                <div class="api-description">Cancel appointment</div>
+                            </div>
+                        </div>
+                        <div class="api-item" onclick="selectAPI('getPatientAppointments')">
+                            <div class="api-method get">GET</div>
+                            <div>
+                                <div class="api-path">/appointments/patient</div>
+                                <div class="api-description">Get appointments for a specific patient</div>
+                            </div>
+                        </div>
+                        <div class="api-item" onclick="selectAPI('getDoctorAppointments')">
+                            <div class="api-method get">GET</div>
+                            <div>
+                                <div class="api-path">/appointments/doctor</div>
+                                <div class="api-description">Get appointments for a specific doctor</div>
+                            </div>
+                        </div>
+                    </div>
+                  
                   <div class="api-section">
                         <h3>🔄 Aggregated Doctor APIs</h3>
                         <div class="api-item" onclick="selectAPI('getCompleteDoctorProfile')">
@@ -1054,6 +1108,194 @@
                     <button class="btn" onclick="executeAPI('updateDoctorAvailability')">Update Availability</button>
                 </div>
 
+                <!-- Appointment Forms -->
+                <div id="createAppointment-form" class="test-form">
+                    <h2>📅 Create Appointment</h2>
+                    <div class="form-group">
+                        <label for="appointment-patientId">Patient ID</label>
+                        <input type="text" id="appointment-patientId" placeholder="patient-123" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="appointment-doctorId">Doctor ID</label>
+                        <input type="text" id="appointment-doctorId" placeholder="doctor-456" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="appointment-scheduleDate">Schedule Date (ISO)</label>
+                        <input type="datetime-local" id="appointment-scheduleDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="appointment-duration">Duration (minutes)</label>
+                        <input type="number" id="appointment-duration" placeholder="30" min="15" max="180">
+                    </div>
+                    <div class="form-group">
+                        <label for="appointment-videoLink">Video Link</label>
+                        <input type="url" id="appointment-videoLink" placeholder="https://meet.example.com/room123">
+                    </div>
+                    <div class="form-group">
+                        <label for="appointment-paymentAmount">Payment Amount</label>
+                        <input type="number" id="appointment-paymentAmount" placeholder="100.00" min="0" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label for="appointment-notes">Notes</label>
+                        <textarea id="appointment-notes" placeholder="Patient notes or special instructions"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="appointment-symptoms">Symptoms (comma-separated)</label>
+                        <input type="text" id="appointment-symptoms" placeholder="headache, fever, fatigue">
+                    </div>
+                    <button class="btn" onclick="executeAPI('createAppointment')">Create Appointment</button>
+                </div>
+
+                <div id="getAppointments-form" class="test-form">
+                    <h2>📅 Get All Appointments</h2>
+                    <div class="form-group">
+                        <label for="appointments-status">Status Filter</label>
+                        <select id="appointments-status">
+                            <option value="">All Statuses</option>
+                            <option value="scheduled">Scheduled</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="in-progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                            <option value="no-show">No Show</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="appointments-fromDate">From Date</label>
+                        <input type="date" id="appointments-fromDate">
+                    </div>
+                    <div class="form-group">
+                        <label for="appointments-toDate">To Date</label>
+                        <input type="date" id="appointments-toDate">
+                    </div>
+                    <button class="btn" onclick="executeAPI('getAppointments')">Get Appointments</button>
+                </div>
+
+                <div id="getAppointment-form" class="test-form">
+                    <h2>📅 Get Appointment by ID</h2>
+                    <div class="form-group">
+                        <label for="get-appointment-id">Appointment ID</label>
+                        <input type="text" id="get-appointment-id" placeholder="appointment-123" required>
+                    </div>
+                    <button class="btn" onclick="executeAPI('getAppointment')">Get Appointment</button>
+                </div>
+
+                <div id="updateAppointment-form" class="test-form">
+                    <h2>✏️ Update Appointment</h2>
+                    <div class="form-group">
+                        <label for="update-appointment-id">Appointment ID</label>
+                        <input type="text" id="update-appointment-id" placeholder="appointment-123" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="update-appointment-status">Status</label>
+                        <select id="update-appointment-status">
+                            <option value="">Don't change</option>
+                            <option value="scheduled">Scheduled</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="in-progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                            <option value="no-show">No Show</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="update-appointment-scheduleDate">Schedule Date (ISO)</label>
+                        <input type="datetime-local" id="update-appointment-scheduleDate">
+                    </div>
+                    <div class="form-group">
+                        <label for="update-appointment-duration">Duration (minutes)</label>
+                        <input type="number" id="update-appointment-duration" min="15" max="180">
+                    </div>
+                    <div class="form-group">
+                        <label for="update-appointment-rating">Rating (1-5)</label>
+                        <input type="number" id="update-appointment-rating" min="1" max="5">
+                    </div>
+                    <div class="form-group">
+                        <label for="update-appointment-reviewText">Review Text</label>
+                        <textarea id="update-appointment-reviewText" placeholder="Patient review of the appointment"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="update-appointment-diagnosis">Diagnosis</label>
+                        <textarea id="update-appointment-diagnosis" placeholder="Doctor's diagnosis"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="update-appointment-prescription">Prescription</label>
+                        <textarea id="update-appointment-prescription" placeholder="Prescribed medications or treatments"></textarea>
+                    </div>
+                    <button class="btn" onclick="executeAPI('updateAppointment')">Update Appointment</button>
+                </div>
+
+                <div id="cancelAppointment-form" class="test-form">
+                    <h2>🗑️ Cancel Appointment</h2>
+                    <div class="form-group">
+                        <label for="cancel-appointment-id">Appointment ID</label>
+                        <input type="text" id="cancel-appointment-id" placeholder="appointment-123" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="cancel-patient-id">Patient ID (for authorization)</label>
+                        <input type="text" id="cancel-patient-id" placeholder="patient-123" required>
+                    </div>
+                    <button class="btn" onclick="executeAPI('cancelAppointment')">Cancel Appointment</button>
+                </div>
+
+                <div id="getPatientAppointments-form" class="test-form">
+                    <h2>📅 Get Patient Appointments</h2>
+                    <div class="form-group">
+                        <label for="patient-appointments-patientId">Patient ID</label>
+                        <input type="text" id="patient-appointments-patientId" placeholder="patient-123" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="patient-appointments-status">Status Filter</label>
+                        <select id="patient-appointments-status">
+                            <option value="">All Statuses</option>
+                            <option value="scheduled">Scheduled</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="in-progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                            <option value="no-show">No Show</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="patient-appointments-fromDate">From Date</label>
+                        <input type="date" id="patient-appointments-fromDate">
+                    </div>
+                    <div class="form-group">
+                        <label for="patient-appointments-toDate">To Date</label>
+                        <input type="date" id="patient-appointments-toDate">
+                    </div>
+                    <button class="btn" onclick="executeAPI('getPatientAppointments')">Get Patient Appointments</button>
+                </div>
+
+                <div id="getDoctorAppointments-form" class="test-form">
+                    <h2>📅 Get Doctor Appointments</h2>
+                    <div class="form-group">
+                        <label for="doctor-appointments-doctorId">Doctor ID</label>
+                        <input type="text" id="doctor-appointments-doctorId" placeholder="doctor-456" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="doctor-appointments-status">Status Filter</label>
+                        <select id="doctor-appointments-status">
+                            <option value="">All Statuses</option>
+                            <option value="scheduled">Scheduled</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="in-progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                            <option value="no-show">No Show</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="doctor-appointments-fromDate">From Date</label>
+                        <input type="date" id="doctor-appointments-fromDate">
+                    </div>
+                    <div class="form-group">
+                        <label for="doctor-appointments-toDate">To Date</label>
+                        <input type="date" id="doctor-appointments-toDate">
+                    </div>
+                    <button class="btn" onclick="executeAPI('getDoctorAppointments')">Get Doctor Appointments</button>
+                </div>
+
                 <!-- Aggregated Doctor Forms -->
                 <div id="getCompleteDoctorProfile-form" class="test-form">
                     <h2>🔄 Get Complete Doctor Profile</h2>
@@ -1356,6 +1598,29 @@
                         break;
                     case 'searchDoctors':
                         response = await handleSearchDoctors();
+                        break;
+                    
+                    // Appointment APIs
+                    case 'createAppointment':
+                        response = await handleCreateAppointment();
+                        break;
+                    case 'getAppointments':
+                        response = await handleGetAppointments();
+                        break;
+                    case 'getAppointment':
+                        response = await handleGetAppointment();
+                        break;
+                    case 'updateAppointment':
+                        response = await handleUpdateAppointment();
+                        break;
+                    case 'cancelAppointment':
+                        response = await handleCancelAppointment();
+                        break;
+                    case 'getPatientAppointments':
+                        response = await handleGetPatientAppointments();
+                        break;
+                    case 'getDoctorAppointments':
+                        response = await handleGetDoctorAppointments();
                         break;
                     
                     default:
@@ -1732,6 +1997,130 @@
 
             const queryString = queryParams.length > 0 ? '?' + queryParams.join('&') : '';
             return await callAPI('GET', `/doctors/search${queryString}`);
+        }
+
+        // Appointment Handlers
+        async function handleCreateAppointment() {
+            const patientId = document.getElementById('appointment-patientId').value;
+            const doctorId = document.getElementById('appointment-doctorId').value;
+            const scheduleDate = document.getElementById('appointment-scheduleDate').value;
+            const duration = document.getElementById('appointment-duration').value;
+            const videoLink = document.getElementById('appointment-videoLink').value;
+            const paymentAmount = document.getElementById('appointment-paymentAmount').value;
+            const notes = document.getElementById('appointment-notes').value;
+            const symptomsInput = document.getElementById('appointment-symptoms').value;
+
+            if (!patientId) throw new Error('Patient ID is required');
+            if (!doctorId) throw new Error('Doctor ID is required');
+            if (!scheduleDate) throw new Error('Schedule date is required');
+
+            const appointmentData = {
+                patientId,
+                doctorId,
+                scheduleDate: new Date(scheduleDate).toISOString()
+            };
+
+            if (duration) appointmentData.duration = parseInt(duration);
+            if (videoLink) appointmentData.videoLink = videoLink;
+            if (paymentAmount) appointmentData.paymentAmount = parseFloat(paymentAmount);
+            if (notes) appointmentData.notes = notes;
+            if (symptomsInput) {
+                appointmentData.symptoms = symptomsInput.split(',').map(s => s.trim()).filter(s => s);
+            }
+
+            return await callAPI('POST', '/appointments', appointmentData);
+        }
+
+        async function handleGetAppointments() {
+            const status = document.getElementById('appointments-status').value;
+            const fromDate = document.getElementById('appointments-fromDate').value;
+            const toDate = document.getElementById('appointments-toDate').value;
+
+            let queryParams = [];
+            if (status) queryParams.push(`status=${encodeURIComponent(status)}`);
+            if (fromDate) queryParams.push(`fromDate=${encodeURIComponent(fromDate)}`);
+            if (toDate) queryParams.push(`toDate=${encodeURIComponent(toDate)}`);
+
+            const queryString = queryParams.length > 0 ? '?' + queryParams.join('&') : '';
+            return await callAPI('GET', `/appointments${queryString}`);
+        }
+
+        async function handleGetAppointment() {
+            const appointmentId = document.getElementById('get-appointment-id').value;
+            if (!appointmentId) throw new Error('Appointment ID is required');
+            return await callAPI('GET', `/appointments/${appointmentId}`);
+        }
+
+        async function handleUpdateAppointment() {
+            const appointmentId = document.getElementById('update-appointment-id').value;
+            if (!appointmentId) throw new Error('Appointment ID is required');
+
+            const status = document.getElementById('update-appointment-status').value;
+            const scheduleDate = document.getElementById('update-appointment-scheduleDate').value;
+            const duration = document.getElementById('update-appointment-duration').value;
+            const rating = document.getElementById('update-appointment-rating').value;
+            const reviewText = document.getElementById('update-appointment-reviewText').value;
+            const diagnosis = document.getElementById('update-appointment-diagnosis').value;
+            const prescription = document.getElementById('update-appointment-prescription').value;
+
+            const updateData = {};
+            if (status) updateData.appointmentStatus = status;
+            if (scheduleDate) updateData.scheduleDate = new Date(scheduleDate).toISOString();
+            if (duration) updateData.duration = parseInt(duration);
+            if (rating) updateData.rating = parseInt(rating);
+            if (reviewText) updateData.reviewText = reviewText;
+            if (diagnosis) updateData.diagnosis = diagnosis;
+            if (prescription) updateData.prescription = prescription;
+
+            if (Object.keys(updateData).length === 0) {
+                throw new Error('At least one field must be provided for update');
+            }
+
+            return await callAPI('PUT', `/appointments/${appointmentId}`, updateData);
+        }
+
+        async function handleCancelAppointment() {
+            const appointmentId = document.getElementById('cancel-appointment-id').value;
+            const patientId = document.getElementById('cancel-patient-id').value;
+
+            if (!appointmentId) throw new Error('Appointment ID is required');
+            if (!patientId) throw new Error('Patient ID is required for authorization');
+
+            return await callAPI('DELETE', `/appointments/${appointmentId}?patientId=${encodeURIComponent(patientId)}`);
+        }
+
+        async function handleGetPatientAppointments() {
+            const patientId = document.getElementById('patient-appointments-patientId').value;
+            if (!patientId) throw new Error('Patient ID is required');
+
+            const status = document.getElementById('patient-appointments-status').value;
+            const fromDate = document.getElementById('patient-appointments-fromDate').value;
+            const toDate = document.getElementById('patient-appointments-toDate').value;
+
+            let queryParams = [`patientId=${encodeURIComponent(patientId)}`];
+            if (status) queryParams.push(`status=${encodeURIComponent(status)}`);
+            if (fromDate) queryParams.push(`fromDate=${encodeURIComponent(fromDate)}`);
+            if (toDate) queryParams.push(`toDate=${encodeURIComponent(toDate)}`);
+
+            const queryString = '?' + queryParams.join('&');
+            return await callAPI('GET', `/appointments/patient${queryString}`);
+        }
+
+        async function handleGetDoctorAppointments() {
+            const doctorId = document.getElementById('doctor-appointments-doctorId').value;
+            if (!doctorId) throw new Error('Doctor ID is required');
+
+            const status = document.getElementById('doctor-appointments-status').value;
+            const fromDate = document.getElementById('doctor-appointments-fromDate').value;
+            const toDate = document.getElementById('doctor-appointments-toDate').value;
+
+            let queryParams = [`doctorId=${encodeURIComponent(doctorId)}`];
+            if (status) queryParams.push(`status=${encodeURIComponent(status)}`);
+            if (fromDate) queryParams.push(`fromDate=${encodeURIComponent(fromDate)}`);
+            if (toDate) queryParams.push(`toDate=${encodeURIComponent(toDate)}`);
+
+            const queryString = '?' + queryParams.join('&');
+            return await callAPI('GET', `/appointments/doctor${queryString}`);
         }
 
         // Generic API call function

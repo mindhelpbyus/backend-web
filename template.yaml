@@ -406,12 +406,51 @@ Resources:
         Variables:
           SERVICE_NAME: appointments
       Events:
-        AppointmentsApi:
+        # Main appointments endpoints
+        GetAppointments:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /appointments/{proxy+}
-            Method: ANY
+            Path: /appointments
+            Method: GET
+        CreateAppointment:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /appointments
+            Method: POST
+        GetAppointmentById:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /appointments/{appointmentId}
+            Method: GET
+        UpdateAppointment:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /appointments/{appointmentId}
+            Method: PUT
+        CancelAppointment:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /appointments/{appointmentId}
+            Method: DELETE
+        # Patient-specific appointments
+        GetPatientAppointments:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /appointments/patient
+            Method: GET
+        # Doctor-specific appointments
+        GetDoctorAppointments:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /appointments/doctor
+            Method: GET
 
   # Chatbot Functions
   ChatbotFunction:

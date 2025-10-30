@@ -456,14 +456,14 @@ const package_namespaceObject = {"rE":"3.872.0"};
 var emitWarningIfUnsupportedVersion = __webpack_require__(5122);
 // EXTERNAL MODULE: ./node_modules/@aws-sdk/core/dist-es/submodules/httpAuthSchemes/aws_sdk/NODE_AUTH_SCHEME_PREFERENCE_OPTIONS.js + 2 modules
 var NODE_AUTH_SCHEME_PREFERENCE_OPTIONS = __webpack_require__(4472);
-// EXTERNAL MODULE: ./node_modules/@aws-sdk/util-user-agent-node/dist-es/index.js + 5 modules
-var util_user_agent_node_dist_es = __webpack_require__(3410);
+// EXTERNAL MODULE: ./node_modules/@aws-sdk/util-user-agent-node/dist-es/index.js + 4 modules
+var util_user_agent_node_dist_es = __webpack_require__(5095);
 // EXTERNAL MODULE: ./node_modules/@smithy/hash-node/dist-es/index.js
 var hash_node_dist_es = __webpack_require__(1701);
 // EXTERNAL MODULE: ./node_modules/@smithy/node-config-provider/dist-es/index.js + 5 modules
 var node_config_provider_dist_es = __webpack_require__(9987);
-// EXTERNAL MODULE: ./node_modules/@smithy/node-http-handler/dist-es/index.js + 16 modules
-var node_http_handler_dist_es = __webpack_require__(3621);
+// EXTERNAL MODULE: ./node_modules/@smithy/node-http-handler/dist-es/index.js + 14 modules
+var node_http_handler_dist_es = __webpack_require__(3071);
 // EXTERNAL MODULE: ./node_modules/@smithy/util-body-length-node/dist-es/index.js + 1 modules
 var util_body_length_node_dist_es = __webpack_require__(7809);
 // EXTERNAL MODULE: ./node_modules/@smithy/util-retry/dist-es/index.js + 8 modules
@@ -596,7 +596,7 @@ const runtimeConfig_getRuntimeConfig = (config) => {
 };
 
 // EXTERNAL MODULE: ./node_modules/@aws-sdk/region-config-resolver/dist-es/index.js + 3 modules
-var region_config_resolver_dist_es = __webpack_require__(6928);
+var region_config_resolver_dist_es = __webpack_require__(4547);
 // EXTERNAL MODULE: ./node_modules/@smithy/protocol-http/dist-es/index.js + 5 modules
 var protocol_http_dist_es = __webpack_require__(5479);
 ;// ./node_modules/@aws-sdk/client-sso/dist-es/auth/httpAuthExtensionConfiguration.js
