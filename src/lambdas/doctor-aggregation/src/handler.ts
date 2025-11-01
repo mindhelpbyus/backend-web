@@ -48,6 +48,11 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       if (method === 'GET') {
         return await handleGetAggregatedDoctorProfile(pathParameters as Record<string, string>, queryStringParameters as Record<string, string>, requestId, logContext);
       }
+    } else if (path?.includes('/doctors/search')) {
+      // GET /doctors/search - Search doctors endpoint
+      if (method === 'GET') {
+        return await handleSearchDoctors(queryStringParameters as Record<string, string>, requestId, logContext);
+      }
     } else if (path?.includes('/doctors/aggregated/batch')) {
       // POST /doctors/aggregated/batch - Batch aggregation endpoint
       if (method === 'POST') {
@@ -460,6 +465,60 @@ async function handleCacheCleanup(requestId: string, logContext: any): Promise<A
     logger.error('Error in handleCacheCleanup', logContext, error);
     const response = errorHandler.handleInternalError(requestId, error, {
       operation: 'cache_cleanup',
+      ...logContext
+    });
+    return withCorsHeaders(response);
+  }
+}
+
+/**
+ * Handle GET /doctors/search - Search doctors endpoint
+ */
+async function handleSearchDoctors(
+  queryStringParameters: Record<string, string> | undefined,
+  requestId: string,
+  logContext: any
+): Promise<APIGatewayProxyResultV2> {
+  const monitor = new EnhancedPerformanceMonitor(logger, 'search_doctors', logContext);
+  
+  try {
+    logger.logBusinessEvent('doctor_search_started', true, { 
+      queryParams: queryStringParameters 
+    }, logContext);
+    
+    // Parse search parameters
+    const searchParams = {
+      specialty: queryStringParameters?.specialty,
+      location: queryStringParameters?.location,
+      minRating: queryStringParameters?.minRating ? parseFloat(queryStringParameters.minRating) : undefined,
+      maxPrice: queryStringParameters?.maxPrice ? parseInt(queryStringParameters.maxPrice) : undefined,
+      serviceType: queryStringParameters?.serviceType,
+      availableDate: queryStringParameters?.availableDate,
+      limit: queryStringParameters?.limit ? parseInt(queryStringParameters.limit) : 20
+    };
+
+    // Use the aggregation service to search doctors
+    const searchResults = await aggregationService.searchDoctors(searchParams, logContext);
+
+    logger.logBusinessEvent('doctor_search', true, { 
+      resultCount: searchResults.length,
+      searchParams 
+    }, logContext);
+    monitor.end(true, { resultCount: searchResults.length });
+
+    const response = errorHandler.formatSuccessResponse({
+      doctors: searchResults,
+      count: searchResults.length,
+      searchParams,
+      timestamp: new Date().toISOString()
+    }, requestId);
+    return withCorsHeaders(response);
+
+  } catch (error: any) {
+    monitor.endWithError(error);
+    logger.error('Error in handleSearchDoctors', logContext, error);
+    const response = errorHandler.handleInternalError(requestId, error, {
+      operation: 'search_doctors',
       ...logContext
     });
     return withCorsHeaders(response);

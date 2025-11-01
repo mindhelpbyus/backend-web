@@ -6,14 +6,16 @@ exports.modules = {
 /***/ 9567:
 /***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
+// ESM COMPAT FLAG
+__webpack_require__.r(__webpack_exports__);
 
 // EXPORTS
 __webpack_require__.d(__webpack_exports__, {
   fromProcess: () => (/* reexport */ fromProcess)
 });
 
-// EXTERNAL MODULE: ../../../node_modules/@smithy/shared-ini-file-loader/dist-es/index.js + 14 modules
-var dist_es = __webpack_require__(1312);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/shared-ini-file-loader/dist-es/index.js + 15 modules
+var dist_es = __webpack_require__(6222);
 // EXTERNAL MODULE: ../../../node_modules/@smithy/property-provider/dist-es/index.js + 6 modules
 var property_provider_dist_es = __webpack_require__(4886);
 // EXTERNAL MODULE: external "child_process"

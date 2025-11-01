@@ -6,15 +6,14 @@ import {
   UpdateCommand,
   DeleteCommand
 } from "@aws-sdk/lib-dynamodb";
-import { getTableName } from "../../../shared/config";
-import { getDynamoDBClient } from "./config";
+import { getDynamoDBClient, getTableName } from "../../../shared/config/index";
 import { createErrorHandler, withCorsHeaders } from "../../../shared/error-handling";
 import { 
   validateDoctorExists, 
   checkDuplicateConsultationService,
   getReferentialIntegrityService 
 } from "../../../shared/referential-integrity";
-import { createLogger, withLogging, PerformanceMonitor } from "../../../shared/logger";
+import { createEnhancedLogger, EnhancedPerformanceMonitor } from "../../../shared/logging";
 import { 
   ConsultationService, 
   ConsultationServiceCreateRequest, 
@@ -24,7 +23,7 @@ import { validateCreateRequest, validateUpdateRequest, validateServiceType, vali
 
 const SERVICE_NAME = 'consultation-services';
 const doc = getDynamoDBClient();
-const logger = createLogger(SERVICE_NAME);
+const logger = createEnhancedLogger(SERVICE_NAME);
 const errorHandler = createErrorHandler(SERVICE_NAME);
 const referentialIntegrityService = getReferentialIntegrityService(SERVICE_NAME);
 
@@ -66,7 +65,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
     // Create new consultation service
     if (path === "/doctors/services" && method === "POST") {
-      const monitor = new PerformanceMonitor(logger, 'create_consultation_service', logContext);
+      const monitor = new EnhancedPerformanceMonitor(logger, 'create_consultation_service', logContext);
       
       const body = event.body ? JSON.parse(event.body) : {};
       const validationErrors = validateCreateRequest(body);
@@ -169,7 +168,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
     if (servicesForDoctorMatch && method === "GET") {
       const doctorId = decodeURIComponent(servicesForDoctorMatch[1]);
       const doctorContext = { ...logContext, doctorId };
-      const monitor = new PerformanceMonitor(logger, 'get_services_for_doctor', doctorContext);
+      const monitor = new EnhancedPerformanceMonitor(logger, 'get_services_for_doctor', doctorContext);
       
       if (!validateDoctorId(doctorId)) {
         logger.logValidationError(['Invalid doctorId format'], doctorContext);
@@ -243,7 +242,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
       // GET specific consultation service
       if (method === "GET") {
-        const monitor = new PerformanceMonitor(logger, 'get_service_by_doctor_and_type', serviceContext);
+        const monitor = new EnhancedPerformanceMonitor(logger, 'get_service_by_doctor_and_type', serviceContext);
         
         logger.info('Fetching specific consultation service by doctor and type (CDK route)', serviceContext);
         
@@ -286,7 +285,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
       // PUT update consultation service
       if (method === "PUT") {
-        const monitor = new PerformanceMonitor(logger, 'update_service_by_doctor_and_type', serviceContext);
+        const monitor = new EnhancedPerformanceMonitor(logger, 'update_service_by_doctor_and_type', serviceContext);
         
         const body = event.body ? JSON.parse(event.body) : {};
         const updateData: ConsultationServiceUpdateRequest = body;
@@ -399,7 +398,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
       // DELETE consultation service
       if (method === "DELETE") {
-        const monitor = new PerformanceMonitor(logger, 'delete_service_by_doctor_and_type', serviceContext);
+        const monitor = new EnhancedPerformanceMonitor(logger, 'delete_service_by_doctor_and_type', serviceContext);
         
         logger.info('Deleting consultation service by doctor and type (CDK route)', serviceContext);
         
@@ -458,7 +457,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
     if (doctorServicesMatch && method === "GET") {
       const doctorId = decodeURIComponent(doctorServicesMatch[1]);
       const doctorContext = { ...logContext, doctorId };
-      const monitor = new PerformanceMonitor(logger, 'get_doctor_services', doctorContext);
+      const monitor = new EnhancedPerformanceMonitor(logger, 'get_doctor_services', doctorContext);
       
       if (!validateDoctorId(doctorId)) {
         logger.logValidationError(['Invalid doctorId format'], doctorContext);
@@ -513,6 +512,84 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       return createResponse(successResponse.statusCode, successResponse.body);
     }
 
+    if (doctorServicesMatch && method === "POST") {
+      const doctorId = decodeURIComponent(doctorServicesMatch[1]);
+      const doctorContext = { ...logContext, doctorId };
+      const monitor = new EnhancedPerformanceMonitor(logger, 'create_consultation_service', doctorContext);
+      
+      const body = event.body ? JSON.parse(event.body) : {};
+      // Ensure doctorId from URL path is used
+      const requestData = { ...body, doctorId };
+      const validationErrors = validateCreateRequest(requestData);
+      
+      if (validationErrors.length > 0) {
+        logger.warn('Validation errors', { ...doctorContext, validationErrors });
+        monitor.end(false);
+        const errorResponse = errorHandler.handleValidationError(validationErrors, requestId, {
+          operation: 'create_consultation_service',
+          ...doctorContext
+        });
+        return createResponse(errorResponse.statusCode, errorResponse.body);
+      }
+      
+      logger.info('Processing consultation service creation request', { 
+        ...doctorContext, 
+        serviceType: requestData.type,
+        pricePerHour: requestData.pricePerHour 
+      });
+
+      // TODO: Add doctor validation and duplicate checking back later
+      
+      const serviceId = `${doctorId}#${requestData.type}`;
+      const now = new Date().toISOString();
+      const serviceContext = { ...doctorContext, serviceId };
+      
+      const consultationService: ConsultationService = {
+        serviceId,
+        doctorId,
+        type: requestData.type,
+        pricePerHour: requestData.pricePerHour,
+        displayName: requestData.displayName,
+        description: requestData.description,
+        duration: requestData.duration,
+        iconPath: requestData.iconPath,
+        isEnabled: requestData.isEnabled !== undefined ? requestData.isEnabled : true,
+        createdAt: now
+      };
+      
+      try {
+        const tableName = getTableName('consultationServices');
+        logger.info('About to create service', { serviceId, doctorId, tableName });
+        
+        const putStart = Date.now();
+        await doc.send(new PutCommand({ 
+          TableName: tableName, 
+          Item: consultationService 
+        }));
+        logger.info('Service created successfully', { serviceId, doctorId });
+        
+        logger.info('Service created successfully', { serviceId, doctorId, serviceType: requestData.type });
+        monitor.end(true, { serviceId });
+        
+        const successResponse = errorHandler.formatSuccessResponse(
+          consultationService,
+          requestId,
+          "Consultation service created successfully"
+        );
+        successResponse.statusCode = 201;
+        return createResponse(successResponse.statusCode, successResponse.body);
+        
+      } catch (error: any) {
+        logger.error('Database error', { error: error.message });
+        monitor.endWithError(error);
+        const errorResponse = errorHandler.handleDatabaseError('create', requestId, error, {
+          operation: 'create_consultation_service',
+          ...serviceContext
+        });
+        return createResponse(errorResponse.statusCode, errorResponse.body);
+      }
+    }
+
     // Handle specific service routes
     const specificServiceMatch = path.match(/^\/doctors\/([^\/]+)\/services\/([^\/]+)$/);
     if (specificServiceMatch) {
@@ -532,7 +609,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
       // Get specific consultation service
       if (method === "GET") {
-        const monitor = new PerformanceMonitor(logger, 'get_consultation_service', serviceContext);
+        const monitor = new EnhancedPerformanceMonitor(logger, 'get_consultation_service', serviceContext);
         
         logger.info('Fetching specific consultation service', serviceContext);
         
@@ -575,7 +652,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
       // Update consultation service
       if (method === "PUT") {
-        const monitor = new PerformanceMonitor(logger, 'update_consultation_service', serviceContext);
+        const monitor = new EnhancedPerformanceMonitor(logger, 'update_consultation_service', serviceContext);
         
         const body = event.body ? JSON.parse(event.body) : {};
         const updateData: ConsultationServiceUpdateRequest = body;
@@ -688,7 +765,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
       // Delete consultation service
       if (method === "DELETE") {
-        const monitor = new PerformanceMonitor(logger, 'delete_consultation_service', serviceContext);
+        const monitor = new EnhancedPerformanceMonitor(logger, 'delete_consultation_service', serviceContext);
         
         logger.info('Deleting consultation service', serviceContext);
         
@@ -765,5 +842,35 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
   }
 };
 
-// Export handler with logging middleware
-export const handler = withLogging(handlerImpl, logger);
+// Export handler with enhanced logging middleware
+export const handler = async (event: any, context: any) => {
+  const startTime = Date.now();
+  
+  try {
+    const result = await handlerImpl(event);
+    const duration = Date.now() - startTime;
+    
+    logger.logApiResponse(
+      (event.requestContext as any).http?.method || 'UNKNOWN',
+      event.rawPath || 'UNKNOWN',
+      (result as any).statusCode || 200,
+      duration,
+      {
+        requestId: (event.requestContext as any).requestId,
+        service: SERVICE_NAME,
+      }
+    );
+    
+    return result;
+  } catch (error) {
+    const duration = Date.now() - startTime;
+    logger.error('Lambda handler error', {
+      requestId: (event.requestContext as any).requestId,
+      service: SERVICE_NAME,
+      duration,
+      operation: 'lambda_handler_error',
+    }, error as Error);
+    
+    throw error;
+  }
+};

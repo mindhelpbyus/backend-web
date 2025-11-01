@@ -68,6 +68,8 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
     ip: event.requestContext?.http?.sourceIp
   };
 
+
+
   try {
     // Handle CORS preflight requests
     if (method === "OPTIONS") {

@@ -13,6 +13,22 @@ export declare class DoctorAggregationService {
      */
     getMultipleCompleteDoctorProfiles(doctorIds: string[], options?: AggregationOptions): Promise<AggregationResult<CompleteDoctorProfile[]>>;
     /**
+     * Search doctors based on various criteria
+     */
+    searchDoctors(searchParams: {
+        specialty?: string;
+        location?: string;
+        minRating?: number;
+        maxPrice?: number;
+        serviceType?: string;
+        availableDate?: string;
+        limit?: number;
+    }, logContext: any): Promise<CompleteDoctorProfile[]>;
+    /**
+     * Apply limit and sort results by rating
+     */
+    private applyLimitAndSort;
+    /**
      * Transform complete doctor profile to legacy format for backward compatibility
      */
     transformToLegacyFormat(completeProfile: CompleteDoctorProfile): LegacyDoctor;

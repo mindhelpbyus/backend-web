@@ -6,13 +6,14 @@ exports.modules = {
 /***/ 5337:
 /***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
+// ESM COMPAT FLAG
+__webpack_require__.r(__webpack_exports__);
 
 // EXPORTS
 __webpack_require__.d(__webpack_exports__, {
-  fromTokenFile: () => (/* reexport */ fromTokenFile)
+  fromTokenFile: () => (/* reexport */ fromTokenFile),
+  fromWebToken: () => (/* reexport */ fromWebToken)
 });
-
-// UNUSED EXPORTS: fromWebToken
 
 // EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/client/setCredentialFeature.js
 var setCredentialFeature = __webpack_require__(682);

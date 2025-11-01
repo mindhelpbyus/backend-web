@@ -14,8 +14,8 @@ __webpack_require__.d(__webpack_exports__, {
 
 // EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/client/setCredentialFeature.js
 var setCredentialFeature = __webpack_require__(682);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/index.js + 15 modules
-var dist_es = __webpack_require__(6555);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/index.js + 16 modules
+var dist_es = __webpack_require__(471);
 // EXTERNAL MODULE: ../../../node_modules/@smithy/property-provider/dist-es/index.js + 6 modules
 var property_provider_dist_es = __webpack_require__(4886);
 // EXTERNAL MODULE: external "fs/promises"

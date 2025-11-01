@@ -2,21 +2,20 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handler = void 0;
 const lib_dynamodb_1 = require("@aws-sdk/lib-dynamodb");
-const config_1 = require("../../../shared/config");
-const config_2 = require("./config");
+const index_1 = require("../../../shared/config/index");
 const error_handling_1 = require("../../../shared/error-handling");
 const referential_integrity_1 = require("../../../shared/referential-integrity");
-const logger_1 = require("../../../shared/logger");
+const logging_1 = require("../../../shared/logging");
 const validation_1 = require("./validation");
 const SERVICE_NAME = 'consultation-services';
-const doc = (0, config_2.getDynamoDBClient)();
-const logger = (0, logger_1.createLogger)(SERVICE_NAME);
+const doc = (0, index_1.getDynamoDBClient)();
+const logger = (0, logging_1.createEnhancedLogger)(SERVICE_NAME);
 const errorHandler = (0, error_handling_1.createErrorHandler)(SERVICE_NAME);
 const referentialIntegrityService = (0, referential_integrity_1.getReferentialIntegrityService)(SERVICE_NAME);
 // Log configuration for debugging
 logger.info("Consultation services handler initialized", {
     service: SERVICE_NAME,
-    tableName: (0, config_1.getTableName)('consultationServices'),
+    tableName: (0, index_1.getTableName)('consultationServices'),
     isLocal: process.env.DYNAMODB_ENDPOINT ? true : false
 });
 function createResponse(statusCode, body) {
@@ -46,7 +45,7 @@ const handlerImpl = async (event) => {
         }
         // Create new consultation service
         if (path === "/doctors/services" && method === "POST") {
-            const monitor = new logger_1.PerformanceMonitor(logger, 'create_consultation_service', logContext);
+            const monitor = new logging_1.EnhancedPerformanceMonitor(logger, 'create_consultation_service', logContext);
             const body = event.body ? JSON.parse(event.body) : {};
             const validationErrors = (0, validation_1.validateCreateRequest)(body);
             if (validationErrors.length > 0) {
@@ -110,10 +109,10 @@ const handlerImpl = async (event) => {
             };
             const putStart = Date.now();
             await doc.send(new lib_dynamodb_1.PutCommand({
-                TableName: (0, config_1.getTableName)('consultationServices'),
+                TableName: (0, index_1.getTableName)('consultationServices'),
                 Item: consultationService
             }));
-            logger.logDatabaseOperation('put', (0, config_1.getTableName)('consultationServices'), true, Date.now() - putStart, serviceContext);
+            logger.logDatabaseOperation('put', (0, index_1.getTableName)('consultationServices'), true, Date.now() - putStart, serviceContext);
             logger.logBusinessLogic('consultation_service_creation', true, {
                 serviceId,
                 doctorId: body.doctorId,
@@ -128,7 +127,7 @@ const handlerImpl = async (event) => {
         if (servicesForDoctorMatch && method === "GET") {
             const doctorId = decodeURIComponent(servicesForDoctorMatch[1]);
             const doctorContext = { ...logContext, doctorId };
-            const monitor = new logger_1.PerformanceMonitor(logger, 'get_services_for_doctor', doctorContext);
+            const monitor = new logging_1.EnhancedPerformanceMonitor(logger, 'get_services_for_doctor', doctorContext);
             if (!(0, validation_1.validateDoctorId)(doctorId)) {
                 logger.logValidationError(['Invalid doctorId format'], doctorContext);
                 monitor.end(false);
@@ -156,13 +155,13 @@ const handlerImpl = async (event) => {
             // Use scan with filter to get all services for this doctor
             const queryStart = Date.now();
             const result = await doc.send(new lib_dynamodb_1.ScanCommand({
-                TableName: (0, config_1.getTableName)('consultationServices'),
+                TableName: (0, index_1.getTableName)('consultationServices'),
                 FilterExpression: "doctorId = :doctorId",
                 ExpressionAttributeValues: {
                     ":doctorId": doctorId
                 }
             }));
-            logger.logDatabaseOperation('scan', (0, config_1.getTableName)('consultationServices'), true, Date.now() - queryStart, {
+            logger.logDatabaseOperation('scan', (0, index_1.getTableName)('consultationServices'), true, Date.now() - queryStart, {
                 ...doctorContext,
                 itemCount: result.Items?.length
             });
@@ -192,7 +191,7 @@ const handlerImpl = async (event) => {
             }
             // GET specific consultation service
             if (method === "GET") {
-                const monitor = new logger_1.PerformanceMonitor(logger, 'get_service_by_doctor_and_type', serviceContext);
+                const monitor = new logging_1.EnhancedPerformanceMonitor(logger, 'get_service_by_doctor_and_type', serviceContext);
                 logger.info('Fetching specific consultation service by doctor and type (CDK route)', serviceContext);
                 // Validate doctor exists first
                 const doctorValidation = await (0, referential_integrity_1.validateDoctorExists)(doctorId, serviceContext);
@@ -210,10 +209,10 @@ const handlerImpl = async (event) => {
                 }
                 const dbStart = Date.now();
                 const result = await doc.send(new lib_dynamodb_1.GetCommand({
-                    TableName: (0, config_1.getTableName)('consultationServices'),
+                    TableName: (0, index_1.getTableName)('consultationServices'),
                     Key: { serviceId }
                 }));
-                logger.logDatabaseOperation('get', (0, config_1.getTableName)('consultationServices'), true, Date.now() - dbStart, serviceContext);
+                logger.logDatabaseOperation('get', (0, index_1.getTableName)('consultationServices'), true, Date.now() - dbStart, serviceContext);
                 if (!result.Item) {
                     logger.warn('Consultation service not found', serviceContext);
                     monitor.end(false);
@@ -229,7 +228,7 @@ const handlerImpl = async (event) => {
             }
             // PUT update consultation service
             if (method === "PUT") {
-                const monitor = new logger_1.PerformanceMonitor(logger, 'update_service_by_doctor_and_type', serviceContext);
+                const monitor = new logging_1.EnhancedPerformanceMonitor(logger, 'update_service_by_doctor_and_type', serviceContext);
                 const body = event.body ? JSON.parse(event.body) : {};
                 const updateData = body;
                 const validationErrors = (0, validation_1.validateUpdateRequest)(updateData);
@@ -262,7 +261,7 @@ const handlerImpl = async (event) => {
                 }
                 // Check if service exists first
                 const existingResult = await doc.send(new lib_dynamodb_1.GetCommand({
-                    TableName: (0, config_1.getTableName)('consultationServices'),
+                    TableName: (0, index_1.getTableName)('consultationServices'),
                     Key: { serviceId }
                 }));
                 if (!existingResult.Item) {
@@ -306,14 +305,14 @@ const handlerImpl = async (event) => {
                 const updateExpr = "SET " + expressions.join(", ");
                 const dbStart = Date.now();
                 const updateResult = await doc.send(new lib_dynamodb_1.UpdateCommand({
-                    TableName: (0, config_1.getTableName)('consultationServices'),
+                    TableName: (0, index_1.getTableName)('consultationServices'),
                     Key: { serviceId },
                     UpdateExpression: updateExpr,
                     ExpressionAttributeNames: attrNames,
                     ExpressionAttributeValues: attrVals,
                     ReturnValues: "ALL_NEW"
                 }));
-                logger.logDatabaseOperation('update', (0, config_1.getTableName)('consultationServices'), true, Date.now() - dbStart, serviceContext);
+                logger.logDatabaseOperation('update', (0, index_1.getTableName)('consultationServices'), true, Date.now() - dbStart, serviceContext);
                 logger.logBusinessLogic('consultation_service_update', true, {
                     fieldsUpdated: Object.keys(body)
                 }, serviceContext);
@@ -323,7 +322,7 @@ const handlerImpl = async (event) => {
             }
             // DELETE consultation service
             if (method === "DELETE") {
-                const monitor = new logger_1.PerformanceMonitor(logger, 'delete_service_by_doctor_and_type', serviceContext);
+                const monitor = new logging_1.EnhancedPerformanceMonitor(logger, 'delete_service_by_doctor_and_type', serviceContext);
                 logger.info('Deleting consultation service by doctor and type (CDK route)', serviceContext);
                 // Validate doctor exists first
                 const doctorValidation = await (0, referential_integrity_1.validateDoctorExists)(doctorId, serviceContext);
@@ -341,7 +340,7 @@ const handlerImpl = async (event) => {
                 }
                 // Check if service exists first
                 const existingResult = await doc.send(new lib_dynamodb_1.GetCommand({
-                    TableName: (0, config_1.getTableName)('consultationServices'),
+                    TableName: (0, index_1.getTableName)('consultationServices'),
                     Key: { serviceId }
                 }));
                 if (!existingResult.Item) {
@@ -355,10 +354,10 @@ const handlerImpl = async (event) => {
                 }
                 const dbStart = Date.now();
                 await doc.send(new lib_dynamodb_1.DeleteCommand({
-                    TableName: (0, config_1.getTableName)('consultationServices'),
+                    TableName: (0, index_1.getTableName)('consultationServices'),
                     Key: { serviceId }
                 }));
-                logger.logDatabaseOperation('delete', (0, config_1.getTableName)('consultationServices'), true, Date.now() - dbStart, serviceContext);
+                logger.logDatabaseOperation('delete', (0, index_1.getTableName)('consultationServices'), true, Date.now() - dbStart, serviceContext);
                 logger.logBusinessLogic('consultation_service_deletion', true, {}, serviceContext);
                 monitor.end(true);
                 const successResponse = errorHandler.formatSuccessResponse({ serviceId }, requestId, "Consultation service deleted successfully");
@@ -370,7 +369,7 @@ const handlerImpl = async (event) => {
         if (doctorServicesMatch && method === "GET") {
             const doctorId = decodeURIComponent(doctorServicesMatch[1]);
             const doctorContext = { ...logContext, doctorId };
-            const monitor = new logger_1.PerformanceMonitor(logger, 'get_doctor_services', doctorContext);
+            const monitor = new logging_1.EnhancedPerformanceMonitor(logger, 'get_doctor_services', doctorContext);
             if (!(0, validation_1.validateDoctorId)(doctorId)) {
                 logger.logValidationError(['Invalid doctorId format'], doctorContext);
                 monitor.end(false);
@@ -398,13 +397,13 @@ const handlerImpl = async (event) => {
             // Use scan with filter instead of GSI to avoid data type issues
             const queryStart = Date.now();
             const result = await doc.send(new lib_dynamodb_1.ScanCommand({
-                TableName: (0, config_1.getTableName)('consultationServices'),
+                TableName: (0, index_1.getTableName)('consultationServices'),
                 FilterExpression: "doctorId = :doctorId",
                 ExpressionAttributeValues: {
                     ":doctorId": doctorId
                 }
             }));
-            logger.logDatabaseOperation('scan', (0, config_1.getTableName)('consultationServices'), true, Date.now() - queryStart, {
+            logger.logDatabaseOperation('scan', (0, index_1.getTableName)('consultationServices'), true, Date.now() - queryStart, {
                 ...doctorContext,
                 itemCount: result.Items?.length
             });
@@ -416,6 +415,69 @@ const handlerImpl = async (event) => {
                 count: services.length
             }, requestId);
             return createResponse(successResponse.statusCode, successResponse.body);
+        }
+        if (doctorServicesMatch && method === "POST") {
+            const doctorId = decodeURIComponent(doctorServicesMatch[1]);
+            const doctorContext = { ...logContext, doctorId };
+            const monitor = new logging_1.EnhancedPerformanceMonitor(logger, 'create_consultation_service', doctorContext);
+            const body = event.body ? JSON.parse(event.body) : {};
+            // Ensure doctorId from URL path is used
+            const requestData = { ...body, doctorId };
+            const validationErrors = (0, validation_1.validateCreateRequest)(requestData);
+            if (validationErrors.length > 0) {
+                logger.warn('Validation errors', { ...doctorContext, validationErrors });
+                monitor.end(false);
+                const errorResponse = errorHandler.handleValidationError(validationErrors, requestId, {
+                    operation: 'create_consultation_service',
+                    ...doctorContext
+                });
+                return createResponse(errorResponse.statusCode, errorResponse.body);
+            }
+            logger.info('Processing consultation service creation request', {
+                ...doctorContext,
+                serviceType: requestData.type,
+                pricePerHour: requestData.pricePerHour
+            });
+            // TODO: Add doctor validation and duplicate checking back later
+            const serviceId = `${doctorId}#${requestData.type}`;
+            const now = new Date().toISOString();
+            const serviceContext = { ...doctorContext, serviceId };
+            const consultationService = {
+                serviceId,
+                doctorId,
+                type: requestData.type,
+                pricePerHour: requestData.pricePerHour,
+                displayName: requestData.displayName,
+                description: requestData.description,
+                duration: requestData.duration,
+                iconPath: requestData.iconPath,
+                isEnabled: requestData.isEnabled !== undefined ? requestData.isEnabled : true,
+                createdAt: now
+            };
+            try {
+                const tableName = (0, index_1.getTableName)('consultationServices');
+                logger.info('About to create service', { serviceId, doctorId, tableName });
+                const putStart = Date.now();
+                await doc.send(new lib_dynamodb_1.PutCommand({
+                    TableName: tableName,
+                    Item: consultationService
+                }));
+                logger.info('Service created successfully', { serviceId, doctorId });
+                logger.info('Service created successfully', { serviceId, doctorId, serviceType: requestData.type });
+                monitor.end(true, { serviceId });
+                const successResponse = errorHandler.formatSuccessResponse(consultationService, requestId, "Consultation service created successfully");
+                successResponse.statusCode = 201;
+                return createResponse(successResponse.statusCode, successResponse.body);
+            }
+            catch (error) {
+                logger.error('Database error', { error: error.message });
+                monitor.endWithError(error);
+                const errorResponse = errorHandler.handleDatabaseError('create', requestId, error, {
+                    operation: 'create_consultation_service',
+                    ...serviceContext
+                });
+                return createResponse(errorResponse.statusCode, errorResponse.body);
+            }
         }
         // Handle specific service routes
         const specificServiceMatch = path.match(/^\/doctors\/([^\/]+)\/services\/([^\/]+)$/);
@@ -434,7 +496,7 @@ const handlerImpl = async (event) => {
             }
             // Get specific consultation service
             if (method === "GET") {
-                const monitor = new logger_1.PerformanceMonitor(logger, 'get_consultation_service', serviceContext);
+                const monitor = new logging_1.EnhancedPerformanceMonitor(logger, 'get_consultation_service', serviceContext);
                 logger.info('Fetching specific consultation service', serviceContext);
                 // Validate doctor exists first
                 const doctorValidation = await (0, referential_integrity_1.validateDoctorExists)(doctorId, serviceContext);
@@ -452,10 +514,10 @@ const handlerImpl = async (event) => {
                 }
                 const dbStart = Date.now();
                 const result = await doc.send(new lib_dynamodb_1.GetCommand({
-                    TableName: (0, config_1.getTableName)('consultationServices'),
+                    TableName: (0, index_1.getTableName)('consultationServices'),
                     Key: { serviceId }
                 }));
-                logger.logDatabaseOperation('get', (0, config_1.getTableName)('consultationServices'), true, Date.now() - dbStart, serviceContext);
+                logger.logDatabaseOperation('get', (0, index_1.getTableName)('consultationServices'), true, Date.now() - dbStart, serviceContext);
                 if (!result.Item) {
                     logger.warn('Consultation service not found', serviceContext);
                     monitor.end(false);
@@ -471,7 +533,7 @@ const handlerImpl = async (event) => {
             }
             // Update consultation service
             if (method === "PUT") {
-                const monitor = new logger_1.PerformanceMonitor(logger, 'update_consultation_service', serviceContext);
+                const monitor = new logging_1.EnhancedPerformanceMonitor(logger, 'update_consultation_service', serviceContext);
                 const body = event.body ? JSON.parse(event.body) : {};
                 const updateData = body;
                 const validationErrors = (0, validation_1.validateUpdateRequest)(updateData);
@@ -504,7 +566,7 @@ const handlerImpl = async (event) => {
                 }
                 // Check if service exists first
                 const existingResult = await doc.send(new lib_dynamodb_1.GetCommand({
-                    TableName: (0, config_1.getTableName)('consultationServices'),
+                    TableName: (0, index_1.getTableName)('consultationServices'),
                     Key: { serviceId }
                 }));
                 if (!existingResult.Item) {
@@ -548,14 +610,14 @@ const handlerImpl = async (event) => {
                 const updateExpr = "SET " + expressions.join(", ");
                 const dbStart = Date.now();
                 const updateResult = await doc.send(new lib_dynamodb_1.UpdateCommand({
-                    TableName: (0, config_1.getTableName)('consultationServices'),
+                    TableName: (0, index_1.getTableName)('consultationServices'),
                     Key: { serviceId },
                     UpdateExpression: updateExpr,
                     ExpressionAttributeNames: attrNames,
                     ExpressionAttributeValues: attrVals,
                     ReturnValues: "ALL_NEW"
                 }));
-                logger.logDatabaseOperation('update', (0, config_1.getTableName)('consultationServices'), true, Date.now() - dbStart, serviceContext);
+                logger.logDatabaseOperation('update', (0, index_1.getTableName)('consultationServices'), true, Date.now() - dbStart, serviceContext);
                 logger.logBusinessLogic('consultation_service_update', true, {
                     fieldsUpdated: Object.keys(body)
                 }, serviceContext);
@@ -565,7 +627,7 @@ const handlerImpl = async (event) => {
             }
             // Delete consultation service
             if (method === "DELETE") {
-                const monitor = new logger_1.PerformanceMonitor(logger, 'delete_consultation_service', serviceContext);
+                const monitor = new logging_1.EnhancedPerformanceMonitor(logger, 'delete_consultation_service', serviceContext);
                 logger.info('Deleting consultation service', serviceContext);
                 // Validate doctor exists first
                 const doctorValidation = await (0, referential_integrity_1.validateDoctorExists)(doctorId, serviceContext);
@@ -583,7 +645,7 @@ const handlerImpl = async (event) => {
                 }
                 // Check if service exists first
                 const existingResult = await doc.send(new lib_dynamodb_1.GetCommand({
-                    TableName: (0, config_1.getTableName)('consultationServices'),
+                    TableName: (0, index_1.getTableName)('consultationServices'),
                     Key: { serviceId }
                 }));
                 if (!existingResult.Item) {
@@ -601,10 +663,10 @@ const handlerImpl = async (event) => {
                 // since we're only deleting the service, not the doctor
                 const dbStart = Date.now();
                 await doc.send(new lib_dynamodb_1.DeleteCommand({
-                    TableName: (0, config_1.getTableName)('consultationServices'),
+                    TableName: (0, index_1.getTableName)('consultationServices'),
                     Key: { serviceId }
                 }));
-                logger.logDatabaseOperation('delete', (0, config_1.getTableName)('consultationServices'), true, Date.now() - dbStart, serviceContext);
+                logger.logDatabaseOperation('delete', (0, index_1.getTableName)('consultationServices'), true, Date.now() - dbStart, serviceContext);
                 logger.logBusinessLogic('consultation_service_deletion', true, {}, serviceContext);
                 monitor.end(true);
                 const successResponse = errorHandler.formatSuccessResponse({ serviceId }, requestId, "Consultation service deleted successfully");
@@ -627,6 +689,28 @@ const handlerImpl = async (event) => {
         return createResponse(errorResponse.statusCode, errorResponse.body);
     }
 };
-// Export handler with logging middleware
-exports.handler = (0, logger_1.withLogging)(handlerImpl, logger);
+// Export handler with enhanced logging middleware
+const handler = async (event, context) => {
+    const startTime = Date.now();
+    try {
+        const result = await handlerImpl(event);
+        const duration = Date.now() - startTime;
+        logger.logApiResponse(event.requestContext.http?.method || 'UNKNOWN', event.rawPath || 'UNKNOWN', result.statusCode || 200, duration, {
+            requestId: event.requestContext.requestId,
+            service: SERVICE_NAME,
+        });
+        return result;
+    }
+    catch (error) {
+        const duration = Date.now() - startTime;
+        logger.error('Lambda handler error', {
+            requestId: event.requestContext.requestId,
+            service: SERVICE_NAME,
+            duration,
+            operation: 'lambda_handler_error',
+        }, error);
+        throw error;
+    }
+};
+exports.handler = handler;
 //# sourceMappingURL=handler.js.map

@@ -51,6 +51,8 @@ Authorization: Bearer <jwt_token>
 
 ---
 
+
+
 ## Doctor Basic Information APIs
 
 ### 1. Create Doctor Basic Information

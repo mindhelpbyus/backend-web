@@ -16,8 +16,8 @@ __webpack_require__.d(__webpack_exports__, {
 
 // EXTERNAL MODULE: ../../../node_modules/@smithy/property-provider/dist-es/index.js + 6 modules
 var dist_es = __webpack_require__(4886);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/shared-ini-file-loader/dist-es/index.js + 14 modules
-var shared_ini_file_loader_dist_es = __webpack_require__(1312);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/shared-ini-file-loader/dist-es/index.js + 15 modules
+var shared_ini_file_loader_dist_es = __webpack_require__(6222);
 ;// ../../../node_modules/@aws-sdk/credential-provider-sso/dist-es/isSsoProfile.js
 const isSsoProfile = (arg) => arg &&
     (typeof arg.sso_start_url === "string" ||

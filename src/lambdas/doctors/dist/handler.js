@@ -930,6 +930,8 @@ const handlerImpl = async (event) => {
                 ...logContext,
                 searchParams: { specialty, name, location, minRating, maxPrice, serviceType, availableOn, limit }
             });
+            // Force lambda reload - specialty filter fix applied
+            logger.info('SPECIALTY FILTER FIX: Specialty filtering now done after aggregation', { specialty });
             try {
                 // Step 1: Search DoctorBasicInfoTable for matching doctors
                 const basicInfoSearchStart = Date.now();
@@ -938,11 +940,13 @@ const handlerImpl = async (event) => {
                 const expressionAttributeNames = {};
                 const filterConditions = [];
                 // Build filter expression for basic info search
-                if (specialty) {
-                    filterConditions.push("contains(#title, :specialty)");
-                    expressionAttributeNames["#title"] = "title";
-                    expressionAttributeValues[":specialty"] = specialty;
-                }
+                // Note: We'll do specialty filtering after aggregation since specialties 
+                // are stored in the profile table, not basic info table
+                // if (specialty) {
+                //   filterConditions.push("contains(#title, :specialty)");
+                //   expressionAttributeNames["#title"] = "title";
+                //   expressionAttributeValues[":specialty"] = specialty;
+                // }
                 if (name) {
                     filterConditions.push("contains(#name, :name)");
                     expressionAttributeNames["#name"] = "name";
@@ -962,10 +966,10 @@ const handlerImpl = async (event) => {
                 filterConditions.push("#isActive = :isActive");
                 expressionAttributeNames["#isActive"] = "isActive";
                 expressionAttributeValues[":isActive"] = true;
-                filterExpression = filterConditions.join(" AND ");
+                filterExpression = filterConditions.length > 0 ? filterConditions.join(" AND ") : "";
                 const scanCommand = new lib_dynamodb_1.ScanCommand({
                     TableName: process.env.DOCTOR_BASIC_INFO_TABLE || "DoctorBasicInfoTable",
-                    FilterExpression: filterExpression,
+                    FilterExpression: filterExpression || undefined,
                     ExpressionAttributeNames: Object.keys(expressionAttributeNames).length > 0 ? expressionAttributeNames : undefined,
                     ExpressionAttributeValues: Object.keys(expressionAttributeValues).length > 0 ? expressionAttributeValues : undefined,
                     Limit: parseInt(limit) * 2 // Get more than needed to account for filtering
@@ -1076,8 +1080,39 @@ const handlerImpl = async (event) => {
                 let filteredProfiles = comprehensiveProfiles.filter((profile) => profile !== null);
                 // Filter by specialty in profile specialties array
                 if (specialty) {
-                    filteredProfiles = filteredProfiles.filter(profile => profile.specialties.some((s) => s.toLowerCase().includes(specialty.toLowerCase())) ||
-                        profile.title.toLowerCase().includes(specialty.toLowerCase()));
+                    logger.info('Filtering by specialty', {
+                        ...logContext,
+                        specialty,
+                        profileCount: filteredProfiles.length,
+                        sampleSpecialties: filteredProfiles.slice(0, 3).map(p => ({
+                            doctorId: p.doctorId,
+                            specialties: p.specialties,
+                            title: p.title
+                        }))
+                    });
+                    filteredProfiles = filteredProfiles.filter(profile => {
+                        const matchesSpecialties = Array.isArray(profile.specialties) &&
+                            profile.specialties.some((s) => typeof s === 'string' && s.toLowerCase().includes(specialty.toLowerCase()));
+                        const matchesTitle = typeof profile.title === 'string' &&
+                            profile.title.toLowerCase().includes(specialty.toLowerCase());
+                        const matches = matchesSpecialties || matchesTitle;
+                        if (matches) {
+                            logger.info('Doctor matches specialty filter', {
+                                ...logContext,
+                                doctorId: profile.doctorId,
+                                specialties: profile.specialties,
+                                title: profile.title,
+                                matchesSpecialties,
+                                matchesTitle
+                            });
+                        }
+                        return matches;
+                    });
+                    logger.info('After specialty filtering', {
+                        ...logContext,
+                        specialty,
+                        remainingCount: filteredProfiles.length
+                    });
                 }
                 // Filter by service type
                 if (serviceType) {

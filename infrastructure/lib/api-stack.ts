@@ -443,6 +443,12 @@ export class ApiStack extends cdk.Stack {
       integration: doctorAggregationIntegration,
     });
 
+    this.httpApi.addRoutes({
+      path: '/doctors/search',
+      methods: [apigateway.HttpMethod.GET],
+      integration: doctorAggregationIntegration,
+    });
+
     // Patient routes
     this.httpApi.addRoutes({
       path: '/patients',

@@ -168,6 +168,158 @@ export class DoctorAggregationService {
   }
 
   /**
+   * Search doctors based on various criteria
+   */
+  async searchDoctors(
+    searchParams: {
+      specialty?: string;
+      location?: string;
+      minRating?: number;
+      maxPrice?: number;
+      serviceType?: string;
+      availableDate?: string;
+      limit?: number;
+    },
+    logContext: any
+  ): Promise<CompleteDoctorProfile[]> {
+    try {
+      this.logger.info('Starting doctor search', { 
+        ...logContext, 
+        searchParams,
+        operation: 'search_doctors_start'
+      });
+
+      // Start with basic doctor info scan
+      const scanStart = Date.now();
+      const basicInfoResult = await this.dynamoClient.send(new ScanCommand({
+        TableName: getTableName('doctorBasicInfo'),
+        FilterExpression: '#isActive = :isActive',
+        ExpressionAttributeNames: {
+          '#isActive': 'isActive'
+        },
+        ExpressionAttributeValues: {
+          ':isActive': true
+        }
+      }));
+      
+      this.logger.logDatabaseQuery('scan', getTableName('doctorBasicInfo'), true, Date.now() - scanStart, {
+        ...logContext,
+        itemCount: basicInfoResult.Items?.length
+      });
+
+      let doctors = (basicInfoResult.Items || []) as DoctorBasicInfo[];
+
+      // Apply filters
+      if (searchParams.location) {
+        doctors = doctors.filter(doctor => 
+          doctor.location.toLowerCase().includes(searchParams.location!.toLowerCase())
+        );
+      }
+
+      if (searchParams.minRating) {
+        doctors = doctors.filter(doctor => doctor.rating >= searchParams.minRating!);
+      }
+
+      // For specialty and service type filtering, we need to get additional data
+      if (searchParams.specialty || searchParams.serviceType || searchParams.maxPrice) {
+        const enrichedDoctors = await Promise.all(
+          doctors.map(async (doctor) => {
+            try {
+              const profile = await this.getCompleteDoctorProfile(doctor.doctorId, { useCache: true });
+              return profile.data;
+            } catch (error) {
+              this.logger.warn('Failed to get complete profile for doctor during search', {
+                ...logContext,
+                doctorId: doctor.doctorId,
+                error: error instanceof Error ? error.message : 'Unknown error'
+              });
+              return null;
+            }
+          })
+        );
+
+        const validDoctors = enrichedDoctors.filter((doctor): doctor is CompleteDoctorProfile => doctor !== null);
+
+        // Apply specialty filter
+        if (searchParams.specialty) {
+          const filteredBySpecialty = validDoctors.filter(doctor => 
+            doctor.specialties?.some(specialty => 
+              specialty.toLowerCase().includes(searchParams.specialty!.toLowerCase())
+            )
+          );
+          
+          if (filteredBySpecialty.length > 0) {
+            return this.applyLimitAndSort(filteredBySpecialty, searchParams.limit);
+          }
+        }
+
+        // Apply service type and price filters
+        if (searchParams.serviceType || searchParams.maxPrice) {
+          const filteredByService = validDoctors.filter(doctor => {
+            if (!doctor.consultationServices || doctor.consultationServices.length === 0) {
+              return false;
+            }
+
+            return doctor.consultationServices.some(service => {
+              if (searchParams.serviceType && service.type !== searchParams.serviceType) {
+                return false;
+              }
+              if (searchParams.maxPrice && service.pricePerHour > searchParams.maxPrice) {
+                return false;
+              }
+              return service.isEnabled;
+            });
+          });
+
+          return this.applyLimitAndSort(filteredByService, searchParams.limit);
+        }
+
+        return this.applyLimitAndSort(validDoctors, searchParams.limit);
+      }
+
+      // Convert basic info to complete profiles for consistency
+      const completeProfiles = await Promise.all(
+        doctors.map(async (doctor) => {
+          try {
+            const profile = await this.getCompleteDoctorProfile(doctor.doctorId, { useCache: true });
+            return profile.data;
+          } catch (error) {
+            this.logger.warn('Failed to get complete profile for doctor', {
+              ...logContext,
+              doctorId: doctor.doctorId,
+              error: error instanceof Error ? error.message : 'Unknown error'
+            });
+            return null;
+          }
+        })
+      );
+
+      const validProfiles = completeProfiles.filter((profile): profile is CompleteDoctorProfile => profile !== null);
+      
+      this.logger.info('Doctor search completed', {
+        ...logContext,
+        resultCount: validProfiles.length,
+        operation: 'search_doctors_complete'
+      });
+
+      return this.applyLimitAndSort(validProfiles, searchParams.limit);
+
+    } catch (error: any) {
+      this.logger.error('Error in searchDoctors', logContext, error);
+      throw new Error(`Failed to search doctors: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Apply limit and sort results by rating
+   */
+  private applyLimitAndSort(doctors: CompleteDoctorProfile[], limit: number = 20): CompleteDoctorProfile[] {
+    return doctors
+      .sort((a, b) => b.rating - a.rating) // Sort by rating descending
+      .slice(0, Math.min(limit, 50)); // Cap at 50 results
+  }
+
+  /**
    * Transform complete doctor profile to legacy format for backward compatibility
    */
   transformToLegacyFormat(completeProfile: CompleteDoctorProfile): LegacyDoctor {

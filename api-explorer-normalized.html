@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -23,7 +24,7 @@
             margin: 0 auto;
             background: white;
             border-radius: 15px;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
             overflow: hidden;
         }
 
@@ -76,8 +77,9 @@
             background: #f8f9fa;
             padding: 20px;
             border-bottom: 1px solid #e9ecef;
-        }  
-      .auth-controls {
+        }
+
+        .auth-controls {
             display: flex;
             gap: 15px;
             align-items: center;
@@ -141,8 +143,9 @@
         .api-item.active {
             border-color: #4facfe;
             background: #e3f2fd;
-        }    
-    .api-header {
+        }
+
+        .api-header {
             padding: 15px;
             display: flex;
             align-items: center;
@@ -157,10 +160,22 @@
             color: white;
         }
 
-        .method-get { background: #28a745; }
-        .method-post { background: #007bff; }
-        .method-put { background: #ffc107; color: #212529; }
-        .method-delete { background: #dc3545; }
+        .method-get {
+            background: #28a745;
+        }
+
+        .method-post {
+            background: #007bff;
+        }
+
+        .method-put {
+            background: #ffc107;
+            color: #212529;
+        }
+
+        .method-delete {
+            background: #dc3545;
+        }
 
         .api-path {
             font-family: monospace;
@@ -208,8 +223,9 @@
             border-radius: 6px;
             font-size: 14px;
             transition: border-color 0.3s ease;
-        }      
-  .form-group input:focus,
+        }
+
+        .form-group input:focus,
         .form-group textarea:focus,
         .form-group select:focus {
             outline: none;
@@ -246,9 +262,17 @@
             transform: none;
         }
 
-        .btn-secondary { background: #6c757d; }
-        .btn-success { background: #28a745; }
-        .btn-danger { background: #dc3545; }
+        .btn-secondary {
+            background: #6c757d;
+        }
+
+        .btn-success {
+            background: #28a745;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+        }
 
         .response-section {
             margin-top: 30px;
@@ -268,10 +292,22 @@
             font-weight: bold;
         }
 
-        .status-success { background: #d4edda; color: #155724; }
-        .status-error { background: #f8d7da; color: #721c24; }
-        .status-info { background: #d1ecf1; color: #0c5460; }    
-    .response-content {
+        .status-success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status-info {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .response-content {
             background: #f8f9fa;
             border: 1px solid #e9ecef;
             border-radius: 6px;
@@ -294,8 +330,13 @@
         }
 
         @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
         }
 
         .placeholder-text {
@@ -329,7 +370,7 @@
             .main-content {
                 grid-template-columns: 1fr;
             }
-            
+
             .auth-controls {
                 flex-direction: column;
                 align-items: stretch;
@@ -337,6 +378,7 @@
         }
     </style>
 </head>
+
 <body>
     <div class="container">
         <div class="header">
@@ -347,7 +389,8 @@
         <div class="schema-toggle">
             <div class="toggle-buttons">
                 <button class="toggle-btn active" onclick="switchSchema('legacy')">Legacy Schema</button>
-                <button class="toggle-btn" onclick="switchSchema('normalized')">Normalized Schema <span class="new-badge">NEW</span></button>
+                <button class="toggle-btn" onclick="switchSchema('normalized')">Normalized Schema <span
+                        class="new-badge">NEW</span></button>
             </div>
         </div>
 
@@ -398,8 +441,8 @@
                                     <div class="api-description">Get all doctors (legacy format)</div>
                                 </div>
                             </div>
-                        </div>       
-                 <div class="api-item" onclick="selectAPI('getDoctorById')">
+                        </div>
+                        <div class="api-item" onclick="selectAPI('getDoctorById')">
                             <div class="api-header">
                                 <span class="method-badge method-get">GET</span>
                                 <div>
@@ -454,8 +497,8 @@
                                     <div class="api-description">Get all doctors basic information</div>
                                 </div>
                             </div>
-                        </div> 
-                       <div class="api-item" onclick="selectAPI('getDoctorBasicById')">
+                        </div>
+                        <div class="api-item" onclick="selectAPI('getDoctorBasicById')">
                             <div class="api-header">
                                 <span class="method-badge method-get">GET</span>
                                 <div>
@@ -503,8 +546,8 @@
                                     <div class="api-description">Get doctor profile</div>
                                 </div>
                             </div>
-                        </div>          
-              <div class="api-item" onclick="selectAPI('updateDoctorProfile')">
+                        </div>
+                        <div class="api-item" onclick="selectAPI('updateDoctorProfile')">
                             <div class="api-header">
                                 <span class="method-badge method-put">PUT</span>
                                 <div>
@@ -552,8 +595,8 @@
                                     <div class="api-description">Get specific consultation service</div>
                                 </div>
                             </div>
-                        </div>      
-                  <div class="api-item" onclick="selectAPI('updateConsultationService')">
+                        </div>
+                        <div class="api-item" onclick="selectAPI('updateConsultationService')">
                             <div class="api-header">
                                 <span class="method-badge method-put">PUT</span>
                                 <div>
@@ -656,8 +699,8 @@
                             </div>
                         </div>
                     </div>
-                  
-                  <div class="api-section">
+
+                    <div class="api-section">
                         <h3>🔄 Aggregated Doctor APIs</h3>
                         <div class="api-item" onclick="selectAPI('getCompleteDoctorProfile')">
                             <div class="api-header">
@@ -707,8 +750,8 @@
                         <input type="text" id="signup-lastName" placeholder="Doe">
                     </div>
                     <button class="btn" onclick="executeAPI('signup')">Create Account</button>
-                </div>    
-            <div id="login-form" class="test-form">
+                </div>
+                <div id="login-form" class="test-form">
                     <h2>🔐 User Login</h2>
                     <div class="form-group">
                         <label for="login-email">Email *</label>
@@ -764,8 +807,8 @@
                         <input type="text" id="basic-imagePath" placeholder="public/images/doctor1.png">
                     </div>
                     <button class="btn" onclick="executeAPI('createDoctorBasic')">Create Basic Info</button>
-                </div>  
-              <div id="getDoctorsBasic-form" class="test-form">
+                </div>
+                <div id="getDoctorsBasic-form" class="test-form">
                     <h2>👨‍⚕️ Get All Doctors Basic Information</h2>
                     <div class="form-group">
                         <label for="basic-limit">Limit</label>
@@ -818,10 +861,11 @@
                         <input type="number" id="update-basic-experience" placeholder="9" min="0" max="50">
                     </div>
                     <button class="btn" onclick="executeAPI('updateDoctorBasic')">Update Basic Info</button>
-                </div> 
-               <div id="deleteDoctorBasic-form" class="test-form">
+                </div>
+                <div id="deleteDoctorBasic-form" class="test-form">
                     <h2>🗑️ Delete Doctor (Cascade)</h2>
-                    <p><strong>Warning:</strong> This will delete the doctor and all related data (profile, services, availability).</p>
+                    <p><strong>Warning:</strong> This will delete the doctor and all related data (profile, services,
+                        availability).</p>
                     <div class="form-group">
                         <label for="delete-basic-doctorId">Doctor ID *</label>
                         <input type="text" id="delete-basic-doctorId" placeholder="Enter doctor ID" required>
@@ -838,15 +882,18 @@
                     </div>
                     <div class="form-group">
                         <label for="profile-education">Educational Qualification *</label>
-                        <input type="text" id="profile-education" placeholder="PhD Clinical Psychology, Harvard University" required>
+                        <input type="text" id="profile-education"
+                            placeholder="PhD Clinical Psychology, Harvard University" required>
                     </div>
                     <div class="form-group">
                         <label for="profile-specialties">Specialties (comma-separated) *</label>
-                        <input type="text" id="profile-specialties" placeholder="anxiety, depression, cognitive therapy" required>
+                        <input type="text" id="profile-specialties" placeholder="anxiety, depression, cognitive therapy"
+                            required>
                     </div>
                     <div class="form-group">
                         <label for="profile-bio">Bio</label>
-                        <textarea id="profile-bio" placeholder="Dr. McCoy is a licensed clinical psychologist with over 8 years of experience..."></textarea>
+                        <textarea id="profile-bio"
+                            placeholder="Dr. McCoy is a licensed clinical psychologist with over 8 years of experience..."></textarea>
                     </div>
                     <div class="form-group">
                         <label for="profile-imagePath">Profile Image Path</label>
@@ -862,8 +909,8 @@
                         <input type="text" id="get-profile-doctorId" placeholder="Enter doctor ID" required>
                     </div>
                     <button class="btn" onclick="executeAPI('getDoctorProfile')">Get Profile</button>
-                </div>          
-      <div id="updateDoctorProfile-form" class="test-form">
+                </div>
+                <div id="updateDoctorProfile-form" class="test-form">
                     <h2>✏️ Update Doctor Profile</h2>
                     <div class="form-group">
                         <label for="update-profile-doctorId">Doctor ID *</label>
@@ -871,15 +918,18 @@
                     </div>
                     <div class="form-group">
                         <label for="update-profile-education">Educational Qualification</label>
-                        <input type="text" id="update-profile-education" placeholder="PhD Clinical Psychology, Harvard University; MS Psychology, Yale">
+                        <input type="text" id="update-profile-education"
+                            placeholder="PhD Clinical Psychology, Harvard University; MS Psychology, Yale">
                     </div>
                     <div class="form-group">
                         <label for="update-profile-specialties">Specialties (comma-separated)</label>
-                        <input type="text" id="update-profile-specialties" placeholder="anxiety, depression, cognitive therapy, trauma therapy">
+                        <input type="text" id="update-profile-specialties"
+                            placeholder="anxiety, depression, cognitive therapy, trauma therapy">
                     </div>
                     <div class="form-group">
                         <label for="update-profile-bio">Bio</label>
-                        <textarea id="update-profile-bio" placeholder="Updated biography with new achievements..."></textarea>
+                        <textarea id="update-profile-bio"
+                            placeholder="Updated biography with new achievements..."></textarea>
                     </div>
                     <button class="btn" onclick="executeAPI('updateDoctorProfile')">Update Profile</button>
                 </div>
@@ -907,15 +957,16 @@
                     </div>
                     <div class="form-group">
                         <label for="review-comment">Comment *</label>
-                        <textarea id="review-comment" placeholder="Great experience, would recommend to others." required></textarea>
+                        <textarea id="review-comment" placeholder="Great experience, would recommend to others."
+                            required></textarea>
                     </div>
                     <div class="form-group">
                         <label for="review-reviewerImagePath">Reviewer Image Path</label>
                         <input type="text" id="review-reviewerImagePath" placeholder="public/images/patient2.png">
                     </div>
                     <button class="btn" onclick="executeAPI('addDoctorReview')">Add Review</button>
-                </div>      
-          <!-- Consultation Services Forms -->
+                </div>
+                <!-- Consultation Services Forms -->
                 <div id="createConsultationService-form" class="test-form">
                     <h2>💼 Create Consultation Service</h2>
                     <div class="form-group">
@@ -942,7 +993,8 @@
                     </div>
                     <div class="form-group">
                         <label for="service-description">Description</label>
-                        <textarea id="service-description" placeholder="High-quality video consultation with screen sharing capabilities"></textarea>
+                        <textarea id="service-description"
+                            placeholder="High-quality video consultation with screen sharing capabilities"></textarea>
                     </div>
                     <div class="form-group">
                         <label for="service-duration">Duration (minutes)</label>
@@ -970,8 +1022,8 @@
                         </select>
                     </div>
                     <button class="btn" onclick="executeAPI('getDoctorServices')">Get Services</button>
-                </div>  
-              <div id="getSpecificService-form" class="test-form">
+                </div>
+                <div id="getSpecificService-form" class="test-form">
                     <h2>💼 Get Specific Service</h2>
                     <div class="form-group">
                         <label for="specific-service-doctorId">Doctor ID *</label>
@@ -1024,11 +1076,12 @@
                     </div>
                     <div class="form-group">
                         <label for="update-service-description">Description</label>
-                        <textarea id="update-service-description" placeholder="Enhanced video consultation with additional features"></textarea>
+                        <textarea id="update-service-description"
+                            placeholder="Enhanced video consultation with additional features"></textarea>
                     </div>
                     <button class="btn" onclick="executeAPI('updateConsultationService')">Update Service</button>
-                </div>       
-         <!-- Doctor Availability Forms -->
+                </div>
+                <!-- Doctor Availability Forms -->
                 <div id="createDoctorAvailability-form" class="test-form">
                     <h2>📅 Create Doctor Availability</h2>
                     <div class="form-group">
@@ -1037,7 +1090,8 @@
                     </div>
                     <div class="form-group">
                         <label for="availability-days">Available Days (comma-separated) *</label>
-                        <input type="text" id="availability-days" placeholder="Monday, Tuesday, Wednesday, Thursday, Friday" required>
+                        <input type="text" id="availability-days"
+                            placeholder="Monday, Tuesday, Wednesday, Thursday, Friday" required>
                     </div>
                     <div class="form-group">
                         <label for="availability-startTime">Work Start Time *</label>
@@ -1082,8 +1136,8 @@
                         <input type="date" id="slots-endDate">
                     </div>
                     <button class="btn" onclick="executeAPI('getAvailableSlots')">Get Available Slots</button>
-                </div>      
-          <div id="updateDoctorAvailability-form" class="test-form">
+                </div>
+                <div id="updateDoctorAvailability-form" class="test-form">
                     <h2>✏️ Update Doctor Availability</h2>
                     <div class="form-group">
                         <label for="update-availability-doctorId">Doctor ID *</label>
@@ -1091,7 +1145,8 @@
                     </div>
                     <div class="form-group">
                         <label for="update-availability-days">Available Days (comma-separated)</label>
-                        <input type="text" id="update-availability-days" placeholder="Monday, Tuesday, Wednesday, Thursday">
+                        <input type="text" id="update-availability-days"
+                            placeholder="Monday, Tuesday, Wednesday, Thursday">
                     </div>
                     <div class="form-group">
                         <label for="update-availability-startTime">Work Start Time</label>
@@ -1212,7 +1267,8 @@
                     </div>
                     <div class="form-group">
                         <label for="update-appointment-reviewText">Review Text</label>
-                        <textarea id="update-appointment-reviewText" placeholder="Patient review of the appointment"></textarea>
+                        <textarea id="update-appointment-reviewText"
+                            placeholder="Patient review of the appointment"></textarea>
                     </div>
                     <div class="form-group">
                         <label for="update-appointment-diagnosis">Diagnosis</label>
@@ -1220,7 +1276,8 @@
                     </div>
                     <div class="form-group">
                         <label for="update-appointment-prescription">Prescription</label>
-                        <textarea id="update-appointment-prescription" placeholder="Prescribed medications or treatments"></textarea>
+                        <textarea id="update-appointment-prescription"
+                            placeholder="Prescribed medications or treatments"></textarea>
                     </div>
                     <button class="btn" onclick="executeAPI('updateAppointment')">Update Appointment</button>
                 </div>
@@ -1299,7 +1356,8 @@
                 <!-- Aggregated Doctor Forms -->
                 <div id="getCompleteDoctorProfile-form" class="test-form">
                     <h2>🔄 Get Complete Doctor Profile</h2>
-                    <p><strong>Note:</strong> This endpoint aggregates data from all normalized tables for backward compatibility.</p>
+                    <p><strong>Note:</strong> This endpoint aggregates data from all normalized tables for backward
+                        compatibility.</p>
                     <div class="form-group">
                         <label for="complete-doctorId">Doctor ID *</label>
                         <input type="text" id="complete-doctorId" placeholder="Enter doctor ID" required>
@@ -1340,8 +1398,8 @@
                         <input type="date" id="search-availableDate">
                     </div>
                     <button class="btn" onclick="executeAPI('searchDoctors')">Search Doctors</button>
-                </div>     
-           <!-- Response Section -->
+                </div>
+                <!-- Response Section -->
                 <div id="response-section" class="response-section" style="display: none;">
                     <div class="response-header">
                         <h3>Response</h3>
@@ -1361,30 +1419,30 @@
         let currentSchema = 'legacy';
 
         // API Configuration
-        const API_BASE_URL = 'http://localhost:3000';
-        const PROXY_ENDPOINT = '';
-        
+        const API_BASE_URL = 'http://localhost:8080';
+        const PROXY_ENDPOINT = '/api-proxy';
+
         // Lambda Function Names (will be updated by build script)
-        const PATIENTS_LAMBDA_FUNCTION = 'TelehealthBackend-dev-PatientsLambda2BB68394-c0615049';
-        const DOCTORS_LAMBDA_FUNCTION = 'TelehealthBackend-dev-DoctorsLambda94A0C7B8-dbec77cd';
-        const APPOINTMENTS_LAMBDA_FUNCTION = 'TelehealthBackend-dev-AppointmentsLambda8428FB-9ad55d91';
+        const PATIENTS_LAMBDA_FUNCTION = 'TelehealthBackend-dev-PatientsLambda2BB68394-9a63c13e';
+        const DOCTORS_LAMBDA_FUNCTION = 'TelehealthBackend-dev-DoctorsLambda94A0C7B8-30ea8ccb';
+        const APPOINTMENTS_LAMBDA_FUNCTION = 'TelehealthBackend-dev-AppointmentsLambda8428FB-7fe04d9c';
 
         // Initialize the application
-        document.addEventListener('DOMContentLoaded', function() {
+        document.addEventListener('DOMContentLoaded', function () {
             console.log('Page loaded, initializing...');
-            
+
             const savedToken = localStorage.getItem('authToken');
             if (savedToken) {
                 authToken = savedToken;
                 document.getElementById('authToken').value = savedToken;
             }
-            
+
             // Debug: Check if schema sections exist
             const legacySection = document.getElementById('legacy-schema');
             const normalizedSection = document.getElementById('normalized-schema');
             console.log('Legacy section found:', !!legacySection);
             console.log('Normalized section found:', !!normalizedSection);
-            
+
             if (legacySection) {
                 console.log('Legacy section classes:', legacySection.className);
             }
@@ -1397,12 +1455,12 @@
         function switchSchema(schema) {
             console.log('Switching to schema:', schema);
             currentSchema = schema;
-            
+
             // Update toggle buttons
             document.querySelectorAll('.toggle-btn').forEach(btn => {
                 btn.classList.remove('active');
             });
-            
+
             // Find the clicked button and make it active
             const buttons = document.querySelectorAll('.toggle-btn');
             buttons.forEach(btn => {
@@ -1411,12 +1469,12 @@
                     btn.classList.add('active');
                 }
             });
-            
+
             // Show/hide schema sections
             document.querySelectorAll('.schema-section').forEach(section => {
                 section.classList.remove('active');
             });
-            
+
             const targetSection = document.getElementById(schema + '-schema');
             if (targetSection) {
                 targetSection.classList.add('active');
@@ -1424,7 +1482,7 @@
             } else {
                 console.error('Section not found:', schema + '-schema');
             }
-            
+
             // Clear current selection
             document.querySelectorAll('.api-item').forEach(item => {
                 item.classList.remove('active');
@@ -1432,12 +1490,12 @@
             document.querySelectorAll('.test-form').forEach(form => {
                 form.classList.remove('active');
             });
-            
+
             const placeholder = document.querySelector('.placeholder-text');
             if (placeholder) {
                 placeholder.style.display = 'block';
             }
-            
+
             const responseSection = document.getElementById('response-section');
             if (responseSection) {
                 responseSection.style.display = 'none';
@@ -1464,7 +1522,7 @@
 
             document.getElementById('response-section').style.display = 'none';
         }
-        
+
         // Quick signup function
         async function quickSignup() {
             const timestamp = Date.now();
@@ -1483,7 +1541,7 @@
                     authToken = response.token;
                     document.getElementById('authToken').value = authToken;
                     localStorage.setItem('authToken', authToken);
-                    
+
                     showResponse(201, {
                         message: 'Quick signup successful!',
                         email: email,
@@ -1510,13 +1568,13 @@
         async function executeAPI(apiName) {
             const loadingIndicator = document.getElementById('loading-indicator');
             const responseSection = document.getElementById('response-section');
-            
+
             loadingIndicator.style.display = 'inline-block';
             responseSection.style.display = 'block';
 
             try {
                 let response;
-                
+
                 switch (apiName) {
                     // Authentication
                     case 'signup':
@@ -1525,7 +1583,7 @@
                     case 'login':
                         response = await handleLogin();
                         break;
-                    
+
                     // Legacy Doctor APIs
                     case 'getDoctors':
                         response = await handleGetDoctors();
@@ -1533,7 +1591,7 @@
                     case 'getDoctorById':
                         response = await handleGetDoctorById();
                         break;
-                    
+
                     // Normalized Doctor Basic Information APIs
                     case 'createDoctorBasic':
                         response = await handleCreateDoctorBasic();
@@ -1549,8 +1607,8 @@
                         break;
                     case 'deleteDoctorBasic':
                         response = await handleDeleteDoctorBasic();
-                        break;   
-                 // Doctor Profile APIs
+                        break;
+                    // Doctor Profile APIs
                     case 'createDoctorProfile':
                         response = await handleCreateDoctorProfile();
                         break;
@@ -1563,7 +1621,7 @@
                     case 'addDoctorReview':
                         response = await handleAddDoctorReview();
                         break;
-                    
+
                     // Consultation Services APIs
                     case 'createConsultationService':
                         response = await handleCreateConsultationService();
@@ -1577,7 +1635,7 @@
                     case 'updateConsultationService':
                         response = await handleUpdateConsultationService();
                         break;
-                    
+
                     // Doctor Availability APIs
                     case 'createDoctorAvailability':
                         response = await handleCreateDoctorAvailability();
@@ -1591,7 +1649,7 @@
                     case 'updateDoctorAvailability':
                         response = await handleUpdateDoctorAvailability();
                         break;
-                    
+
                     // Aggregated Doctor APIs
                     case 'getCompleteDoctorProfile':
                         response = await handleGetCompleteDoctorProfile();
@@ -1599,7 +1657,7 @@
                     case 'searchDoctors':
                         response = await handleSearchDoctors();
                         break;
-                    
+
                     // Appointment APIs
                     case 'createAppointment':
                         response = await handleCreateAppointment();
@@ -1622,7 +1680,7 @@
                     case 'getDoctorAppointments':
                         response = await handleGetDoctorAppointments();
                         break;
-                    
+
                     default:
                         throw new Error('Unknown API endpoint');
                 }
@@ -1657,8 +1715,8 @@
             }
 
             return response;
-        }    
-    async function handleLogin() {
+        }
+        async function handleLogin() {
             const email = document.getElementById('login-email').value;
             const password = document.getElementById('login-password').value;
 
@@ -1723,8 +1781,8 @@
 
             const queryString = queryParams.length > 0 ? '?' + queryParams.join('&') : '';
             return await callAPI('GET', `/doctors/basic${queryString}`);
-        }      
-  async function handleGetDoctorBasicById() {
+        }
+        async function handleGetDoctorBasicById() {
             const doctorId = document.getElementById('get-basic-doctorId').value;
             if (!doctorId) throw new Error('Doctor ID is required');
             return await callAPI('GET', `/doctors/basic/${doctorId}`);
@@ -1785,8 +1843,8 @@
             const doctorId = document.getElementById('get-profile-doctorId').value;
             if (!doctorId) throw new Error('Doctor ID is required');
             return await callAPI('GET', `/doctors/${doctorId}/profile`);
-        }      
-  async function handleUpdateDoctorProfile() {
+        }
+        async function handleUpdateDoctorProfile() {
             const doctorId = document.getElementById('update-profile-doctorId').value;
             if (!doctorId) throw new Error('Doctor ID is required');
 
@@ -1853,7 +1911,7 @@
 
             return await callAPI('POST', '/doctors/services', serviceData, authToken);
         }
- async function handleGetDoctorServices() {
+        async function handleGetDoctorServices() {
             const doctorId = document.getElementById('get-services-doctorId').value;
             const enabled = document.getElementById('services-enabled-filter').value;
 
@@ -1924,8 +1982,8 @@
                 isRecurring: true,
                 timeSlots: []
             }, authToken);
-        } 
-       async function handleGetDoctorAvailability() {
+        }
+        async function handleGetDoctorAvailability() {
             const doctorId = document.getElementById('get-availability-doctorId').value;
 
             if (!doctorId) throw new Error('Doctor ID is required');
@@ -1978,7 +2036,7 @@
             if (!doctorId) throw new Error('Doctor ID is required');
             return await callAPI('GET', `/doctors/${doctorId}/complete`);
         }
-        
+
         async function handleSearchDoctors() {
             const specialty = document.getElementById('search-specialty').value;
             const location = document.getElementById('search-location').value;
@@ -2148,9 +2206,9 @@
             if (body) console.log('Body:', body);
 
             const response = await fetch(url, options);
-            
+
             console.log(`Response status: ${response.status}`);
-            
+
             if (!response.ok) {
                 const errorText = await response.text();
                 console.error('Error response:', errorText);
@@ -2159,7 +2217,7 @@
 
             const result = await response.json();
             console.log('Response data:', result);
-            
+
             return {
                 statusCode: response.status,
                 ...result
@@ -2176,7 +2234,7 @@
 
             statusBadge.textContent = `${statusCode}`;
             statusBadge.className = 'status-badge';
-            
+
             if (statusCode >= 200 && statusCode < 300) {
                 statusBadge.classList.add('status-success');
             } else if (statusCode >= 400 && statusCode < 500) {
@@ -2189,4 +2247,5 @@
         }
     </script>
 </body>
+
 </html>
