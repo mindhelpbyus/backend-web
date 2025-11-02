@@ -22,7 +22,7 @@ Globals:
     Environment:
       Variables:
         NODE_ENV: !Ref Environment
-        AWS_REGION: !Ref AWS::Region
+        REGION: !Ref AWS::Region
         LOG_LEVEL: !If [IsLocal, debug, info]
         DYNAMODB_ENDPOINT: !If [IsLocal, !Ref DynamoDBEndpoint, !Ref AWS::NoValue]
         # Unified table names with environment prefix

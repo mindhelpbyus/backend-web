@@ -27708,21 +27708,20 @@ var exports = __webpack_exports__;
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.handler = void 0;
 const lib_dynamodb_1 = __webpack_require__(1075);
-const config_1 = __webpack_require__(2837);
+const index_1 = __webpack_require__(2837);
 const error_handling_1 = __webpack_require__(5299);
 const referential_integrity_1 = __webpack_require__(148);
 const logging_1 = __webpack_require__(272);
 const validation_1 = __webpack_require__(8529);
 const SERVICE_NAME = 'doctor-availability';
-const TABLE = (0, config_1.getTableName)('doctorAvailability');
-const doc = (0, config_1.getDynamoDBClient)();
+const doc = (0, index_1.getDynamoDBClient)();
 const logger = (0, logging_1.createEnhancedLogger)(SERVICE_NAME);
 const errorHandler = (0, error_handling_1.createErrorHandler)(SERVICE_NAME);
 const referentialIntegrityService = (0, referential_integrity_1.getReferentialIntegrityService)(SERVICE_NAME);
 // Log service initialization
 logger.info('Doctor availability service initialized', {
     service: SERVICE_NAME,
-    table: TABLE,
+    table: (0, index_1.getTableName)('doctorAvailability'),
     operation: 'service_init',
 });
 const handlerImpl = async (event) => {
@@ -27805,9 +27804,9 @@ const handlerImpl = async (event) => {
             };
             try {
                 const putStart = Date.now();
-                await doc.send(new lib_dynamodb_1.PutCommand({ TableName: TABLE, Item: doctorAvailability }));
+                await doc.send(new lib_dynamodb_1.PutCommand({ TableName: (0, index_1.getTableName)('doctorAvailability'), Item: doctorAvailability }));
                 const duration = Date.now() - putStart;
-                logger.logDatabaseQuery('put', TABLE, true, duration, availabilityContext);
+                logger.logDatabaseQuery('put', (0, index_1.getTableName)('doctorAvailability'), true, duration, availabilityContext);
                 logger.logBusinessEvent('doctor_availability_creation', true, {
                     availabilityId,
                     isRecurring: body.isRecurring
@@ -27850,14 +27849,15 @@ const handlerImpl = async (event) => {
                 try {
                     const queryStart = Date.now();
                     const result = await doc.send(new lib_dynamodb_1.QueryCommand({
-                        TableName: TABLE,
+                        TableName: (0, index_1.getTableName)('doctorAvailability'),
+                        IndexName: "available-slots-index",
                         KeyConditionExpression: "doctorId = :doctorId",
                         ExpressionAttributeValues: {
                             ":doctorId": doctorId
                         }
                     }));
                     const duration = Date.now() - queryStart;
-                    logger.logDatabaseQuery('query', TABLE, true, duration, {
+                    logger.logDatabaseQuery('query', (0, index_1.getTableName)('doctorAvailability'), true, duration, {
                         ...doctorContext,
                         itemCount: result.Items?.length
                     });
@@ -27914,7 +27914,7 @@ const handlerImpl = async (event) => {
                 try {
                     // Check if availability exists
                     const existingResult = await doc.send(new lib_dynamodb_1.GetCommand({
-                        TableName: TABLE,
+                        TableName: (0, index_1.getTableName)('doctorAvailability'),
                         Key: { availabilityId }
                     }));
                     if (!existingResult.Item) {
@@ -27957,7 +27957,7 @@ const handlerImpl = async (event) => {
                     const updateExpr = "SET " + expressions.join(", ");
                     const dbStart = Date.now();
                     const updateResult = await doc.send(new lib_dynamodb_1.UpdateCommand({
-                        TableName: TABLE,
+                        TableName: (0, index_1.getTableName)('doctorAvailability'),
                         Key: { availabilityId },
                         UpdateExpression: updateExpr,
                         ExpressionAttributeNames: attrNames,
@@ -27965,7 +27965,7 @@ const handlerImpl = async (event) => {
                         ReturnValues: "ALL_NEW"
                     }));
                     const duration = Date.now() - dbStart;
-                    logger.logDatabaseQuery('update', TABLE, true, duration, availabilityContext);
+                    logger.logDatabaseQuery('update', (0, index_1.getTableName)('doctorAvailability'), true, duration, availabilityContext);
                     logger.logBusinessEvent('doctor_availability_update', true, {
                         fieldsUpdated: Object.keys(body)
                     }, availabilityContext);
@@ -28006,14 +28006,15 @@ const handlerImpl = async (event) => {
                 try {
                     const queryStart = Date.now();
                     const result = await doc.send(new lib_dynamodb_1.QueryCommand({
-                        TableName: TABLE,
+                        TableName: (0, index_1.getTableName)('doctorAvailability'),
+                        IndexName: "available-slots-index",
                         KeyConditionExpression: "doctorId = :doctorId",
                         ExpressionAttributeValues: {
                             ":doctorId": doctorId
                         }
                     }));
                     const duration = Date.now() - queryStart;
-                    logger.logDatabaseQuery('query', TABLE, true, duration, {
+                    logger.logDatabaseQuery('query', (0, index_1.getTableName)('doctorAvailability'), true, duration, {
                         ...doctorContext,
                         itemCount: result.Items?.length
                     });
@@ -28089,13 +28090,17 @@ const handlerImpl = async (event) => {
                         timeSlots: requestData.timeSlots || [],
                         createdAt: now
                     };
-                    logger.info('Would save availability to DynamoDB', { ...doctorContext, availabilityId });
-                    // TODO: Uncomment when DynamoDB issue is resolved
-                    // await (doc as any).send(new PutCommand({
-                    //   TableName: TABLE,
-                    //   Item: doctorAvailability
-                    // }));
-                    logger.info('Doctor availability creation simulated successfully', { ...doctorContext, availabilityId });
+                    logger.info('Saving availability to DynamoDB', { ...doctorContext, availabilityId });
+                    // Convert boolean to string for DynamoDB compatibility
+                    const dbItem = {
+                        ...doctorAvailability,
+                        isRecurring: doctorAvailability.isRecurring.toString()
+                    };
+                    await doc.send(new lib_dynamodb_1.PutCommand({
+                        TableName: (0, index_1.getTableName)('doctorAvailability'),
+                        Item: dbItem
+                    }));
+                    logger.info('Doctor availability created successfully', { ...doctorContext, availabilityId });
                     const response = {
                         statusCode: 201,
                         body: JSON.stringify({
@@ -28146,7 +28151,7 @@ const handlerImpl = async (event) => {
                 try {
                     // Check if availability exists
                     const existingResult = await doc.send(new lib_dynamodb_1.GetCommand({
-                        TableName: TABLE,
+                        TableName: (0, index_1.getTableName)('doctorAvailability'),
                         Key: { availabilityId }
                     }));
                     if (!existingResult.Item) {
@@ -28189,7 +28194,7 @@ const handlerImpl = async (event) => {
                     const updateExpr = "SET " + expressions.join(", ");
                     const dbStart = Date.now();
                     const updateResult = await doc.send(new lib_dynamodb_1.UpdateCommand({
-                        TableName: TABLE,
+                        TableName: (0, index_1.getTableName)('doctorAvailability'),
                         Key: { availabilityId },
                         UpdateExpression: updateExpr,
                         ExpressionAttributeNames: attrNames,
@@ -28197,7 +28202,7 @@ const handlerImpl = async (event) => {
                         ReturnValues: "ALL_NEW"
                     }));
                     const duration = Date.now() - dbStart;
-                    logger.logDatabaseQuery('update', TABLE, true, duration, availabilityContext);
+                    logger.logDatabaseQuery('update', (0, index_1.getTableName)('doctorAvailability'), true, duration, availabilityContext);
                     logger.logBusinessEvent('doctor_availability_update', true, {
                         fieldsUpdated: Object.keys(body)
                     }, availabilityContext);

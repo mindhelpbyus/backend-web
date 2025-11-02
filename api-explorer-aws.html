@@ -1112,7 +1112,10 @@
                     <h2>📅 Get Doctor Availability</h2>
                     <div class="form-group">
                         <label for="get-availability-doctorId">Doctor ID *</label>
-                        <input type="text" id="get-availability-doctorId" placeholder="Enter doctor ID" required>
+                        <input type="text" id="get-availability-doctorId" placeholder="d3d88369-2e7f-4016-b761-03bb312f0c13" required>
+                        <small style="color: #666; font-size: 12px;">
+                            💡 Try: d3d88369-2e7f-4016-b761-03bb312f0c13 (has test availability data)
+                        </small>
                     </div>
                     <button class="btn" onclick="executeAPI('getDoctorAvailability')">Get Availability</button>
                 </div>
@@ -1121,7 +1124,10 @@
                     <h2>📅 Get Available Time Slots</h2>
                     <div class="form-group">
                         <label for="slots-doctorId">Doctor ID *</label>
-                        <input type="text" id="slots-doctorId" placeholder="Enter doctor ID" required>
+                        <input type="text" id="slots-doctorId" placeholder="d3d88369-2e7f-4016-b761-03bb312f0c13" required>
+                        <small style="color: #666; font-size: 12px;">
+                            💡 Try: d3d88369-2e7f-4016-b761-03bb312f0c13 (has test availability data)
+                        </small>
                     </div>
                     <div class="form-group">
                         <label for="slots-date">Specific Date</label>
@@ -1987,7 +1993,26 @@
 
             if (!doctorId) throw new Error('Doctor ID is required');
 
-            return await callAPI('GET', `/doctors/${doctorId}/availability`);
+            // Try the main route first
+            try {
+                const result = await callAPI('GET', `/doctors/${doctorId}/availability`);
+                
+                // If we get 0 results, provide helpful information
+                if (result.success && result.data && result.data.count === 0) {
+                    // Add debugging information
+                    result.debugInfo = {
+                        message: "No availability found for this doctor ID",
+                        suggestion: "Try using doctor ID: d3d88369-2e7f-4016-b761-03bb312f0c13 (has test data)",
+                        tableUsed: "dev-doctor-availability",
+                        queryType: "GSI query on available-slots-index"
+                    };
+                }
+                
+                return result;
+            } catch (error) {
+                // If the main route fails, provide debugging info
+                throw new Error(`Availability API failed: ${error.message}. Try doctor ID: d3d88369-2e7f-4016-b761-03bb312f0c13`);
+            }
         }
 
         async function handleGetAvailableSlots() {

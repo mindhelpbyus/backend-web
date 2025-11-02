@@ -201,6 +201,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           const queryStart = Date.now();
           const result = await (doc as any).send(new QueryCommand({
             TableName: getTableName('doctorAvailability'),
+            IndexName: "available-slots-index",
             KeyConditionExpression: "doctorId = :doctorId",
             ExpressionAttributeValues: {
               ":doctorId": doctorId
@@ -391,6 +392,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           const queryStart = Date.now();
           const result = await (doc as any).send(new QueryCommand({
             TableName: getTableName('doctorAvailability'),
+            IndexName: "available-slots-index",
             KeyConditionExpression: "doctorId = :doctorId",
             ExpressionAttributeValues: {
               ":doctorId": doctorId
@@ -488,15 +490,20 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             createdAt: now
           };
 
-          logger.info('Would save availability to DynamoDB', { ...doctorContext, availabilityId });
+          logger.info('Saving availability to DynamoDB', { ...doctorContext, availabilityId });
           
-          // TODO: Uncomment when DynamoDB issue is resolved
-          // await (doc as any).send(new PutCommand({
-          //   TableName: getTableName('doctorAvailability'),
-          //   Item: doctorAvailability
-          // }));
+          // Convert boolean to string for DynamoDB compatibility
+          const dbItem = {
+            ...doctorAvailability,
+            isRecurring: doctorAvailability.isRecurring.toString()
+          };
+          
+          await (doc as any).send(new PutCommand({
+            TableName: getTableName('doctorAvailability'),
+            Item: dbItem
+          }));
 
-          logger.info('Doctor availability creation simulated successfully', { ...doctorContext, availabilityId });
+          logger.info('Doctor availability created successfully', { ...doctorContext, availabilityId });
 
           const response = {
             statusCode: 201,
