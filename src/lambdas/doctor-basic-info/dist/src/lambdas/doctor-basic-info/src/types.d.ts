@@ -14,6 +14,8 @@ export interface DoctorBasicInfo {
     rating: number;
     yearsExperience: number;
     imagePath: string;
+    gender: string;
+    language: string[];
     createdAt: string;
     updatedAt?: string;
     isActive: boolean;
@@ -25,6 +27,8 @@ export interface DoctorBasicInfoCreateRequest {
     rating: number;
     yearsExperience: number;
     imagePath: string;
+    gender: string;
+    language: string[];
 }
 export interface DoctorBasicInfoUpdateRequest {
     name?: string;
@@ -33,6 +37,8 @@ export interface DoctorBasicInfoUpdateRequest {
     rating?: number;
     yearsExperience?: number;
     imagePath?: string;
+    gender?: string;
+    language?: string[];
     isActive?: boolean;
 }
 export interface PaginationParams {

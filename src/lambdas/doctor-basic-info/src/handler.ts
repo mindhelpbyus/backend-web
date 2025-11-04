@@ -17,7 +17,7 @@ import {
 // Use shared infrastructure components for configuration and error handling
 import { getTableName } from "../../../shared/config";
 import { createErrorHandler, withCorsHeaders } from "../../../shared/error-handling";
-import { validateDoctorBasicInfoCreate, validateDoctorBasicInfoUpdate, validatePaginationParams } from "../../../shared/validation";
+import { validateCreateRequest, validateUpdateRequest } from "./validation";
 import { createLogger, withLogging, PerformanceMonitor } from "../../../shared/logger";
 
 // Use local DynamoDB client to avoid version conflicts
@@ -68,7 +68,11 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       const monitor = new PerformanceMonitor(logger, 'create_doctor_basic_info', logContext);
 
       const body = event.body ? JSON.parse(event.body) : {};
-      const validationResult = validateDoctorBasicInfoCreate(body);
+      const validationErrors = validateCreateRequest(body);
+      const validationResult = {
+        isValid: validationErrors.length === 0,
+        errors: validationErrors
+      };
 
       if (!validationResult.isValid) {
         logger.logValidationError(validationResult.errors, logContext);
@@ -123,6 +127,8 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
         rating: body.rating,
         yearsExperience: body.yearsExperience,
         imagePath: body.imagePath,
+        gender: body.gender,
+        language: body.language,
         createdAt: now,
         isActive: true
       };
@@ -157,7 +163,17 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       const queryParams = event.queryStringParameters || {};
 
       // Validate pagination parameters
-      const paginationValidation = validatePaginationParams(queryParams);
+      const paginationErrors: string[] = [];
+      if (queryParams.limit !== undefined) {
+        const limit = parseInt(queryParams.limit);
+        if (isNaN(limit) || limit < 1 || limit > 100) {
+          paginationErrors.push('Limit must be a number between 1 and 100');
+        }
+      }
+      const paginationValidation = {
+        isValid: paginationErrors.length === 0,
+        errors: paginationErrors
+      };
       if (!paginationValidation.isValid) {
         logger.logValidationError(paginationValidation.errors, logContext);
         monitor.end(false);
@@ -278,7 +294,11 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
         const body = event.body ? JSON.parse(event.body) : {};
         const updateData: DoctorBasicInfoUpdateRequest = body;
-        const validationResult = validateDoctorBasicInfoUpdate(updateData);
+        const validationErrors = validateUpdateRequest(updateData);
+        const validationResult = {
+          isValid: validationErrors.length === 0,
+          errors: validationErrors
+        };
 
         if (!validationResult.isValid) {
           logger.logValidationError(validationResult.errors, doctorContext);

@@ -16,6 +16,8 @@ export interface DoctorBasicInfo {
   rating: number;             // 4.7
   yearsExperience: number;    // 8
   imagePath: string;          // public/images/doctor 1.png
+  gender: string;             // Male, Female, Other, Prefer not to say
+  language: string[];         // ['English', 'Spanish', 'French']
   createdAt: string;
   updatedAt?: string;
   isActive: boolean;
@@ -28,6 +30,8 @@ export interface DoctorBasicInfoCreateRequest {
   rating: number;
   yearsExperience: number;
   imagePath: string;
+  gender: string;
+  language: string[];
 }
 
 export interface DoctorBasicInfoUpdateRequest {
@@ -37,6 +41,8 @@ export interface DoctorBasicInfoUpdateRequest {
   rating?: number;
   yearsExperience?: number;
   imagePath?: string;
+  gender?: string;
+  language?: string[];
   isActive?: boolean;
 }
 

@@ -36,7 +36,9 @@ const DOCTORS_DATA = [
             title: 'Cardiologist',
             location: 'Brooklyn, NY',
             rating: 4.8,
-            yearsExperience: 12
+            yearsExperience: 12,
+            gender: 'Female',
+            language: ['English', 'Spanish']
         },
         profile: {
             educationalQualification: 'MD Cardiology, Johns Hopkins University; Residency at Mayo Clinic',
@@ -56,7 +58,9 @@ const DOCTORS_DATA = [
             title: 'Neurologist',
             location: 'San Diego, CA',
             rating: 4.9,
-            yearsExperience: 15
+            yearsExperience: 15,
+            gender: 'Male',
+            language: ['English', 'Chinese']
         },
         profile: {
             educationalQualification: 'MD Neurology, Stanford University; Fellowship in Movement Disorders',
@@ -76,7 +80,9 @@ const DOCTORS_DATA = [
             title: 'Pediatrician',
             location: 'Milwaukee, WI',
             rating: 4.7,
-            yearsExperience: 8
+            yearsExperience: 8,
+            gender: 'Female',
+            language: ['English', 'Spanish', 'Portuguese']
         },
         profile: {
             educationalQualification: 'MD Pediatrics, University of Chicago; Residency at Children\'s Hospital',
@@ -96,7 +102,9 @@ const DOCTORS_DATA = [
             title: 'Orthopedic Surgeon',
             location: 'Austin, TX',
             rating: 4.6,
-            yearsExperience: 18
+            yearsExperience: 18,
+            gender: 'Male',
+            language: ['English']
         },
         profile: {
             educationalQualification: 'MD Orthopedic Surgery, Baylor College of Medicine; Fellowship in Sports Medicine',
@@ -116,7 +124,9 @@ const DOCTORS_DATA = [
             title: 'Dermatologist',
             location: 'Tampa, FL',
             rating: 4.9,
-            yearsExperience: 10
+            yearsExperience: 10,
+            gender: 'Female',
+            language: ['English', 'French']
         },
         profile: {
             educationalQualification: 'MD Dermatology, University of Miami; Fellowship in Dermatopathology',

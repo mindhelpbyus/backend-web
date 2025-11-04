@@ -8907,261 +8907,6 @@ var RequestHandlerProtocol;
 
 /***/ }),
 
-/***/ 2556:
-/***/ ((__unused_webpack_module, exports) => {
-
-"use strict";
-
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.withLogging = exports.PerformanceMonitor = exports.createLogger = exports.Logger = exports.LogLevel = void 0;
-var LogLevel;
-(function (LogLevel) {
-    LogLevel[LogLevel["DEBUG"] = 0] = "DEBUG";
-    LogLevel[LogLevel["INFO"] = 1] = "INFO";
-    LogLevel[LogLevel["WARN"] = 2] = "WARN";
-    LogLevel[LogLevel["ERROR"] = 3] = "ERROR";
-})(LogLevel || (exports.LogLevel = LogLevel = {}));
-class Logger {
-    constructor(service, environment = "production" || 0) {
-        this.service = service;
-        this.environment = environment;
-        this.logLevel = this.getLogLevel();
-    }
-    getLogLevel() {
-        const level = process.env.LOG_LEVEL?.toUpperCase() || 'INFO';
-        switch (level) {
-            case 'DEBUG': return LogLevel.DEBUG;
-            case 'INFO': return LogLevel.INFO;
-            case 'WARN': return LogLevel.WARN;
-            case 'ERROR': return LogLevel.ERROR;
-            default: return LogLevel.INFO;
-        }
-    }
-    shouldLog(level) {
-        return level >= this.logLevel;
-    }
-    createLogEntry(level, message, context, error) {
-        const entry = {
-            timestamp: new Date().toISOString(),
-            level,
-            message,
-            service: this.service,
-            environment: this.environment
-        };
-        if (context) {
-            entry.context = context;
-        }
-        if (error) {
-            entry.error = {
-                name: error.name,
-                message: error.message,
-                stack: error.stack
-            };
-        }
-        return entry;
-    }
-    log(level, levelName, message, context, error) {
-        if (!this.shouldLog(level))
-            return;
-        const entry = this.createLogEntry(levelName, message, context, error);
-        // In production, use structured JSON logging
-        if (this.environment === 'production') {
-            console.log(JSON.stringify(entry));
-        }
-        else {
-            // In development, use more readable format
-            const contextStr = context ? ` | Context: ${JSON.stringify(context)}` : '';
-            const errorStr = error ? ` | Error: ${error.message}` : '';
-            console.log(`[${entry.timestamp}] ${levelName}: ${message}${contextStr}${errorStr}`);
-        }
-    }
-    debug(message, context) {
-        this.log(LogLevel.DEBUG, 'DEBUG', message, context);
-    }
-    info(message, context) {
-        this.log(LogLevel.INFO, 'INFO', message, context);
-    }
-    warn(message, context, error) {
-        this.log(LogLevel.WARN, 'WARN', message, context, error);
-    }
-    error(message, context, error) {
-        this.log(LogLevel.ERROR, 'ERROR', message, context, error);
-    }
-    // Convenience methods for common operations
-    logRequest(method, path, context) {
-        this.info(`Incoming ${method} request`, {
-            ...context,
-            method,
-            path,
-            operation: 'request_start'
-        });
-    }
-    logResponse(method, path, statusCode, duration, context) {
-        const message = `${method} ${path} - ${statusCode}`;
-        const logContext = {
-            ...context,
-            method,
-            path,
-            statusCode,
-            duration,
-            operation: 'request_complete'
-        };
-        if (statusCode >= 400) {
-            this.error(message, logContext);
-        }
-        else if (statusCode >= 300) {
-            this.warn(message, logContext);
-        }
-        else {
-            this.info(message, logContext);
-        }
-    }
-    logDatabaseOperation(operation, table, success, duration, context) {
-        const message = `Database ${operation} on ${table} - ${success ? 'SUCCESS' : 'FAILED'}`;
-        const logContext = {
-            ...context,
-            operation: `db_${operation}`,
-            table,
-            duration,
-            success
-        };
-        if (success) {
-            this.info(message, logContext);
-        }
-        else {
-            this.error(message, logContext);
-        }
-    }
-    logAuthentication(success, userId, reason, context) {
-        const message = success ? 'Authentication successful' : `Authentication failed: ${reason}`;
-        const logContext = {
-            ...context,
-            userId,
-            operation: 'authentication',
-            success,
-            reason
-        };
-        if (success) {
-            this.info(message, logContext);
-        }
-        else {
-            this.warn(message, logContext);
-        }
-    }
-    logValidationError(errors, context) {
-        this.warn('Validation failed', {
-            ...context,
-            operation: 'validation',
-            errors
-        });
-    }
-    logBusinessLogic(operation, success, details, context) {
-        const message = `Business operation: ${operation} - ${success ? 'SUCCESS' : 'FAILED'}`;
-        const logContext = {
-            ...context,
-            operation: `business_${operation}`,
-            success,
-            details
-        };
-        if (success) {
-            this.info(message, logContext);
-        }
-        else {
-            this.error(message, logContext);
-        }
-    }
-}
-exports.Logger = Logger;
-// Create service-specific loggers
-const createLogger = (service) => {
-    return new Logger(service);
-};
-exports.createLogger = createLogger;
-// Performance monitoring utility
-class PerformanceMonitor {
-    constructor(logger, operation, context = {}) {
-        this.logger = logger;
-        this.operation = operation;
-        this.context = context;
-        this.startTime = Date.now();
-        this.logger.debug(`Starting operation: ${operation}`, {
-            ...context,
-            operation: `${operation}_start`
-        });
-    }
-    end(success = true, additionalContext) {
-        const duration = Date.now() - this.startTime;
-        const message = `Operation ${this.operation} completed in ${duration}ms - ${success ? 'SUCCESS' : 'FAILED'}`;
-        const logContext = {
-            ...this.context,
-            ...additionalContext,
-            operation: `${this.operation}_complete`,
-            duration,
-            success
-        };
-        if (success) {
-            this.logger.info(message, logContext);
-        }
-        else {
-            this.logger.error(message, logContext);
-        }
-        return duration;
-    }
-    endWithError(error, additionalContext) {
-        const duration = Date.now() - this.startTime;
-        this.logger.error(`Operation ${this.operation} failed after ${duration}ms`, {
-            ...this.context,
-            ...additionalContext,
-            operation: `${this.operation}_error`,
-            duration
-        }, error);
-        return duration;
-    }
-}
-exports.PerformanceMonitor = PerformanceMonitor;
-// Middleware for Lambda request/response logging
-const withLogging = (handler, logger) => {
-    return async (event, context) => {
-        const requestId = context.awsRequestId;
-        const startTime = Date.now();
-        // Extract request information
-        const method = event.requestContext?.http?.method || 'UNKNOWN';
-        const path = event.rawPath || event.requestContext?.http?.path || 'UNKNOWN';
-        const userAgent = event.headers?.['user-agent'] || 'UNKNOWN';
-        const ip = event.requestContext?.http?.sourceIp || 'UNKNOWN';
-        const logContext = {
-            requestId,
-            method,
-            path,
-            userAgent,
-            ip
-        };
-        logger.logRequest(method, path, logContext);
-        try {
-            const result = await handler(event, context);
-            const duration = Date.now() - startTime;
-            logger.logResponse(method, path, result.statusCode || 200, duration, {
-                ...logContext,
-                responseSize: result.body ? result.body.length : 0
-            });
-            return result;
-        }
-        catch (error) {
-            const duration = Date.now() - startTime;
-            logger.error('Unhandled error in Lambda handler', {
-                ...logContext,
-                duration
-            }, error);
-            // Re-throw the error to maintain original behavior
-            throw error;
-        }
-    };
-};
-exports.withLogging = withLogging;
-
-
-/***/ }),
-
 /***/ 2562:
 /***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
@@ -9546,143 +9291,6 @@ const get = (fromObject, path) => {
     }
     return cursor;
 };
-
-
-/***/ }),
-
-/***/ 2837:
-/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
-
-"use strict";
-
-/**
- * Unified Configuration Service
- *
- * Provides consistent environment management and DynamoDB client configuration
- * across all Lambda functions in the telehealth platform.
- */
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.isProduction = exports.isLocalEnvironment = exports.getTableName = exports.getDynamoDBClient = exports.getConfig = exports.ConfigurationService = void 0;
-const client_dynamodb_1 = __webpack_require__(3556);
-const lib_dynamodb_1 = __webpack_require__(7230);
-class ConfigurationService {
-    constructor() {
-        this.dynamoClient = null;
-        this.config = this.loadConfiguration();
-        this.validateConfiguration();
-    }
-    static getInstance() {
-        if (!ConfigurationService.instance) {
-            ConfigurationService.instance = new ConfigurationService();
-        }
-        return ConfigurationService.instance;
-    }
-    loadConfiguration() {
-        const nodeEnv = ("production" || 0);
-        return {
-            nodeEnv,
-            region: process.env.AWS_REGION || process.env.REGION || 'us-east-1',
-            dynamoDbEndpoint: process.env.DYNAMODB_ENDPOINT,
-            tableNames: {
-                doctorBasicInfo: process.env.DOCTOR_BASIC_INFO_TABLE || 'DoctorBasicInfoTable',
-                doctorProfile: process.env.DOCTOR_PROFILE_TABLE || 'DoctorProfileTable',
-                consultationServices: process.env.CONSULTATION_SERVICES_TABLE || 'ConsultationServicesTable',
-                doctorAvailability: process.env.DOCTOR_AVAILABILITY_TABLE || 'DoctorAvailabilityTable',
-                patients: process.env.PATIENTS_TABLE || 'PatientsTable',
-                appointments: process.env.APPOINTMENTS_TABLE || 'AppointmentsTable',
-            },
-            logging: {
-                level: process.env.LOG_LEVEL || 'INFO',
-                enableFileLogging: process.env.ENABLE_FILE_LOGGING === 'true',
-            },
-            aws: {
-                accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-                secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
-            },
-        };
-    }
-    validateConfiguration() {
-        const required = ['region'];
-        const missing = required.filter(key => !this.config[key]);
-        if (missing.length > 0) {
-            throw new Error(`Missing required configuration: ${missing.join(', ')}`);
-        }
-    }
-    getConfig() {
-        return { ...this.config };
-    }
-    getTableName(table) {
-        return this.config.tableNames[table];
-    }
-    isLocalEnvironment() {
-        return this.config.nodeEnv === 'local' || !!this.config.dynamoDbEndpoint;
-    }
-    isProduction() {
-        return this.config.nodeEnv === 'production';
-    }
-    getDynamoDBClient() {
-        if (!this.dynamoClient) {
-            this.dynamoClient = this.createDynamoDBClient();
-        }
-        return this.dynamoClient;
-    }
-    createDynamoDBClient() {
-        const clientConfig = {
-            region: this.config.region,
-        };
-        // Configure for local development
-        if (this.isLocalEnvironment()) {
-            if (this.config.dynamoDbEndpoint) {
-                clientConfig.endpoint = this.config.dynamoDbEndpoint;
-            }
-            // Set dummy credentials for local development
-            clientConfig.credentials = {
-                accessKeyId: this.config.aws.accessKeyId || 'dummy',
-                secretAccessKey: this.config.aws.secretAccessKey || 'dummy',
-            };
-        }
-        const client = new client_dynamodb_1.DynamoDBClient(clientConfig);
-        return lib_dynamodb_1.DynamoDBDocumentClient.from(client, {
-            marshallOptions: {
-                convertEmptyValues: false,
-                removeUndefinedValues: true,
-                convertClassInstanceToMap: false,
-            },
-            unmarshallOptions: {
-                wrapNumbers: false,
-            },
-        });
-    }
-    refreshClient() {
-        this.dynamoClient = null;
-    }
-    updateConfig(updates) {
-        this.config = { ...this.config, ...updates };
-        this.refreshClient();
-    }
-}
-exports.ConfigurationService = ConfigurationService;
-// Convenience functions for common usage patterns
-const getConfig = () => {
-    return ConfigurationService.getInstance().getConfig();
-};
-exports.getConfig = getConfig;
-const getDynamoDBClient = () => {
-    return ConfigurationService.getInstance().getDynamoDBClient();
-};
-exports.getDynamoDBClient = getDynamoDBClient;
-const getTableName = (table) => {
-    return ConfigurationService.getInstance().getTableName(table);
-};
-exports.getTableName = getTableName;
-const isLocalEnvironment = () => {
-    return ConfigurationService.getInstance().isLocalEnvironment();
-};
-exports.isLocalEnvironment = isLocalEnvironment;
-const isProduction = () => {
-    return ConfigurationService.getInstance().isProduction();
-};
-exports.isProduction = isProduction;
 
 
 /***/ }),
@@ -15998,272 +15606,6 @@ const resolveAwsRegionExtensionConfiguration = (awsRegionExtensionConfiguration)
 
 /***/ }),
 
-/***/ 4188:
-/***/ ((__unused_webpack_module, exports) => {
-
-"use strict";
-
-/**
- * Shared Validation Pipeline
- *
- * Provides consistent request validation across all Lambda functions
- * in the telehealth platform.
- */
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.validatePaginationParams = exports.validateDoctorBasicInfoUpdate = exports.validateDoctorBasicInfoCreate = exports.ValidationService = void 0;
-class ValidationService {
-    /**
-     * Validate an object against a set of validation rules
-     */
-    static validate(data, rules) {
-        const errors = [];
-        for (const rule of rules) {
-            const fieldName = String(rule.field);
-            const value = data[rule.field];
-            // Check required fields
-            if (rule.required && (value === undefined || value === null || value === '')) {
-                errors.push(`${fieldName} is required`);
-                continue;
-            }
-            // Skip validation if field is not provided and not required
-            if (value === undefined || value === null) {
-                continue;
-            }
-            // Type validation
-            if (rule.type) {
-                const actualType = Array.isArray(value) ? 'array' : typeof value;
-                if (actualType !== rule.type) {
-                    errors.push(`${fieldName} must be of type ${rule.type}`);
-                    continue;
-                }
-            }
-            // String validations
-            if (typeof value === 'string') {
-                if (rule.minLength !== undefined && value.length < rule.minLength) {
-                    errors.push(`${fieldName} must be at least ${rule.minLength} characters long`);
-                }
-                if (rule.maxLength !== undefined && value.length > rule.maxLength) {
-                    errors.push(`${fieldName} must be no more than ${rule.maxLength} characters long`);
-                }
-                if (rule.pattern && !rule.pattern.test(value)) {
-                    errors.push(`${fieldName} format is invalid`);
-                }
-            }
-            // Number validations
-            if (typeof value === 'number') {
-                if (rule.min !== undefined && value < rule.min) {
-                    errors.push(`${fieldName} must be at least ${rule.min}`);
-                }
-                if (rule.max !== undefined && value > rule.max) {
-                    errors.push(`${fieldName} must be no more than ${rule.max}`);
-                }
-            }
-            // Custom validation
-            if (rule.custom) {
-                const customError = rule.custom(value);
-                if (customError) {
-                    errors.push(customError);
-                }
-            }
-        }
-        return {
-            isValid: errors.length === 0,
-            errors
-        };
-    }
-    /**
-     * Validate doctor basic info creation request
-     */
-    static validateDoctorBasicInfoCreate(data) {
-        const rules = [
-            {
-                field: 'name',
-                required: true,
-                type: 'string',
-                minLength: 2,
-                maxLength: 100,
-                custom: (value) => {
-                    if (value && value.trim().length < 2) {
-                        return 'Name must be at least 2 characters long after trimming whitespace';
-                    }
-                    return null;
-                }
-            },
-            {
-                field: 'title',
-                required: true,
-                type: 'string',
-                minLength: 2,
-                maxLength: 100,
-                custom: (value) => {
-                    if (value && value.trim().length < 2) {
-                        return 'Title must be at least 2 characters long after trimming whitespace';
-                    }
-                    return null;
-                }
-            },
-            {
-                field: 'location',
-                required: true,
-                type: 'string',
-                minLength: 2,
-                maxLength: 100,
-                custom: (value) => {
-                    if (value && value.trim().length < 2) {
-                        return 'Location must be at least 2 characters long after trimming whitespace';
-                    }
-                    return null;
-                }
-            },
-            {
-                field: 'rating',
-                required: true,
-                type: 'number',
-                min: 0,
-                max: 5
-            },
-            {
-                field: 'yearsExperience',
-                required: true,
-                type: 'number',
-                min: 0,
-                max: 50
-            },
-            {
-                field: 'imagePath',
-                required: true,
-                type: 'string',
-                minLength: 1,
-                maxLength: 500,
-                custom: (value) => {
-                    if (value && value.trim().length === 0) {
-                        return 'Image path cannot be empty';
-                    }
-                    return null;
-                }
-            }
-        ];
-        return this.validate(data, rules);
-    }
-    /**
-     * Validate doctor basic info update request
-     */
-    static validateDoctorBasicInfoUpdate(data) {
-        const rules = [
-            {
-                field: 'name',
-                type: 'string',
-                minLength: 2,
-                maxLength: 100,
-                custom: (value) => {
-                    if (value !== undefined && value.trim().length < 2) {
-                        return 'Name must be at least 2 characters long after trimming whitespace';
-                    }
-                    return null;
-                }
-            },
-            {
-                field: 'title',
-                type: 'string',
-                minLength: 2,
-                maxLength: 100,
-                custom: (value) => {
-                    if (value !== undefined && value.trim().length < 2) {
-                        return 'Title must be at least 2 characters long after trimming whitespace';
-                    }
-                    return null;
-                }
-            },
-            {
-                field: 'location',
-                type: 'string',
-                minLength: 2,
-                maxLength: 100,
-                custom: (value) => {
-                    if (value !== undefined && value.trim().length < 2) {
-                        return 'Location must be at least 2 characters long after trimming whitespace';
-                    }
-                    return null;
-                }
-            },
-            {
-                field: 'rating',
-                type: 'number',
-                min: 0,
-                max: 5
-            },
-            {
-                field: 'yearsExperience',
-                type: 'number',
-                min: 0,
-                max: 50
-            },
-            {
-                field: 'imagePath',
-                type: 'string',
-                minLength: 1,
-                maxLength: 500,
-                custom: (value) => {
-                    if (value !== undefined && value.trim().length === 0) {
-                        return 'Image path cannot be empty';
-                    }
-                    return null;
-                }
-            },
-            {
-                field: 'isActive',
-                type: 'boolean'
-            }
-        ];
-        return this.validate(data, rules);
-    }
-    /**
-     * Validate pagination parameters
-     */
-    static validatePaginationParams(queryParams) {
-        const rules = [
-            {
-                field: 'limit',
-                type: 'number',
-                min: 1,
-                max: 100,
-                custom: (value) => {
-                    if (value !== undefined) {
-                        const parsed = parseInt(value);
-                        if (isNaN(parsed)) {
-                            return 'Limit must be a valid number';
-                        }
-                    }
-                    return null;
-                }
-            }
-        ];
-        // Convert string values to numbers for validation
-        const processedParams = { ...queryParams };
-        if (processedParams.limit !== undefined) {
-            processedParams.limit = parseInt(processedParams.limit);
-        }
-        return this.validate(processedParams, rules);
-    }
-}
-exports.ValidationService = ValidationService;
-// Convenience functions for common validations
-const validateDoctorBasicInfoCreate = (data) => {
-    return ValidationService.validateDoctorBasicInfoCreate(data);
-};
-exports.validateDoctorBasicInfoCreate = validateDoctorBasicInfoCreate;
-const validateDoctorBasicInfoUpdate = (data) => {
-    return ValidationService.validateDoctorBasicInfoUpdate(data);
-};
-exports.validateDoctorBasicInfoUpdate = validateDoctorBasicInfoUpdate;
-const validatePaginationParams = (queryParams) => {
-    return ValidationService.validatePaginationParams(queryParams);
-};
-exports.validatePaginationParams = validatePaginationParams;
-
-
-/***/ }),
-
 /***/ 4291:
 /***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
@@ -19882,6 +19224,144 @@ More information can be found at: https://a.co/74kJMmI`);
 
 /***/ }),
 
+/***/ 5131:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.validateCreateRequest = validateCreateRequest;
+exports.validateUpdateRequest = validateUpdateRequest;
+function validateCreateRequest(data) {
+    const errors = [];
+    // Validate required fields
+    if (!data.name || typeof data.name !== 'string' || data.name.trim().length < 2) {
+        errors.push("Name is required and must be at least 2 characters long");
+    }
+    if (!data.title || typeof data.title !== 'string' || data.title.trim().length < 2) {
+        errors.push("Title is required and must be at least 2 characters long");
+    }
+    if (!data.location || typeof data.location !== 'string' || data.location.trim().length < 2) {
+        errors.push("Location is required and must be at least 2 characters long");
+    }
+    if (!data.imagePath || typeof data.imagePath !== 'string' || data.imagePath.trim().length === 0) {
+        errors.push("Image path is required");
+    }
+    // Validate rating range (0-5)
+    if (data.rating === undefined || data.rating === null || typeof data.rating !== 'number') {
+        errors.push("Rating is required and must be a number");
+    }
+    else if (data.rating < 0 || data.rating > 5) {
+        errors.push("Rating must be between 0 and 5");
+    }
+    // Validate years of experience
+    if (data.yearsExperience === undefined || data.yearsExperience === null || typeof data.yearsExperience !== 'number') {
+        errors.push("Years of experience is required and must be a number");
+    }
+    else if (data.yearsExperience < 0 || data.yearsExperience > 50) {
+        errors.push("Years of experience must be between 0 and 50");
+    }
+    // Validate gender
+    if (!data.gender || typeof data.gender !== 'string' || data.gender.trim().length === 0) {
+        errors.push("Gender is required");
+    }
+    else {
+        const validGenders = ['Male', 'Female', 'Other', 'Prefer not to say'];
+        if (!validGenders.includes(data.gender)) {
+            errors.push("Gender must be one of: Male, Female, Other, Prefer not to say");
+        }
+    }
+    // Validate language
+    if (!data.language || !Array.isArray(data.language) || data.language.length === 0) {
+        errors.push("Language is required and must be a non-empty array");
+    }
+    else {
+        const validLanguages = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Chinese', 'Japanese', 'Korean', 'Arabic', 'Hindi', 'Russian'];
+        for (const lang of data.language) {
+            if (typeof lang !== 'string' || lang.trim().length === 0) {
+                errors.push("All language entries must be non-empty strings");
+                break;
+            }
+            if (!validLanguages.includes(lang)) {
+                errors.push(`Invalid language: ${lang}. Valid languages are: ${validLanguages.join(', ')}`);
+                break;
+            }
+        }
+    }
+    return errors;
+}
+function validateUpdateRequest(data) {
+    const errors = [];
+    if (data.name !== undefined) {
+        if (typeof data.name !== 'string' || data.name.trim().length < 2) {
+            errors.push("Name must be at least 2 characters long");
+        }
+    }
+    if (data.title !== undefined) {
+        if (typeof data.title !== 'string' || data.title.trim().length < 2) {
+            errors.push("Title must be at least 2 characters long");
+        }
+    }
+    if (data.location !== undefined) {
+        if (typeof data.location !== 'string' || data.location.trim().length < 2) {
+            errors.push("Location must be at least 2 characters long");
+        }
+    }
+    if (data.rating !== undefined) {
+        if (typeof data.rating !== 'number' || data.rating < 0 || data.rating > 5) {
+            errors.push("Rating must be a number between 0 and 5");
+        }
+    }
+    if (data.yearsExperience !== undefined) {
+        if (typeof data.yearsExperience !== 'number' || data.yearsExperience < 0 || data.yearsExperience > 50) {
+            errors.push("Years of experience must be a number between 0 and 50");
+        }
+    }
+    if (data.imagePath !== undefined) {
+        if (typeof data.imagePath !== 'string' || data.imagePath.trim().length === 0) {
+            errors.push("Image path cannot be empty");
+        }
+    }
+    if (data.isActive !== undefined) {
+        if (typeof data.isActive !== 'boolean') {
+            errors.push("isActive must be a boolean value");
+        }
+    }
+    if (data.gender !== undefined) {
+        if (typeof data.gender !== 'string' || data.gender.trim().length === 0) {
+            errors.push("Gender must be a non-empty string");
+        }
+        else {
+            const validGenders = ['Male', 'Female', 'Other', 'Prefer not to say'];
+            if (!validGenders.includes(data.gender)) {
+                errors.push("Gender must be one of: Male, Female, Other, Prefer not to say");
+            }
+        }
+    }
+    if (data.language !== undefined) {
+        if (!Array.isArray(data.language) || data.language.length === 0) {
+            errors.push("Language must be a non-empty array");
+        }
+        else {
+            const validLanguages = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Chinese', 'Japanese', 'Korean', 'Arabic', 'Hindi', 'Russian'];
+            for (const lang of data.language) {
+                if (typeof lang !== 'string' || lang.trim().length === 0) {
+                    errors.push("All language entries must be non-empty strings");
+                    break;
+                }
+                if (!validLanguages.includes(lang)) {
+                    errors.push(`Invalid language: ${lang}. Valid languages are: ${validLanguages.join(', ')}`);
+                    break;
+                }
+            }
+        }
+    }
+    return errors;
+}
+
+
+/***/ }),
+
 /***/ 5172:
 /***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
@@ -20036,256 +19516,6 @@ const fromString = (input, encoding) => {
     }
     return encoding ? buffer__WEBPACK_IMPORTED_MODULE_1__.Buffer.from(input, encoding) : buffer__WEBPACK_IMPORTED_MODULE_1__.Buffer.from(input);
 };
-
-
-/***/ }),
-
-/***/ 5299:
-/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
-
-"use strict";
-
-/**
- * Centralized Error Handling System
- *
- * Provides consistent error responses, HTTP status codes, and error logging
- * across all Lambda functions in the telehealth platform.
- */
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.withCorsHeaders = exports.getCorsHeaders = exports.createErrorHandler = exports.ErrorHandler = exports.ErrorType = void 0;
-const logger_1 = __webpack_require__(2556);
-var ErrorType;
-(function (ErrorType) {
-    ErrorType["VALIDATION_ERROR"] = "VALIDATION_ERROR";
-    ErrorType["NOT_FOUND"] = "NOT_FOUND";
-    ErrorType["DUPLICATE_ERROR"] = "DUPLICATE_ERROR";
-    ErrorType["REFERENTIAL_INTEGRITY_ERROR"] = "REFERENTIAL_INTEGRITY_ERROR";
-    ErrorType["DATABASE_ERROR"] = "DATABASE_ERROR";
-    ErrorType["AUTHENTICATION_ERROR"] = "AUTHENTICATION_ERROR";
-    ErrorType["AUTHORIZATION_ERROR"] = "AUTHORIZATION_ERROR";
-    ErrorType["RATE_LIMIT_ERROR"] = "RATE_LIMIT_ERROR";
-    ErrorType["INTERNAL_SERVER_ERROR"] = "INTERNAL_SERVER_ERROR";
-    ErrorType["BAD_REQUEST"] = "BAD_REQUEST";
-    ErrorType["CONFLICT"] = "CONFLICT";
-    ErrorType["SERVICE_UNAVAILABLE"] = "SERVICE_UNAVAILABLE";
-})(ErrorType || (exports.ErrorType = ErrorType = {}));
-class ErrorHandler {
-    constructor(service) {
-        this.service = service;
-        this.logger = (0, logger_1.createLogger)(service);
-    }
-    getHttpStatusCode(errorType) {
-        const statusMap = {
-            [ErrorType.VALIDATION_ERROR]: 400,
-            [ErrorType.BAD_REQUEST]: 400,
-            [ErrorType.NOT_FOUND]: 404,
-            [ErrorType.AUTHENTICATION_ERROR]: 401,
-            [ErrorType.AUTHORIZATION_ERROR]: 403,
-            [ErrorType.DUPLICATE_ERROR]: 409,
-            [ErrorType.CONFLICT]: 409,
-            [ErrorType.REFERENTIAL_INTEGRITY_ERROR]: 409,
-            [ErrorType.RATE_LIMIT_ERROR]: 429,
-            [ErrorType.INTERNAL_SERVER_ERROR]: 500,
-            [ErrorType.DATABASE_ERROR]: 500,
-            [ErrorType.SERVICE_UNAVAILABLE]: 503,
-        };
-        return statusMap[errorType] || 500;
-    }
-    createErrorResponse(errorType, message, requestId, details) {
-        return {
-            success: false,
-            error: {
-                code: errorType,
-                message,
-                details,
-            },
-            requestId,
-            timestamp: new Date().toISOString(),
-        };
-    }
-    logError(errorType, message, context, originalError) {
-        const logContext = {
-            ...context,
-            service: this.service,
-            errorType,
-            statusCode: this.getHttpStatusCode(errorType),
-        };
-        this.logger.error(message, logContext, originalError);
-    }
-    handleValidationError(errors, requestId, context = {}) {
-        const errorType = ErrorType.VALIDATION_ERROR;
-        const message = 'Request validation failed';
-        this.logError(errorType, message, {
-            ...context,
-            service: this.service,
-            operation: context.operation || 'validation',
-            requestId,
-            details: { validationErrors: errors },
-        });
-        const response = this.createErrorResponse(errorType, message, requestId, {
-            validationErrors: errors,
-        });
-        return {
-            statusCode: this.getHttpStatusCode(errorType),
-            body: JSON.stringify(response),
-        };
-    }
-    handleNotFoundError(resource, id, requestId, context = {}) {
-        const errorType = ErrorType.NOT_FOUND;
-        const message = `${resource} with ID ${id} not found`;
-        this.logError(errorType, message, {
-            ...context,
-            service: this.service,
-            operation: context.operation || 'get',
-            requestId,
-            resourceType: resource,
-            resourceId: id,
-        });
-        const response = this.createErrorResponse(errorType, message, requestId);
-        return {
-            statusCode: this.getHttpStatusCode(errorType),
-            body: JSON.stringify(response),
-        };
-    }
-    handleDuplicateError(resource, field, requestId, context = {}) {
-        const errorType = ErrorType.DUPLICATE_ERROR;
-        const message = `${resource} with this ${field} already exists`;
-        this.logError(errorType, message, {
-            ...context,
-            service: this.service,
-            operation: context.operation || 'create',
-            requestId,
-            resourceType: resource,
-            duplicateField: field,
-        });
-        const response = this.createErrorResponse(errorType, message, requestId, {
-            resource,
-            field,
-        });
-        return {
-            statusCode: this.getHttpStatusCode(errorType),
-            body: JSON.stringify(response),
-        };
-    }
-    handleReferentialIntegrityError(resource, id, relatedTables, requestId, context = {}) {
-        const errorType = ErrorType.REFERENTIAL_INTEGRITY_ERROR;
-        const message = `Cannot modify ${resource} ${id} due to existing references`;
-        this.logError(errorType, message, {
-            ...context,
-            service: this.service,
-            operation: context.operation || 'delete',
-            requestId,
-            resourceType: resource,
-            resourceId: id,
-            relatedTables,
-        });
-        const response = this.createErrorResponse(errorType, message, requestId, {
-            relatedTables,
-        });
-        return {
-            statusCode: this.getHttpStatusCode(errorType),
-            body: JSON.stringify(response),
-        };
-    }
-    handleDatabaseError(operation, requestId, originalError, context = {}) {
-        const errorType = ErrorType.DATABASE_ERROR;
-        const message = `Database operation failed: ${operation}`;
-        this.logError(errorType, message, {
-            ...context,
-            service: this.service,
-            operation,
-            requestId,
-        }, originalError);
-        const response = this.createErrorResponse(errorType, 'A database error occurred', requestId,  false ? 0 : undefined);
-        return {
-            statusCode: this.getHttpStatusCode(errorType),
-            body: JSON.stringify(response),
-        };
-    }
-    handleInternalError(requestId, originalError, context = {}) {
-        const errorType = ErrorType.INTERNAL_SERVER_ERROR;
-        const message = 'An internal server error occurred';
-        this.logError(errorType, message, {
-            ...context,
-            service: this.service,
-            operation: context.operation || 'unknown',
-            requestId,
-        }, originalError);
-        const response = this.createErrorResponse(errorType, message, requestId,  false ? 0 : undefined);
-        return {
-            statusCode: this.getHttpStatusCode(errorType),
-            body: JSON.stringify(response),
-        };
-    }
-    createSuccessResponse(data, requestId, message) {
-        return {
-            success: true,
-            data,
-            message,
-            requestId,
-            timestamp: new Date().toISOString(),
-        };
-    }
-    createPaginatedResponse(items, count, requestId, totalCount, lastEvaluatedKey) {
-        return {
-            success: true,
-            data: {
-                items,
-                count,
-                totalCount,
-                lastEvaluatedKey,
-            },
-            requestId,
-            timestamp: new Date().toISOString(),
-        };
-    }
-    formatSuccessResponse(data, requestId, message) {
-        const response = this.createSuccessResponse(data, requestId, message);
-        this.logger.info(`Operation completed successfully`, {
-            service: this.service,
-            requestId,
-            operation: 'success_response',
-        });
-        return {
-            statusCode: 200,
-            body: JSON.stringify(response),
-        };
-    }
-    formatPaginatedResponse(items, count, requestId, totalCount, lastEvaluatedKey) {
-        const response = this.createPaginatedResponse(items, count, requestId, totalCount, lastEvaluatedKey);
-        this.logger.info(`Paginated operation completed successfully`, {
-            service: this.service,
-            requestId,
-            operation: 'paginated_response',
-            count,
-            totalCount,
-        });
-        return {
-            statusCode: 200,
-            body: JSON.stringify(response),
-        };
-    }
-}
-exports.ErrorHandler = ErrorHandler;
-// Utility function to create service-specific error handlers
-const createErrorHandler = (service) => {
-    return new ErrorHandler(service);
-};
-exports.createErrorHandler = createErrorHandler;
-// Common CORS headers for all responses
-const getCorsHeaders = () => ({
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-    'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
-    'Content-Type': 'application/json',
-});
-exports.getCorsHeaders = getCorsHeaders;
-// Wrapper function to add CORS headers to any response
-const withCorsHeaders = (response) => ({
-    ...response,
-    headers: (0, exports.getCorsHeaders)(),
-});
-exports.withCorsHeaders = withCorsHeaders;
 
 
 /***/ }),
@@ -20811,177 +20041,6 @@ function extendedEncodeURIComponent(str) {
         return "%" + c.charCodeAt(0).toString(16).toUpperCase();
     });
 }
-
-
-/***/ }),
-
-/***/ 5773:
-/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
-
-"use strict";
-
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.ReferentialIntegrityService = void 0;
-const config_1 = __webpack_require__(7028);
-const lib_dynamodb_1 = __webpack_require__(3832);
-const logger_1 = __webpack_require__(2556);
-const doc = (0, config_1.getDynamoDBClient)();
-const logger = (0, logger_1.createLogger)('referential-integrity');
-class ReferentialIntegrityService {
-    /**
-     * Check if a doctor has related data in other tables before deletion
-     */
-    async validateDoctorDeletion(doctorId) {
-        const relatedTables = [];
-        try {
-            logger.info('Validating doctor deletion', { doctorId });
-            // Check DoctorProfile table - handle case where table might not exist
-            try {
-                const profileTable = process.env.DOCTOR_PROFILE_TABLE || "DoctorProfileTable";
-                const profileResult = await doc.send(new lib_dynamodb_1.QueryCommand({
-                    TableName: profileTable,
-                    KeyConditionExpression: "doctorId = :doctorId",
-                    ExpressionAttributeValues: { ":doctorId": doctorId },
-                    Select: "COUNT"
-                }));
-                if (profileResult.Count && profileResult.Count > 0) {
-                    relatedTables.push("DoctorProfile");
-                }
-            }
-            catch (profileError) {
-                logger.warn('Could not check DoctorProfile table', {
-                    doctorId,
-                    error: profileError.message,
-                    errorCode: profileError.name
-                });
-                // If table doesn't exist, continue - don't block deletion
-                if (profileError.name !== 'ResourceNotFoundException') {
-                    throw profileError;
-                }
-            }
-            // Check ConsultationServices table - handle case where table might not exist
-            try {
-                const servicesTable = process.env.CONSULTATION_SERVICES_TABLE || "ConsultationServicesTable";
-                const servicesResult = await doc.send(new lib_dynamodb_1.QueryCommand({
-                    TableName: servicesTable,
-                    IndexName: "doctor-services-index",
-                    KeyConditionExpression: "doctorId = :doctorId",
-                    ExpressionAttributeValues: { ":doctorId": doctorId },
-                    Select: "COUNT"
-                }));
-                if (servicesResult.Count && servicesResult.Count > 0) {
-                    relatedTables.push("ConsultationServices");
-                }
-            }
-            catch (servicesError) {
-                logger.warn('Could not check ConsultationServices table', {
-                    doctorId,
-                    error: servicesError.message,
-                    errorCode: servicesError.name
-                });
-                // If table doesn't exist, continue - don't block deletion
-                if (servicesError.name !== 'ResourceNotFoundException') {
-                    throw servicesError;
-                }
-            }
-            // Check DoctorAvailability table - handle case where table might not exist
-            try {
-                const availabilityTable = process.env.DOCTOR_AVAILABILITY_TABLE || "DoctorAvailabilityTable";
-                const availabilityResult = await doc.send(new lib_dynamodb_1.QueryCommand({
-                    TableName: availabilityTable,
-                    IndexName: "doctor-availability-index",
-                    KeyConditionExpression: "doctorId = :doctorId",
-                    ExpressionAttributeValues: { ":doctorId": doctorId },
-                    Select: "COUNT"
-                }));
-                if (availabilityResult.Count && availabilityResult.Count > 0) {
-                    relatedTables.push("DoctorAvailability");
-                }
-            }
-            catch (availabilityError) {
-                logger.warn('Could not check DoctorAvailability table', {
-                    doctorId,
-                    error: availabilityError.message,
-                    errorCode: availabilityError.name
-                });
-                // If table doesn't exist, continue - don't block deletion
-                if (availabilityError.name !== 'ResourceNotFoundException') {
-                    throw availabilityError;
-                }
-            }
-            const result = {
-                canDelete: relatedTables.length === 0,
-                relatedTables
-            };
-            logger.info('Doctor deletion validation completed', { doctorId, ...result });
-            return result;
-        }
-        catch (error) {
-            logger.error('Error validating doctor deletion', { doctorId, error: error.message });
-            throw new Error(`Failed to validate referential integrity: ${error.message}`);
-        }
-    }
-    /**
-     * Check for duplicate doctor names in the same location
-     */
-    async checkDuplicateDoctor(name, location, excludeDoctorId) {
-        try {
-            logger.info('Checking for duplicate doctor', { name, location, excludeDoctorId });
-            const table = process.env.DOCTOR_BASIC_INFO_TABLE || "DoctorBasicInfoTable";
-            // First try with location-index, fallback to scan if index doesn't exist
-            try {
-                const result = await doc.send(new lib_dynamodb_1.QueryCommand({
-                    TableName: table,
-                    IndexName: "location-index",
-                    KeyConditionExpression: "#location = :location",
-                    FilterExpression: "#name = :name" + (excludeDoctorId ? " AND doctorId <> :excludeId" : ""),
-                    ExpressionAttributeNames: {
-                        "#location": "location",
-                        "#name": "name"
-                    },
-                    ExpressionAttributeValues: {
-                        ":location": location,
-                        ":name": name,
-                        ...(excludeDoctorId && { ":excludeId": excludeDoctorId })
-                    },
-                    Select: "COUNT"
-                }));
-                const isDuplicate = (result.Count || 0) > 0;
-                logger.info('Duplicate check completed using index', { name, location, isDuplicate });
-                return isDuplicate;
-            }
-            catch (indexError) {
-                logger.warn('Location index not available, falling back to scan', {
-                    error: indexError.message,
-                    errorCode: indexError.name
-                });
-                // Fallback to scan if index doesn't exist
-                const result = await doc.send(new lib_dynamodb_1.ScanCommand({
-                    TableName: table,
-                    FilterExpression: "#location = :location AND #name = :name" + (excludeDoctorId ? " AND doctorId <> :excludeId" : ""),
-                    ExpressionAttributeNames: {
-                        "#location": "location",
-                        "#name": "name"
-                    },
-                    ExpressionAttributeValues: {
-                        ":location": location,
-                        ":name": name,
-                        ...(excludeDoctorId && { ":excludeId": excludeDoctorId })
-                    },
-                    Select: "COUNT"
-                }));
-                const isDuplicate = (result.Count || 0) > 0;
-                logger.info('Duplicate check completed using scan', { name, location, isDuplicate });
-                return isDuplicate;
-            }
-        }
-        catch (error) {
-            logger.error('Error checking duplicate doctor', { name, location, error: error.message });
-            throw new Error(`Failed to check for duplicate doctor: ${error.message}`);
-        }
-    }
-}
-exports.ReferentialIntegrityService = ReferentialIntegrityService;
 
 
 /***/ }),
@@ -26954,37 +26013,6 @@ module.exports = require("url");
 
 /***/ }),
 
-/***/ 7028:
-/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
-
-"use strict";
-
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.getDynamoDBClient = void 0;
-const client_dynamodb_1 = __webpack_require__(8795);
-const lib_dynamodb_1 = __webpack_require__(3832);
-const getDynamoDBClient = () => {
-    const clientConfig = {
-        region: process.env.AWS_REGION || process.env.REGION || 'us-east-1'
-    };
-    // Only set endpoint for local development (when DYNAMODB_ENDPOINT is set)
-    if (process.env.DYNAMODB_ENDPOINT) {
-        clientConfig.endpoint = process.env.DYNAMODB_ENDPOINT;
-        // Only set explicit credentials for local development
-        clientConfig.credentials = {
-            accessKeyId: process.env.AWS_ACCESS_KEY_ID || 'dummy',
-            secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || 'dummy'
-        };
-    }
-    // For AWS Lambda, don't set credentials - let IAM role handle it
-    const client = new client_dynamodb_1.DynamoDBClient(clientConfig);
-    return lib_dynamodb_1.DynamoDBDocumentClient.from(client);
-};
-exports.getDynamoDBClient = getDynamoDBClient;
-
-
-/***/ }),
-
 /***/ 7029:
 /***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
@@ -29457,6 +28485,177 @@ function version(uuid) {
 
 /***/ }),
 
+/***/ 7747:
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.ReferentialIntegrityService = void 0;
+const config_1 = __webpack_require__(8838);
+const lib_dynamodb_1 = __webpack_require__(3832);
+const logger_1 = __webpack_require__(8682);
+const doc = (0, config_1.getDynamoDBClient)();
+const logger = (0, logger_1.createLogger)('referential-integrity');
+class ReferentialIntegrityService {
+    /**
+     * Check if a doctor has related data in other tables before deletion
+     */
+    async validateDoctorDeletion(doctorId) {
+        const relatedTables = [];
+        try {
+            logger.info('Validating doctor deletion', { doctorId });
+            // Check DoctorProfile table - handle case where table might not exist
+            try {
+                const profileTable = process.env.DOCTOR_PROFILE_TABLE || "DoctorProfileTable";
+                const profileResult = await doc.send(new lib_dynamodb_1.QueryCommand({
+                    TableName: profileTable,
+                    KeyConditionExpression: "doctorId = :doctorId",
+                    ExpressionAttributeValues: { ":doctorId": doctorId },
+                    Select: "COUNT"
+                }));
+                if (profileResult.Count && profileResult.Count > 0) {
+                    relatedTables.push("DoctorProfile");
+                }
+            }
+            catch (profileError) {
+                logger.warn('Could not check DoctorProfile table', {
+                    doctorId,
+                    error: profileError.message,
+                    errorCode: profileError.name
+                });
+                // If table doesn't exist, continue - don't block deletion
+                if (profileError.name !== 'ResourceNotFoundException') {
+                    throw profileError;
+                }
+            }
+            // Check ConsultationServices table - handle case where table might not exist
+            try {
+                const servicesTable = process.env.CONSULTATION_SERVICES_TABLE || "ConsultationServicesTable";
+                const servicesResult = await doc.send(new lib_dynamodb_1.QueryCommand({
+                    TableName: servicesTable,
+                    IndexName: "doctor-services-index",
+                    KeyConditionExpression: "doctorId = :doctorId",
+                    ExpressionAttributeValues: { ":doctorId": doctorId },
+                    Select: "COUNT"
+                }));
+                if (servicesResult.Count && servicesResult.Count > 0) {
+                    relatedTables.push("ConsultationServices");
+                }
+            }
+            catch (servicesError) {
+                logger.warn('Could not check ConsultationServices table', {
+                    doctorId,
+                    error: servicesError.message,
+                    errorCode: servicesError.name
+                });
+                // If table doesn't exist, continue - don't block deletion
+                if (servicesError.name !== 'ResourceNotFoundException') {
+                    throw servicesError;
+                }
+            }
+            // Check DoctorAvailability table - handle case where table might not exist
+            try {
+                const availabilityTable = process.env.DOCTOR_AVAILABILITY_TABLE || "DoctorAvailabilityTable";
+                const availabilityResult = await doc.send(new lib_dynamodb_1.QueryCommand({
+                    TableName: availabilityTable,
+                    IndexName: "doctor-availability-index",
+                    KeyConditionExpression: "doctorId = :doctorId",
+                    ExpressionAttributeValues: { ":doctorId": doctorId },
+                    Select: "COUNT"
+                }));
+                if (availabilityResult.Count && availabilityResult.Count > 0) {
+                    relatedTables.push("DoctorAvailability");
+                }
+            }
+            catch (availabilityError) {
+                logger.warn('Could not check DoctorAvailability table', {
+                    doctorId,
+                    error: availabilityError.message,
+                    errorCode: availabilityError.name
+                });
+                // If table doesn't exist, continue - don't block deletion
+                if (availabilityError.name !== 'ResourceNotFoundException') {
+                    throw availabilityError;
+                }
+            }
+            const result = {
+                canDelete: relatedTables.length === 0,
+                relatedTables
+            };
+            logger.info('Doctor deletion validation completed', { doctorId, ...result });
+            return result;
+        }
+        catch (error) {
+            logger.error('Error validating doctor deletion', { doctorId, error: error.message });
+            throw new Error(`Failed to validate referential integrity: ${error.message}`);
+        }
+    }
+    /**
+     * Check for duplicate doctor names in the same location
+     */
+    async checkDuplicateDoctor(name, location, excludeDoctorId) {
+        try {
+            logger.info('Checking for duplicate doctor', { name, location, excludeDoctorId });
+            const table = process.env.DOCTOR_BASIC_INFO_TABLE || "DoctorBasicInfoTable";
+            // First try with location-index, fallback to scan if index doesn't exist
+            try {
+                const result = await doc.send(new lib_dynamodb_1.QueryCommand({
+                    TableName: table,
+                    IndexName: "location-index",
+                    KeyConditionExpression: "#location = :location",
+                    FilterExpression: "#name = :name" + (excludeDoctorId ? " AND doctorId <> :excludeId" : ""),
+                    ExpressionAttributeNames: {
+                        "#location": "location",
+                        "#name": "name"
+                    },
+                    ExpressionAttributeValues: {
+                        ":location": location,
+                        ":name": name,
+                        ...(excludeDoctorId && { ":excludeId": excludeDoctorId })
+                    },
+                    Select: "COUNT"
+                }));
+                const isDuplicate = (result.Count || 0) > 0;
+                logger.info('Duplicate check completed using index', { name, location, isDuplicate });
+                return isDuplicate;
+            }
+            catch (indexError) {
+                logger.warn('Location index not available, falling back to scan', {
+                    error: indexError.message,
+                    errorCode: indexError.name
+                });
+                // Fallback to scan if index doesn't exist
+                const result = await doc.send(new lib_dynamodb_1.ScanCommand({
+                    TableName: table,
+                    FilterExpression: "#location = :location AND #name = :name" + (excludeDoctorId ? " AND doctorId <> :excludeId" : ""),
+                    ExpressionAttributeNames: {
+                        "#location": "location",
+                        "#name": "name"
+                    },
+                    ExpressionAttributeValues: {
+                        ":location": location,
+                        ":name": name,
+                        ...(excludeDoctorId && { ":excludeId": excludeDoctorId })
+                    },
+                    Select: "COUNT"
+                }));
+                const isDuplicate = (result.Count || 0) > 0;
+                logger.info('Duplicate check completed using scan', { name, location, isDuplicate });
+                return isDuplicate;
+            }
+        }
+        catch (error) {
+            logger.error('Error checking duplicate doctor', { name, location, error: error.message });
+            throw new Error(`Failed to check for duplicate doctor: ${error.message}`);
+        }
+    }
+}
+exports.ReferentialIntegrityService = ReferentialIntegrityService;
+
+
+/***/ }),
+
 /***/ 7781:
 /***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
@@ -31684,6 +30883,261 @@ const toEndpointV1 = (endpoint) => {
 
 "use strict";
 module.exports = require("http");
+
+/***/ }),
+
+/***/ 8682:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.withLogging = exports.PerformanceMonitor = exports.createLogger = exports.Logger = exports.LogLevel = void 0;
+var LogLevel;
+(function (LogLevel) {
+    LogLevel[LogLevel["DEBUG"] = 0] = "DEBUG";
+    LogLevel[LogLevel["INFO"] = 1] = "INFO";
+    LogLevel[LogLevel["WARN"] = 2] = "WARN";
+    LogLevel[LogLevel["ERROR"] = 3] = "ERROR";
+})(LogLevel || (exports.LogLevel = LogLevel = {}));
+class Logger {
+    constructor(service, environment = "production" || 0) {
+        this.service = service;
+        this.environment = environment;
+        this.logLevel = this.getLogLevel();
+    }
+    getLogLevel() {
+        const level = process.env.LOG_LEVEL?.toUpperCase() || 'INFO';
+        switch (level) {
+            case 'DEBUG': return LogLevel.DEBUG;
+            case 'INFO': return LogLevel.INFO;
+            case 'WARN': return LogLevel.WARN;
+            case 'ERROR': return LogLevel.ERROR;
+            default: return LogLevel.INFO;
+        }
+    }
+    shouldLog(level) {
+        return level >= this.logLevel;
+    }
+    createLogEntry(level, message, context, error) {
+        const entry = {
+            timestamp: new Date().toISOString(),
+            level,
+            message,
+            service: this.service,
+            environment: this.environment
+        };
+        if (context) {
+            entry.context = context;
+        }
+        if (error) {
+            entry.error = {
+                name: error.name,
+                message: error.message,
+                stack: error.stack
+            };
+        }
+        return entry;
+    }
+    log(level, levelName, message, context, error) {
+        if (!this.shouldLog(level))
+            return;
+        const entry = this.createLogEntry(levelName, message, context, error);
+        // In production, use structured JSON logging
+        if (this.environment === 'production') {
+            console.log(JSON.stringify(entry));
+        }
+        else {
+            // In development, use more readable format
+            const contextStr = context ? ` | Context: ${JSON.stringify(context)}` : '';
+            const errorStr = error ? ` | Error: ${error.message}` : '';
+            console.log(`[${entry.timestamp}] ${levelName}: ${message}${contextStr}${errorStr}`);
+        }
+    }
+    debug(message, context) {
+        this.log(LogLevel.DEBUG, 'DEBUG', message, context);
+    }
+    info(message, context) {
+        this.log(LogLevel.INFO, 'INFO', message, context);
+    }
+    warn(message, context, error) {
+        this.log(LogLevel.WARN, 'WARN', message, context, error);
+    }
+    error(message, context, error) {
+        this.log(LogLevel.ERROR, 'ERROR', message, context, error);
+    }
+    // Convenience methods for common operations
+    logRequest(method, path, context) {
+        this.info(`Incoming ${method} request`, {
+            ...context,
+            method,
+            path,
+            operation: 'request_start'
+        });
+    }
+    logResponse(method, path, statusCode, duration, context) {
+        const message = `${method} ${path} - ${statusCode}`;
+        const logContext = {
+            ...context,
+            method,
+            path,
+            statusCode,
+            duration,
+            operation: 'request_complete'
+        };
+        if (statusCode >= 400) {
+            this.error(message, logContext);
+        }
+        else if (statusCode >= 300) {
+            this.warn(message, logContext);
+        }
+        else {
+            this.info(message, logContext);
+        }
+    }
+    logDatabaseOperation(operation, table, success, duration, context) {
+        const message = `Database ${operation} on ${table} - ${success ? 'SUCCESS' : 'FAILED'}`;
+        const logContext = {
+            ...context,
+            operation: `db_${operation}`,
+            table,
+            duration,
+            success
+        };
+        if (success) {
+            this.info(message, logContext);
+        }
+        else {
+            this.error(message, logContext);
+        }
+    }
+    logAuthentication(success, userId, reason, context) {
+        const message = success ? 'Authentication successful' : `Authentication failed: ${reason}`;
+        const logContext = {
+            ...context,
+            userId,
+            operation: 'authentication',
+            success,
+            reason
+        };
+        if (success) {
+            this.info(message, logContext);
+        }
+        else {
+            this.warn(message, logContext);
+        }
+    }
+    logValidationError(errors, context) {
+        this.warn('Validation failed', {
+            ...context,
+            operation: 'validation',
+            errors
+        });
+    }
+    logBusinessLogic(operation, success, details, context) {
+        const message = `Business operation: ${operation} - ${success ? 'SUCCESS' : 'FAILED'}`;
+        const logContext = {
+            ...context,
+            operation: `business_${operation}`,
+            success,
+            details
+        };
+        if (success) {
+            this.info(message, logContext);
+        }
+        else {
+            this.error(message, logContext);
+        }
+    }
+}
+exports.Logger = Logger;
+// Create service-specific loggers
+const createLogger = (service) => {
+    return new Logger(service);
+};
+exports.createLogger = createLogger;
+// Performance monitoring utility
+class PerformanceMonitor {
+    constructor(logger, operation, context = {}) {
+        this.logger = logger;
+        this.operation = operation;
+        this.context = context;
+        this.startTime = Date.now();
+        this.logger.debug(`Starting operation: ${operation}`, {
+            ...context,
+            operation: `${operation}_start`
+        });
+    }
+    end(success = true, additionalContext) {
+        const duration = Date.now() - this.startTime;
+        const message = `Operation ${this.operation} completed in ${duration}ms - ${success ? 'SUCCESS' : 'FAILED'}`;
+        const logContext = {
+            ...this.context,
+            ...additionalContext,
+            operation: `${this.operation}_complete`,
+            duration,
+            success
+        };
+        if (success) {
+            this.logger.info(message, logContext);
+        }
+        else {
+            this.logger.error(message, logContext);
+        }
+        return duration;
+    }
+    endWithError(error, additionalContext) {
+        const duration = Date.now() - this.startTime;
+        this.logger.error(`Operation ${this.operation} failed after ${duration}ms`, {
+            ...this.context,
+            ...additionalContext,
+            operation: `${this.operation}_error`,
+            duration
+        }, error);
+        return duration;
+    }
+}
+exports.PerformanceMonitor = PerformanceMonitor;
+// Middleware for Lambda request/response logging
+const withLogging = (handler, logger) => {
+    return async (event, context) => {
+        const requestId = context.awsRequestId;
+        const startTime = Date.now();
+        // Extract request information
+        const method = event.requestContext?.http?.method || 'UNKNOWN';
+        const path = event.rawPath || event.requestContext?.http?.path || 'UNKNOWN';
+        const userAgent = event.headers?.['user-agent'] || 'UNKNOWN';
+        const ip = event.requestContext?.http?.sourceIp || 'UNKNOWN';
+        const logContext = {
+            requestId,
+            method,
+            path,
+            userAgent,
+            ip
+        };
+        logger.logRequest(method, path, logContext);
+        try {
+            const result = await handler(event, context);
+            const duration = Date.now() - startTime;
+            logger.logResponse(method, path, result.statusCode || 200, duration, {
+                ...logContext,
+                responseSize: result.body ? result.body.length : 0
+            });
+            return result;
+        }
+        catch (error) {
+            const duration = Date.now() - startTime;
+            logger.error('Unhandled error in Lambda handler', {
+                ...logContext,
+                duration
+            }, error);
+            // Re-throw the error to maintain original behavior
+            throw error;
+        }
+    };
+};
+exports.withLogging = withLogging;
+
 
 /***/ }),
 
@@ -34280,6 +33734,37 @@ const getEndpointFromConfig = async (serviceId) => (0,configLoader/* loadConfig 
 
 /***/ }),
 
+/***/ 8838:
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.getDynamoDBClient = void 0;
+const client_dynamodb_1 = __webpack_require__(8795);
+const lib_dynamodb_1 = __webpack_require__(3832);
+const getDynamoDBClient = () => {
+    const clientConfig = {
+        region: process.env.AWS_REGION || process.env.REGION || 'us-east-1'
+    };
+    // Only set endpoint for local development (when DYNAMODB_ENDPOINT is set)
+    if (process.env.DYNAMODB_ENDPOINT) {
+        clientConfig.endpoint = process.env.DYNAMODB_ENDPOINT;
+        // Only set explicit credentials for local development
+        clientConfig.credentials = {
+            accessKeyId: process.env.AWS_ACCESS_KEY_ID || 'dummy',
+            secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || 'dummy'
+        };
+    }
+    // For AWS Lambda, don't set credentials - let IAM role handle it
+    const client = new client_dynamodb_1.DynamoDBClient(clientConfig);
+    return lib_dynamodb_1.DynamoDBDocumentClient.from(client);
+};
+exports.getDynamoDBClient = getDynamoDBClient;
+
+
+/***/ }),
+
 /***/ 8883:
 /***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
@@ -34300,6 +33785,256 @@ const isValidHostLabel = (value, allowSubDomains = false) => {
     }
     return true;
 };
+
+
+/***/ }),
+
+/***/ 8885:
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+
+"use strict";
+
+/**
+ * Centralized Error Handling System
+ *
+ * Provides consistent error responses, HTTP status codes, and error logging
+ * across all Lambda functions in the telehealth platform.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.withCorsHeaders = exports.getCorsHeaders = exports.createErrorHandler = exports.ErrorHandler = exports.ErrorType = void 0;
+const logger_1 = __webpack_require__(8682);
+var ErrorType;
+(function (ErrorType) {
+    ErrorType["VALIDATION_ERROR"] = "VALIDATION_ERROR";
+    ErrorType["NOT_FOUND"] = "NOT_FOUND";
+    ErrorType["DUPLICATE_ERROR"] = "DUPLICATE_ERROR";
+    ErrorType["REFERENTIAL_INTEGRITY_ERROR"] = "REFERENTIAL_INTEGRITY_ERROR";
+    ErrorType["DATABASE_ERROR"] = "DATABASE_ERROR";
+    ErrorType["AUTHENTICATION_ERROR"] = "AUTHENTICATION_ERROR";
+    ErrorType["AUTHORIZATION_ERROR"] = "AUTHORIZATION_ERROR";
+    ErrorType["RATE_LIMIT_ERROR"] = "RATE_LIMIT_ERROR";
+    ErrorType["INTERNAL_SERVER_ERROR"] = "INTERNAL_SERVER_ERROR";
+    ErrorType["BAD_REQUEST"] = "BAD_REQUEST";
+    ErrorType["CONFLICT"] = "CONFLICT";
+    ErrorType["SERVICE_UNAVAILABLE"] = "SERVICE_UNAVAILABLE";
+})(ErrorType || (exports.ErrorType = ErrorType = {}));
+class ErrorHandler {
+    constructor(service) {
+        this.service = service;
+        this.logger = (0, logger_1.createLogger)(service);
+    }
+    getHttpStatusCode(errorType) {
+        const statusMap = {
+            [ErrorType.VALIDATION_ERROR]: 400,
+            [ErrorType.BAD_REQUEST]: 400,
+            [ErrorType.NOT_FOUND]: 404,
+            [ErrorType.AUTHENTICATION_ERROR]: 401,
+            [ErrorType.AUTHORIZATION_ERROR]: 403,
+            [ErrorType.DUPLICATE_ERROR]: 409,
+            [ErrorType.CONFLICT]: 409,
+            [ErrorType.REFERENTIAL_INTEGRITY_ERROR]: 409,
+            [ErrorType.RATE_LIMIT_ERROR]: 429,
+            [ErrorType.INTERNAL_SERVER_ERROR]: 500,
+            [ErrorType.DATABASE_ERROR]: 500,
+            [ErrorType.SERVICE_UNAVAILABLE]: 503,
+        };
+        return statusMap[errorType] || 500;
+    }
+    createErrorResponse(errorType, message, requestId, details) {
+        return {
+            success: false,
+            error: {
+                code: errorType,
+                message,
+                details,
+            },
+            requestId,
+            timestamp: new Date().toISOString(),
+        };
+    }
+    logError(errorType, message, context, originalError) {
+        const logContext = {
+            ...context,
+            service: this.service,
+            errorType,
+            statusCode: this.getHttpStatusCode(errorType),
+        };
+        this.logger.error(message, logContext, originalError);
+    }
+    handleValidationError(errors, requestId, context = {}) {
+        const errorType = ErrorType.VALIDATION_ERROR;
+        const message = 'Request validation failed';
+        this.logError(errorType, message, {
+            ...context,
+            service: this.service,
+            operation: context.operation || 'validation',
+            requestId,
+            details: { validationErrors: errors },
+        });
+        const response = this.createErrorResponse(errorType, message, requestId, {
+            validationErrors: errors,
+        });
+        return {
+            statusCode: this.getHttpStatusCode(errorType),
+            body: JSON.stringify(response),
+        };
+    }
+    handleNotFoundError(resource, id, requestId, context = {}) {
+        const errorType = ErrorType.NOT_FOUND;
+        const message = `${resource} with ID ${id} not found`;
+        this.logError(errorType, message, {
+            ...context,
+            service: this.service,
+            operation: context.operation || 'get',
+            requestId,
+            resourceType: resource,
+            resourceId: id,
+        });
+        const response = this.createErrorResponse(errorType, message, requestId);
+        return {
+            statusCode: this.getHttpStatusCode(errorType),
+            body: JSON.stringify(response),
+        };
+    }
+    handleDuplicateError(resource, field, requestId, context = {}) {
+        const errorType = ErrorType.DUPLICATE_ERROR;
+        const message = `${resource} with this ${field} already exists`;
+        this.logError(errorType, message, {
+            ...context,
+            service: this.service,
+            operation: context.operation || 'create',
+            requestId,
+            resourceType: resource,
+            duplicateField: field,
+        });
+        const response = this.createErrorResponse(errorType, message, requestId, {
+            resource,
+            field,
+        });
+        return {
+            statusCode: this.getHttpStatusCode(errorType),
+            body: JSON.stringify(response),
+        };
+    }
+    handleReferentialIntegrityError(resource, id, relatedTables, requestId, context = {}) {
+        const errorType = ErrorType.REFERENTIAL_INTEGRITY_ERROR;
+        const message = `Cannot modify ${resource} ${id} due to existing references`;
+        this.logError(errorType, message, {
+            ...context,
+            service: this.service,
+            operation: context.operation || 'delete',
+            requestId,
+            resourceType: resource,
+            resourceId: id,
+            relatedTables,
+        });
+        const response = this.createErrorResponse(errorType, message, requestId, {
+            relatedTables,
+        });
+        return {
+            statusCode: this.getHttpStatusCode(errorType),
+            body: JSON.stringify(response),
+        };
+    }
+    handleDatabaseError(operation, requestId, originalError, context = {}) {
+        const errorType = ErrorType.DATABASE_ERROR;
+        const message = `Database operation failed: ${operation}`;
+        this.logError(errorType, message, {
+            ...context,
+            service: this.service,
+            operation,
+            requestId,
+        }, originalError);
+        const response = this.createErrorResponse(errorType, 'A database error occurred', requestId,  false ? 0 : undefined);
+        return {
+            statusCode: this.getHttpStatusCode(errorType),
+            body: JSON.stringify(response),
+        };
+    }
+    handleInternalError(requestId, originalError, context = {}) {
+        const errorType = ErrorType.INTERNAL_SERVER_ERROR;
+        const message = 'An internal server error occurred';
+        this.logError(errorType, message, {
+            ...context,
+            service: this.service,
+            operation: context.operation || 'unknown',
+            requestId,
+        }, originalError);
+        const response = this.createErrorResponse(errorType, message, requestId,  false ? 0 : undefined);
+        return {
+            statusCode: this.getHttpStatusCode(errorType),
+            body: JSON.stringify(response),
+        };
+    }
+    createSuccessResponse(data, requestId, message) {
+        return {
+            success: true,
+            data,
+            message,
+            requestId,
+            timestamp: new Date().toISOString(),
+        };
+    }
+    createPaginatedResponse(items, count, requestId, totalCount, lastEvaluatedKey) {
+        return {
+            success: true,
+            data: {
+                items,
+                count,
+                totalCount,
+                lastEvaluatedKey,
+            },
+            requestId,
+            timestamp: new Date().toISOString(),
+        };
+    }
+    formatSuccessResponse(data, requestId, message) {
+        const response = this.createSuccessResponse(data, requestId, message);
+        this.logger.info(`Operation completed successfully`, {
+            service: this.service,
+            requestId,
+            operation: 'success_response',
+        });
+        return {
+            statusCode: 200,
+            body: JSON.stringify(response),
+        };
+    }
+    formatPaginatedResponse(items, count, requestId, totalCount, lastEvaluatedKey) {
+        const response = this.createPaginatedResponse(items, count, requestId, totalCount, lastEvaluatedKey);
+        this.logger.info(`Paginated operation completed successfully`, {
+            service: this.service,
+            requestId,
+            operation: 'paginated_response',
+            count,
+            totalCount,
+        });
+        return {
+            statusCode: 200,
+            body: JSON.stringify(response),
+        };
+    }
+}
+exports.ErrorHandler = ErrorHandler;
+// Utility function to create service-specific error handlers
+const createErrorHandler = (service) => {
+    return new ErrorHandler(service);
+};
+exports.createErrorHandler = createErrorHandler;
+// Common CORS headers for all responses
+const getCorsHeaders = () => ({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+    'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+    'Content-Type': 'application/json',
+});
+exports.getCorsHeaders = getCorsHeaders;
+// Wrapper function to add CORS headers to any response
+const withCorsHeaders = (response) => ({
+    ...response,
+    headers: (0, exports.getCorsHeaders)(),
+});
+exports.withCorsHeaders = withCorsHeaders;
 
 
 /***/ }),
@@ -34738,6 +34473,143 @@ class BatchGetItemCommand extends _smithy_smithy_client__WEBPACK_IMPORTED_MODULE
 /* harmony export */   Q: () => (/* binding */ CONFIG_PREFIX_SEPARATOR)
 /* harmony export */ });
 const CONFIG_PREFIX_SEPARATOR = ".";
+
+
+/***/ }),
+
+/***/ 9263:
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+
+"use strict";
+
+/**
+ * Unified Configuration Service
+ *
+ * Provides consistent environment management and DynamoDB client configuration
+ * across all Lambda functions in the telehealth platform.
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.isProduction = exports.isLocalEnvironment = exports.getTableName = exports.getDynamoDBClient = exports.getConfig = exports.ConfigurationService = void 0;
+const client_dynamodb_1 = __webpack_require__(3556);
+const lib_dynamodb_1 = __webpack_require__(7230);
+class ConfigurationService {
+    constructor() {
+        this.dynamoClient = null;
+        this.config = this.loadConfiguration();
+        this.validateConfiguration();
+    }
+    static getInstance() {
+        if (!ConfigurationService.instance) {
+            ConfigurationService.instance = new ConfigurationService();
+        }
+        return ConfigurationService.instance;
+    }
+    loadConfiguration() {
+        const nodeEnv = ("production" || 0);
+        return {
+            nodeEnv,
+            region: process.env.AWS_REGION || process.env.REGION || 'us-east-1',
+            dynamoDbEndpoint: process.env.DYNAMODB_ENDPOINT,
+            tableNames: {
+                doctorBasicInfo: process.env.DOCTOR_BASIC_INFO_TABLE || 'DoctorBasicInfoTable',
+                doctorProfile: process.env.DOCTOR_PROFILE_TABLE || 'DoctorProfileTable',
+                consultationServices: process.env.CONSULTATION_SERVICES_TABLE || 'ConsultationServicesTable',
+                doctorAvailability: process.env.DOCTOR_AVAILABILITY_TABLE || 'DoctorAvailabilityTable',
+                patients: process.env.PATIENTS_TABLE || 'PatientsTable',
+                appointments: process.env.APPOINTMENTS_TABLE || 'AppointmentsTable',
+            },
+            logging: {
+                level: process.env.LOG_LEVEL || 'INFO',
+                enableFileLogging: process.env.ENABLE_FILE_LOGGING === 'true',
+            },
+            aws: {
+                accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+                secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+            },
+        };
+    }
+    validateConfiguration() {
+        const required = ['region'];
+        const missing = required.filter(key => !this.config[key]);
+        if (missing.length > 0) {
+            throw new Error(`Missing required configuration: ${missing.join(', ')}`);
+        }
+    }
+    getConfig() {
+        return { ...this.config };
+    }
+    getTableName(table) {
+        return this.config.tableNames[table];
+    }
+    isLocalEnvironment() {
+        return this.config.nodeEnv === 'local' || !!this.config.dynamoDbEndpoint;
+    }
+    isProduction() {
+        return this.config.nodeEnv === 'production';
+    }
+    getDynamoDBClient() {
+        if (!this.dynamoClient) {
+            this.dynamoClient = this.createDynamoDBClient();
+        }
+        return this.dynamoClient;
+    }
+    createDynamoDBClient() {
+        const clientConfig = {
+            region: this.config.region,
+        };
+        // Configure for local development
+        if (this.isLocalEnvironment()) {
+            if (this.config.dynamoDbEndpoint) {
+                clientConfig.endpoint = this.config.dynamoDbEndpoint;
+            }
+            // Set dummy credentials for local development
+            clientConfig.credentials = {
+                accessKeyId: this.config.aws.accessKeyId || 'dummy',
+                secretAccessKey: this.config.aws.secretAccessKey || 'dummy',
+            };
+        }
+        const client = new client_dynamodb_1.DynamoDBClient(clientConfig);
+        return lib_dynamodb_1.DynamoDBDocumentClient.from(client, {
+            marshallOptions: {
+                convertEmptyValues: false,
+                removeUndefinedValues: true,
+                convertClassInstanceToMap: false,
+            },
+            unmarshallOptions: {
+                wrapNumbers: false,
+            },
+        });
+    }
+    refreshClient() {
+        this.dynamoClient = null;
+    }
+    updateConfig(updates) {
+        this.config = { ...this.config, ...updates };
+        this.refreshClient();
+    }
+}
+exports.ConfigurationService = ConfigurationService;
+// Convenience functions for common usage patterns
+const getConfig = () => {
+    return ConfigurationService.getInstance().getConfig();
+};
+exports.getConfig = getConfig;
+const getDynamoDBClient = () => {
+    return ConfigurationService.getInstance().getDynamoDBClient();
+};
+exports.getDynamoDBClient = getDynamoDBClient;
+const getTableName = (table) => {
+    return ConfigurationService.getInstance().getTableName(table);
+};
+exports.getTableName = getTableName;
+const isLocalEnvironment = () => {
+    return ConfigurationService.getInstance().isLocalEnvironment();
+};
+exports.isLocalEnvironment = isLocalEnvironment;
+const isProduction = () => {
+    return ConfigurationService.getInstance().isProduction();
+};
+exports.isProduction = isProduction;
 
 
 /***/ }),
@@ -36748,13 +36620,13 @@ exports.handler = void 0;
 const lib_dynamodb_1 = __webpack_require__(3832);
 const uuid_1 = __webpack_require__(7700);
 // Use shared infrastructure components for configuration and error handling
-const config_1 = __webpack_require__(2837);
-const error_handling_1 = __webpack_require__(5299);
-const validation_1 = __webpack_require__(4188);
-const logger_1 = __webpack_require__(2556);
+const config_1 = __webpack_require__(9263);
+const error_handling_1 = __webpack_require__(8885);
+const validation_1 = __webpack_require__(5131);
+const logger_1 = __webpack_require__(8682);
 // Use local DynamoDB client to avoid version conflicts
-const config_2 = __webpack_require__(7028);
-const referential_integrity_1 = __webpack_require__(5773);
+const config_2 = __webpack_require__(8838);
+const referential_integrity_1 = __webpack_require__(7747);
 const SERVICE_NAME = 'doctor-basic-info';
 const doc = (0, config_2.getDynamoDBClient)();
 const logger = (0, logger_1.createLogger)(SERVICE_NAME);
@@ -36791,7 +36663,11 @@ const handlerImpl = async (event) => {
         if (path === "/doctors/basic" && method === "POST") {
             const monitor = new logger_1.PerformanceMonitor(logger, 'create_doctor_basic_info', logContext);
             const body = event.body ? JSON.parse(event.body) : {};
-            const validationResult = (0, validation_1.validateDoctorBasicInfoCreate)(body);
+            const validationErrors = (0, validation_1.validateCreateRequest)(body);
+            const validationResult = {
+                isValid: validationErrors.length === 0,
+                errors: validationErrors
+            };
             if (!validationResult.isValid) {
                 logger.logValidationError(validationResult.errors, logContext);
                 monitor.end(false);
@@ -36832,6 +36708,8 @@ const handlerImpl = async (event) => {
                 rating: body.rating,
                 yearsExperience: body.yearsExperience,
                 imagePath: body.imagePath,
+                gender: body.gender,
+                language: body.language,
                 createdAt: now,
                 isActive: true
             };
@@ -36855,7 +36733,17 @@ const handlerImpl = async (event) => {
             const monitor = new logger_1.PerformanceMonitor(logger, 'get_doctors_basic_info', logContext);
             const queryParams = event.queryStringParameters || {};
             // Validate pagination parameters
-            const paginationValidation = (0, validation_1.validatePaginationParams)(queryParams);
+            const paginationErrors = [];
+            if (queryParams.limit !== undefined) {
+                const limit = parseInt(queryParams.limit);
+                if (isNaN(limit) || limit < 1 || limit > 100) {
+                    paginationErrors.push('Limit must be a number between 1 and 100');
+                }
+            }
+            const paginationValidation = {
+                isValid: paginationErrors.length === 0,
+                errors: paginationErrors
+            };
             if (!paginationValidation.isValid) {
                 logger.logValidationError(paginationValidation.errors, logContext);
                 monitor.end(false);
@@ -36938,7 +36826,11 @@ const handlerImpl = async (event) => {
                 const monitor = new logger_1.PerformanceMonitor(logger, 'update_doctor_basic_info', doctorContext);
                 const body = event.body ? JSON.parse(event.body) : {};
                 const updateData = body;
-                const validationResult = (0, validation_1.validateDoctorBasicInfoUpdate)(updateData);
+                const validationErrors = (0, validation_1.validateUpdateRequest)(updateData);
+                const validationResult = {
+                    isValid: validationErrors.length === 0,
+                    errors: validationErrors
+                };
                 if (!validationResult.isValid) {
                     logger.logValidationError(validationResult.errors, doctorContext);
                     monitor.end(false);

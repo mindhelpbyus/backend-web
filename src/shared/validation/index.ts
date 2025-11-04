@@ -168,6 +168,41 @@ export class ValidationService {
           }
           return null;
         }
+      },
+      {
+        field: 'gender',
+        required: true,
+        type: 'string',
+        custom: (value: string) => {
+          if (!value || value.trim().length === 0) {
+            return 'Gender is required';
+          }
+          const validGenders = ['Male', 'Female', 'Other', 'Prefer not to say'];
+          if (!validGenders.includes(value)) {
+            return `Gender must be one of: ${validGenders.join(', ')}`;
+          }
+          return null;
+        }
+      },
+      {
+        field: 'language',
+        required: true,
+        type: 'array',
+        custom: (value: string[]) => {
+          if (!Array.isArray(value) || value.length === 0) {
+            return 'Language is required and must be a non-empty array';
+          }
+          const validLanguages = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Chinese', 'Japanese', 'Korean', 'Arabic', 'Hindi', 'Russian'];
+          for (const lang of value) {
+            if (typeof lang !== 'string' || lang.trim().length === 0) {
+              return 'All language entries must be non-empty strings';
+            }
+            if (!validLanguages.includes(lang)) {
+              return `Invalid language: ${lang}. Valid languages are: ${validLanguages.join(', ')}`;
+            }
+          }
+          return null;
+        }
       }
     ];
 
@@ -242,6 +277,43 @@ export class ValidationService {
       {
         field: 'isActive',
         type: 'boolean'
+      },
+      {
+        field: 'gender',
+        type: 'string',
+        custom: (value: string) => {
+          if (value !== undefined) {
+            if (typeof value !== 'string' || value.trim().length === 0) {
+              return 'Gender must be a non-empty string';
+            }
+            const validGenders = ['Male', 'Female', 'Other', 'Prefer not to say'];
+            if (!validGenders.includes(value)) {
+              return `Gender must be one of: ${validGenders.join(', ')}`;
+            }
+          }
+          return null;
+        }
+      },
+      {
+        field: 'language',
+        type: 'array',
+        custom: (value: string[]) => {
+          if (value !== undefined) {
+            if (!Array.isArray(value) || value.length === 0) {
+              return 'Language must be a non-empty array';
+            }
+            const validLanguages = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Chinese', 'Japanese', 'Korean', 'Arabic', 'Hindi', 'Russian'];
+            for (const lang of value) {
+              if (typeof lang !== 'string' || lang.trim().length === 0) {
+                return 'All language entries must be non-empty strings';
+              }
+              if (!validLanguages.includes(lang)) {
+                return `Invalid language: ${lang}. Valid languages are: ${validLanguages.join(', ')}`;
+              }
+            }
+          }
+          return null;
+        }
       }
     ];
 

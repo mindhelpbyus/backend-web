@@ -6,7 +6,7 @@ const uuid_1 = require("uuid");
 // Use shared infrastructure components for configuration and error handling
 const config_1 = require("../../../shared/config");
 const error_handling_1 = require("../../../shared/error-handling");
-const validation_1 = require("../../../shared/validation");
+const validation_1 = require("./validation");
 const logger_1 = require("../../../shared/logger");
 // Use local DynamoDB client to avoid version conflicts
 const config_2 = require("./config");
@@ -47,7 +47,11 @@ const handlerImpl = async (event) => {
         if (path === "/doctors/basic" && method === "POST") {
             const monitor = new logger_1.PerformanceMonitor(logger, 'create_doctor_basic_info', logContext);
             const body = event.body ? JSON.parse(event.body) : {};
-            const validationResult = (0, validation_1.validateDoctorBasicInfoCreate)(body);
+            const validationErrors = (0, validation_1.validateCreateRequest)(body);
+            const validationResult = {
+                isValid: validationErrors.length === 0,
+                errors: validationErrors
+            };
             if (!validationResult.isValid) {
                 logger.logValidationError(validationResult.errors, logContext);
                 monitor.end(false);
@@ -88,6 +92,8 @@ const handlerImpl = async (event) => {
                 rating: body.rating,
                 yearsExperience: body.yearsExperience,
                 imagePath: body.imagePath,
+                gender: body.gender,
+                language: body.language,
                 createdAt: now,
                 isActive: true
             };
@@ -111,7 +117,17 @@ const handlerImpl = async (event) => {
             const monitor = new logger_1.PerformanceMonitor(logger, 'get_doctors_basic_info', logContext);
             const queryParams = event.queryStringParameters || {};
             // Validate pagination parameters
-            const paginationValidation = (0, validation_1.validatePaginationParams)(queryParams);
+            const paginationErrors = [];
+            if (queryParams.limit !== undefined) {
+                const limit = parseInt(queryParams.limit);
+                if (isNaN(limit) || limit < 1 || limit > 100) {
+                    paginationErrors.push('Limit must be a number between 1 and 100');
+                }
+            }
+            const paginationValidation = {
+                isValid: paginationErrors.length === 0,
+                errors: paginationErrors
+            };
             if (!paginationValidation.isValid) {
                 logger.logValidationError(paginationValidation.errors, logContext);
                 monitor.end(false);
@@ -194,7 +210,11 @@ const handlerImpl = async (event) => {
                 const monitor = new logger_1.PerformanceMonitor(logger, 'update_doctor_basic_info', doctorContext);
                 const body = event.body ? JSON.parse(event.body) : {};
                 const updateData = body;
-                const validationResult = (0, validation_1.validateDoctorBasicInfoUpdate)(updateData);
+                const validationErrors = (0, validation_1.validateUpdateRequest)(updateData);
+                const validationResult = {
+                    isValid: validationErrors.length === 0,
+                    errors: validationErrors
+                };
                 if (!validationResult.isValid) {
                     logger.logValidationError(validationResult.errors, doctorContext);
                     monitor.end(false);

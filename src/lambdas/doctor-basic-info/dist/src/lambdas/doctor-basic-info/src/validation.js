@@ -31,6 +31,33 @@ function validateCreateRequest(data) {
     else if (data.yearsExperience < 0 || data.yearsExperience > 50) {
         errors.push("Years of experience must be between 0 and 50");
     }
+    // Validate gender
+    if (!data.gender || typeof data.gender !== 'string' || data.gender.trim().length === 0) {
+        errors.push("Gender is required");
+    }
+    else {
+        const validGenders = ['Male', 'Female', 'Other', 'Prefer not to say'];
+        if (!validGenders.includes(data.gender)) {
+            errors.push("Gender must be one of: Male, Female, Other, Prefer not to say");
+        }
+    }
+    // Validate language
+    if (!data.language || !Array.isArray(data.language) || data.language.length === 0) {
+        errors.push("Language is required and must be a non-empty array");
+    }
+    else {
+        const validLanguages = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Chinese', 'Japanese', 'Korean', 'Arabic', 'Hindi', 'Russian'];
+        for (const lang of data.language) {
+            if (typeof lang !== 'string' || lang.trim().length === 0) {
+                errors.push("All language entries must be non-empty strings");
+                break;
+            }
+            if (!validLanguages.includes(lang)) {
+                errors.push(`Invalid language: ${lang}. Valid languages are: ${validLanguages.join(', ')}`);
+                break;
+            }
+        }
+    }
     return errors;
 }
 function validateUpdateRequest(data) {
@@ -68,6 +95,35 @@ function validateUpdateRequest(data) {
     if (data.isActive !== undefined) {
         if (typeof data.isActive !== 'boolean') {
             errors.push("isActive must be a boolean value");
+        }
+    }
+    if (data.gender !== undefined) {
+        if (typeof data.gender !== 'string' || data.gender.trim().length === 0) {
+            errors.push("Gender must be a non-empty string");
+        }
+        else {
+            const validGenders = ['Male', 'Female', 'Other', 'Prefer not to say'];
+            if (!validGenders.includes(data.gender)) {
+                errors.push("Gender must be one of: Male, Female, Other, Prefer not to say");
+            }
+        }
+    }
+    if (data.language !== undefined) {
+        if (!Array.isArray(data.language) || data.language.length === 0) {
+            errors.push("Language must be a non-empty array");
+        }
+        else {
+            const validLanguages = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Chinese', 'Japanese', 'Korean', 'Arabic', 'Hindi', 'Russian'];
+            for (const lang of data.language) {
+                if (typeof lang !== 'string' || lang.trim().length === 0) {
+                    errors.push("All language entries must be non-empty strings");
+                    break;
+                }
+                if (!validLanguages.includes(lang)) {
+                    errors.push(`Invalid language: ${lang}. Valid languages are: ${validLanguages.join(', ')}`);
+                    break;
+                }
+            }
         }
     }
     return errors;

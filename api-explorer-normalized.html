@@ -806,6 +806,21 @@
                         <label for="basic-imagePath">Image Path</label>
                         <input type="text" id="basic-imagePath" placeholder="public/images/doctor1.png">
                     </div>
+                    <div class="form-group">
+                        <label for="basic-gender">Gender *</label>
+                        <select id="basic-gender" required>
+                            <option value="">Select Gender</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                            <option value="Prefer not to say">Prefer not to say</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="basic-language">Languages * (comma-separated)</label>
+                        <input type="text" id="basic-language" placeholder="English, Spanish" required>
+                        <small>Available: English, Spanish, French, German, Italian, Portuguese, Chinese, Japanese, Korean, Arabic, Hindi, Russian</small>
+                    </div>
                     <button class="btn" onclick="executeAPI('createDoctorBasic')">Create Basic Info</button>
                 </div>
                 <div id="getDoctorsBasic-form" class="test-form">
@@ -859,6 +874,21 @@
                     <div class="form-group">
                         <label for="update-basic-experience">Years of Experience</label>
                         <input type="number" id="update-basic-experience" placeholder="9" min="0" max="50">
+                    </div>
+                    <div class="form-group">
+                        <label for="update-basic-gender">Gender</label>
+                        <select id="update-basic-gender">
+                            <option value="">No change</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                            <option value="Prefer not to say">Prefer not to say</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="update-basic-language">Languages (comma-separated)</label>
+                        <input type="text" id="update-basic-language" placeholder="English, Spanish, French">
+                        <small>Available: English, Spanish, French, German, Italian, Portuguese, Chinese, Japanese, Korean, Arabic, Hindi, Russian</small>
                     </div>
                     <button class="btn" onclick="executeAPI('updateDoctorBasic')">Update Basic Info</button>
                 </div>
@@ -1419,8 +1449,8 @@
         let currentSchema = 'legacy';
 
         // API Configuration
-        const API_BASE_URL = 'http://localhost:8080';
-        const PROXY_ENDPOINT = '/api-proxy';
+        const API_BASE_URL = 'http://localhost:3001';
+        const PROXY_ENDPOINT = '';
 
         // Lambda Function Names (will be updated by build script)
         const PATIENTS_LAMBDA_FUNCTION = 'TelehealthBackend-dev-PatientsLambda2BB68394-9a63c13e';
@@ -1756,16 +1786,27 @@
             const rating = document.getElementById('basic-rating').value;
             const experience = document.getElementById('basic-experience').value;
             const imagePath = document.getElementById('basic-imagePath').value;
+            const gender = document.getElementById('basic-gender').value;
+            const languageInput = document.getElementById('basic-language').value;
 
-            if (!name || !title || !location || !rating || !experience) {
-                throw new Error('Name, title, location, rating, and years of experience are required');
+            if (!name || !title || !location || !rating || !experience || !gender || !languageInput) {
+                throw new Error('Name, title, location, rating, years of experience, gender, and language are required');
+            }
+
+            // Parse languages from comma-separated string
+            const language = languageInput.split(',').map(lang => lang.trim()).filter(lang => lang.length > 0);
+            
+            if (language.length === 0) {
+                throw new Error('At least one language must be specified');
             }
 
             return await callAPI('POST', '/doctors/basic', {
                 name, title, location,
                 rating: parseFloat(rating),
                 yearsExperience: parseInt(experience),
-                imagePath: imagePath || `public/images/${Date.now()}.png`
+                imagePath: imagePath || `public/images/${Date.now()}.png`,
+                gender,
+                language
             }, authToken);
         }
 
@@ -1798,12 +1839,21 @@
             const location = document.getElementById('update-basic-location').value;
             const rating = document.getElementById('update-basic-rating').value;
             const experience = document.getElementById('update-basic-experience').value;
+            const gender = document.getElementById('update-basic-gender').value;
+            const languageInput = document.getElementById('update-basic-language').value;
 
             if (name) updateData.name = name;
             if (title) updateData.title = title;
             if (location) updateData.location = location;
             if (rating) updateData.rating = parseFloat(rating);
             if (experience) updateData.yearsExperience = parseInt(experience);
+            if (gender) updateData.gender = gender;
+            if (languageInput) {
+                const language = languageInput.split(',').map(lang => lang.trim()).filter(lang => lang.length > 0);
+                if (language.length > 0) {
+                    updateData.language = language;
+                }
+            }
 
             if (Object.keys(updateData).length === 0) {
                 throw new Error('At least one field must be provided for update');
