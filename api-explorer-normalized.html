@@ -1427,6 +1427,24 @@
                         <label for="search-availableDate">Must be available on date</label>
                         <input type="date" id="search-availableDate">
                     </div>
+                    <div class="form-group">
+                        <label for="search-gender">Gender</label>
+                        <select id="search-gender">
+                            <option value="">Any gender</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                            <option value="Prefer not to say">Prefer not to say</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="search-language">Language</label>
+                        <input type="text" id="search-language" placeholder="English, Spanish, French">
+                    </div>
+                    <div class="form-group">
+                        <label for="search-minYearsExperience">Minimum Years of Experience</label>
+                        <input type="number" id="search-minYearsExperience" placeholder="5" min="0">
+                    </div>
                     <button class="btn" onclick="executeAPI('searchDoctors')">Search Doctors</button>
                 </div>
                 <!-- Response Section -->
@@ -2094,6 +2112,9 @@
             const maxPrice = document.getElementById('search-maxPrice').value;
             const serviceType = document.getElementById('search-serviceType').value;
             const availableDate = document.getElementById('search-availableDate').value;
+            const gender = document.getElementById('search-gender').value;
+            const language = document.getElementById('search-language').value;
+            const minYearsExperience = document.getElementById('search-minYearsExperience').value;
 
             let queryParams = [];
             if (specialty) queryParams.push(`specialty=${encodeURIComponent(specialty)}`);
@@ -2102,6 +2123,9 @@
             if (maxPrice) queryParams.push(`maxPrice=${maxPrice}`);
             if (serviceType) queryParams.push(`serviceType=${serviceType}`);
             if (availableDate) queryParams.push(`availableDate=${availableDate}`);
+            if (gender) queryParams.push(`gender=${encodeURIComponent(gender)}`);
+            if (language) queryParams.push(`language=${encodeURIComponent(language)}`);
+            if (minYearsExperience) queryParams.push(`minYearsExperience=${minYearsExperience}`);
 
             const queryString = queryParams.length > 0 ? '?' + queryParams.join('&') : '';
             return await callAPI('GET', `/doctors/search${queryString}`);

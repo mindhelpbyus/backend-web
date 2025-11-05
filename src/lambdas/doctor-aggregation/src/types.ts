@@ -27,6 +27,8 @@ export interface DoctorBasicInfo {
   rating: number;
   yearsExperience: number;
   imagePath: string;
+  gender: string;
+  language: string[];
   createdAt: string;
   updatedAt?: string;
   isActive: boolean;
@@ -91,6 +93,8 @@ export interface CompleteDoctorProfile {
   rating: number;
   yearsExperience: number;
   imagePath: string;
+  gender: string;
+  language: string[];
   
   // Profile Information
   educationalQualification: string;

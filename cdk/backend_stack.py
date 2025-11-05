@@ -1058,12 +1058,6 @@ class TelehealthBackendStack(Stack):
             integration=doctors_integration
         )
 
-        http_api.add_routes(
-            path="/doctors/search",
-            methods=[apigw.HttpMethod.GET],
-            integration=doctors_integration
-        )
-
         # Doctor Basic Info routes
         http_api.add_routes(
             path="/doctors/basic",
@@ -1175,6 +1169,13 @@ class TelehealthBackendStack(Stack):
         # Backward compatibility endpoint
         http_api.add_routes(
             path="/doctors/{doctorId}/complete",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
+            integration=doctor_aggregation_integration
+        )
+
+        # Doctor Search endpoint (NEW - uses aggregation service for enhanced search)
+        http_api.add_routes(
+            path="/doctors/search",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
             integration=doctor_aggregation_integration
         )

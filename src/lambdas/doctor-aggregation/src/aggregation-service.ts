@@ -86,6 +86,8 @@ export class DoctorAggregationService {
         rating: basicInfo.rating,
         yearsExperience: basicInfo.yearsExperience,
         imagePath: basicInfo.imagePath,
+        gender: basicInfo.gender,
+        language: basicInfo.language,
         isActive: basicInfo.isActive,
         createdAt: basicInfo.createdAt,
         updatedAt: basicInfo.updatedAt,
@@ -178,6 +180,9 @@ export class DoctorAggregationService {
       maxPrice?: number;
       serviceType?: string;
       availableDate?: string;
+      gender?: string;
+      language?: string;
+      minYearsExperience?: number;
       limit?: number;
     },
     logContext: any
@@ -209,7 +214,7 @@ export class DoctorAggregationService {
 
       let doctors = (basicInfoResult.Items || []) as DoctorBasicInfo[];
 
-      // Apply filters
+      // Apply basic filters that can be done on basic info
       if (searchParams.location) {
         doctors = doctors.filter(doctor => 
           doctor.location.toLowerCase().includes(searchParams.location!.toLowerCase())
@@ -220,66 +225,97 @@ export class DoctorAggregationService {
         doctors = doctors.filter(doctor => doctor.rating >= searchParams.minRating!);
       }
 
-      // For specialty and service type filtering, we need to get additional data
-      if (searchParams.specialty || searchParams.serviceType || searchParams.maxPrice) {
-        const enrichedDoctors = await Promise.all(
-          doctors.map(async (doctor) => {
-            try {
-              const profile = await this.getCompleteDoctorProfile(doctor.doctorId, { useCache: true });
-              return profile.data;
-            } catch (error) {
-              this.logger.warn('Failed to get complete profile for doctor during search', {
-                ...logContext,
-                doctorId: doctor.doctorId,
-                error: error instanceof Error ? error.message : 'Unknown error'
-              });
-              return null;
-            }
-          })
+      if (searchParams.minYearsExperience) {
+        doctors = doctors.filter(doctor => 
+          doctor.yearsExperience && doctor.yearsExperience >= searchParams.minYearsExperience!
         );
+      }
 
-        const validDoctors = enrichedDoctors.filter((doctor): doctor is CompleteDoctorProfile => doctor !== null);
+      // For filters that require complete profile data (gender, language, specialty, services, availability),
+      // we need to get complete profiles first
+      const needsCompleteProfile = searchParams.gender || searchParams.language || 
+                                   searchParams.specialty || searchParams.serviceType || 
+                                   searchParams.maxPrice || searchParams.availableDate;
 
-        // Apply specialty filter
+      let completeProfiles: CompleteDoctorProfile[];
+
+      if (needsCompleteProfile) {
+        // Get complete profiles for all filtered doctors
+        const profilePromises = doctors.map(async (doctor) => {
+          try {
+            const profile = await this.getCompleteDoctorProfile(doctor.doctorId, { useCache: true });
+            return profile.data;
+          } catch (error) {
+            this.logger.warn('Failed to get complete profile for doctor during search', {
+              ...logContext,
+              doctorId: doctor.doctorId,
+              error: error instanceof Error ? error.message : 'Unknown error'
+            });
+            return null;
+          }
+        });
+
+        const enrichedDoctors = await Promise.all(profilePromises);
+        completeProfiles = enrichedDoctors.filter((doctor): doctor is CompleteDoctorProfile => doctor !== null);
+
+        // Apply filters that require complete profile data
+        if (searchParams.gender) {
+          completeProfiles = completeProfiles.filter(doctor => 
+            doctor.gender && doctor.gender.toLowerCase() === searchParams.gender!.toLowerCase()
+          );
+        }
+
+        if (searchParams.language) {
+          completeProfiles = completeProfiles.filter(doctor => 
+            doctor.language && Array.isArray(doctor.language) && 
+            doctor.language.some(lang => 
+              lang.toLowerCase().includes(searchParams.language!.toLowerCase())
+            )
+          );
+        }
+
         if (searchParams.specialty) {
-          const filteredBySpecialty = validDoctors.filter(doctor => 
-            doctor.specialties?.some(specialty => 
+          completeProfiles = completeProfiles.filter(doctor => 
+            doctor.specialties && doctor.specialties.some(specialty => 
               specialty.toLowerCase().includes(searchParams.specialty!.toLowerCase())
             )
           );
-          
-          if (filteredBySpecialty.length > 0) {
-            return this.applyLimitAndSort(filteredBySpecialty, searchParams.limit);
-          }
         }
 
-        // Apply service type and price filters
         if (searchParams.serviceType || searchParams.maxPrice) {
-          const filteredByService = validDoctors.filter(doctor => {
+          completeProfiles = completeProfiles.filter(doctor => {
             if (!doctor.consultationServices || doctor.consultationServices.length === 0) {
               return false;
             }
 
             return doctor.consultationServices.some(service => {
+              // Check if service is enabled
+              if (!service.isEnabled) {
+                return false;
+              }
+              
+              // Check service type filter
               if (searchParams.serviceType && service.type !== searchParams.serviceType) {
                 return false;
               }
+              
+              // Check price filter
               if (searchParams.maxPrice && service.pricePerHour > searchParams.maxPrice) {
                 return false;
               }
-              return service.isEnabled;
+              
+              return true;
             });
           });
-
-          return this.applyLimitAndSort(filteredByService, searchParams.limit);
         }
 
-        return this.applyLimitAndSort(validDoctors, searchParams.limit);
-      }
+        if (searchParams.availableDate) {
+          completeProfiles = await this.filterByAvailability(completeProfiles, searchParams.availableDate, logContext);
+        }
 
-      // Convert basic info to complete profiles for consistency
-      const completeProfiles = await Promise.all(
-        doctors.map(async (doctor) => {
+      } else {
+        // No complete profile needed, just convert basic info to complete profiles
+        const profilePromises = doctors.map(async (doctor) => {
           try {
             const profile = await this.getCompleteDoctorProfile(doctor.doctorId, { useCache: true });
             return profile.data;
@@ -291,22 +327,81 @@ export class DoctorAggregationService {
             });
             return null;
           }
-        })
-      );
+        });
 
-      const validProfiles = completeProfiles.filter((profile): profile is CompleteDoctorProfile => profile !== null);
+        const enrichedDoctors = await Promise.all(profilePromises);
+        completeProfiles = enrichedDoctors.filter((doctor): doctor is CompleteDoctorProfile => doctor !== null);
+      }
       
       this.logger.info('Doctor search completed', {
         ...logContext,
-        resultCount: validProfiles.length,
+        resultCount: completeProfiles.length,
         operation: 'search_doctors_complete'
       });
 
-      return this.applyLimitAndSort(validProfiles, searchParams.limit);
+      return this.applyLimitAndSort(completeProfiles, searchParams.limit);
 
     } catch (error: any) {
       this.logger.error('Error in searchDoctors', logContext, error);
       throw new Error(`Failed to search doctors: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Filter doctors by availability on a specific date
+   */
+  private async filterByAvailability(
+    doctors: CompleteDoctorProfile[], 
+    availableDate: string, 
+    logContext: any
+  ): Promise<CompleteDoctorProfile[]> {
+    try {
+      const targetDate = new Date(availableDate);
+      const dayOfWeek = targetDate.toLocaleDateString('en-US', { weekday: 'long' });
+      
+      this.logger.info('Filtering by availability', {
+        ...logContext,
+        availableDate,
+        dayOfWeek,
+        doctorCount: doctors.length
+      });
+
+      const availableDoctors = doctors.filter(doctor => {
+        if (!doctor.availability) {
+          return false;
+        }
+
+        // Check if doctor is available on the requested day
+        if (doctor.availability.isRecurring) {
+          // For recurring availability, check if the day is in availableDays
+          return doctor.availability.availableDays && 
+                 doctor.availability.availableDays.some(day => 
+                   day.toLowerCase() === dayOfWeek.toLowerCase()
+                 );
+        } else {
+          // For specific date availability, check if the date matches
+          if (doctor.availability.specificDate) {
+            const availabilityDate = new Date(doctor.availability.specificDate);
+            return availabilityDate.toDateString() === targetDate.toDateString();
+          }
+        }
+
+        return false;
+      });
+
+      this.logger.info('Availability filtering completed', {
+        ...logContext,
+        originalCount: doctors.length,
+        filteredCount: availableDoctors.length,
+        dayOfWeek
+      });
+
+      return availableDoctors;
+
+    } catch (error: any) {
+      this.logger.error('Error filtering by availability', logContext, error);
+      // Return original list if filtering fails
+      return doctors;
     }
   }
 

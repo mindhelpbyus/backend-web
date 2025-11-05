@@ -22,8 +22,15 @@ export declare class DoctorAggregationService {
         maxPrice?: number;
         serviceType?: string;
         availableDate?: string;
+        gender?: string;
+        language?: string;
+        minYearsExperience?: number;
         limit?: number;
     }, logContext: any): Promise<CompleteDoctorProfile[]>;
+    /**
+     * Filter doctors by availability on a specific date
+     */
+    private filterByAvailability;
     /**
      * Apply limit and sort results by rating
      */

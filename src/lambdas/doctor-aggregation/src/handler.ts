@@ -494,6 +494,9 @@ async function handleSearchDoctors(
       maxPrice: queryStringParameters?.maxPrice ? parseInt(queryStringParameters.maxPrice) : undefined,
       serviceType: queryStringParameters?.serviceType,
       availableDate: queryStringParameters?.availableDate,
+      gender: queryStringParameters?.gender,
+      language: queryStringParameters?.language,
+      minYearsExperience: queryStringParameters?.minYearsExperience ? parseInt(queryStringParameters.minYearsExperience) : undefined,
       limit: queryStringParameters?.limit ? parseInt(queryStringParameters.limit) : 20
     };
 

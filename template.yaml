@@ -321,6 +321,36 @@ Resources:
             RestApiId: !Ref TelehealthApi
             Path: /doctors/aggregated/{doctorId}
             Method: GET
+        SearchDoctors:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/search
+            Method: GET
+        BatchAggregation:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/aggregated/batch
+            Method: POST
+        GetCacheStats:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/aggregated/cache/stats
+            Method: GET
+        InvalidateCache:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/aggregated/cache/{doctorId}
+            Method: DELETE
+        CacheCleanup:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/aggregated/cache/cleanup
+            Method: POST
 
   # Legacy Lambda Functions (for backward compatibility)
   DoctorsFunction:
