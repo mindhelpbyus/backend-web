@@ -18,7 +18,7 @@ This document provides comprehensive API documentation for the Mental Health Pro
 ## API Gateway Endpoints
 
 ### Production (AWS)
-- **Base URL**: `https://lf4digbabc.execute-api.us-east-1.amazonaws.com`
+- **Base URL**: `https://jdvi86bly8.execute-api.us-east-1.amazonaws.com/prod`
 - **AWS Account**: `121775527089`
 - **Region**: `us-east-1`
 - **Stack Name**: `TelehealthBackend-prod`
@@ -28,19 +28,26 @@ To get the actual API Gateway URL after deployment:
 aws cloudformation describe-stacks \
   --stack-name TelehealthBackend-prod \
   --region us-east-1 \
-  --query 'Stacks[0].Outputs[?OutputKey==`ApiUrl`].OutputValue' \
+  --query 'Stacks[0].Outputs[?OutputKey==`ApiGatewayEndpoint`].OutputValue' \
   --output text
 ```
 
-### Development (Local)
-- **Base URL**: `http://localhost:8080/api-proxy`
-- **LocalStack URL**: `https://{api-id}.execute-api.localhost.localstack.cloud:4566/`
+### Development Environments
+- **Local Development**: `http://localhost:8080/api-proxy`
+- **SAM Local API**: `http://localhost:3000` (when using `sam local start-api`)
+- **LocalStack URL**: `https://jdvi86bly8.execute-api.localhost.localstack.cloud:4566/local`
 - **API Explorer**: `http://localhost:8080/api-explorer.html`
 
 ### Development Services
 - **DynamoDB Local**: `http://localhost:8000`
 - **DynamoDB Admin**: `http://localhost:8001`
 - **LocalStack**: `http://localhost:4566`
+
+### Environment-Specific Endpoints
+- **Production**: `https://jdvi86bly8.execute-api.us-east-1.amazonaws.com/prod`
+- **Staging**: `https://jdvi86bly8.execute-api.us-east-1.amazonaws.com/staging`
+- **Development**: `https://jdvi86bly8.execute-api.us-east-1.amazonaws.com/dev`
+- **Local**: `http://localhost:3000` or `http://localhost:8080/api-proxy`
 
 ---
 
@@ -71,20 +78,56 @@ open http://localhost:8080/api-explorer.html
 
 ### Environment-Specific Configurations
 
-| Environment | Base URL | Authentication | Database |
-|-------------|----------|----------------|----------|
-| **Production** | `https://{api-id}.execute-api.us-east-1.amazonaws.com/` | JWT Required | AWS DynamoDB |
-| **Development** | `http://localhost:8080/api-proxy` | JWT Optional | DynamoDB Local |
-| **LocalStack** | `https://{api-id}.execute-api.localhost.localstack.cloud:4566/` | JWT Optional | DynamoDB Local |
+| Environment | Base URL | Authentication | Database | Tables |
+|-------------|----------|----------------|----------|---------|
+| **Production** | `https://jdvi86bly8.execute-api.us-east-1.amazonaws.com/prod` | JWT Optional* | AWS DynamoDB | `prod-*` |
+| **Staging** | `https://jdvi86bly8.execute-api.us-east-1.amazonaws.com/staging` | JWT Optional* | AWS DynamoDB | `staging-*` |
+| **Development** | `https://jdvi86bly8.execute-api.us-east-1.amazonaws.com/dev` | JWT Optional* | AWS DynamoDB | `dev-*` |
+| **Local SAM** | `http://localhost:3000` | JWT Optional* | DynamoDB Local | `local-*` |
+| **Local Proxy** | `http://localhost:8080/api-proxy` | JWT Optional* | DynamoDB Local | `local-*` |
+| **LocalStack** | `https://jdvi86bly8.execute-api.localhost.localstack.cloud:4566/local` | JWT Optional* | DynamoDB Local | `local-*` |
+
+*Authentication is currently commented out in most endpoints but infrastructure exists for JWT validation.
+
+### DynamoDB Tables
+The system uses multiple tables with environment-specific prefixes:
+- `{environment}-patients` - Patient records and authentication
+- `{environment}-doctors` - Legacy doctor records
+- `{environment}-appointments` - Appointment management
+- `{environment}-doctor-basic-info` - Doctor basic information
+- `{environment}-doctor-profile` - Doctor profiles and reviews
+- `{environment}-consultation-services` - Doctor services and specializations
+- `{environment}-doctor-availability` - Doctor schedules and time slots
 
 ---
 
 ## Authentication
 
-Most endpoints require JWT authentication via Bearer token in the Authorization header:
+**Current Status**: Authentication is implemented but currently disabled in most endpoints for development purposes.
+
+### JWT Authentication (When Enabled)
+Most endpoints support JWT authentication via Bearer token in the Authorization header:
 ```
 Authorization: Bearer <jwt_token>
 ```
+
+### Token Structure
+JWT tokens include the following claims:
+- `patientId` or `doctorId`: User identifier
+- `email`: User email address
+- `role`: User role ("patient", "doctor", "admin")
+- `exp`: Token expiration (7 days from creation)
+
+### Authentication Endpoints
+Only patient authentication is currently implemented:
+- **POST** `/auth/signup` - Patient registration
+- **POST** `/auth/login` - Patient login
+
+### Authorization Notes
+- Most endpoints have authentication checks commented out during development
+- Patient-specific operations require matching `patientId` in token
+- Admin operations may require admin role (when implemented)
+- Doctor authentication endpoints are not yet implemented
 
 ---
 
@@ -439,7 +482,7 @@ Retrieves all doctors.
 ### 3. Get Doctors by Specialization
 **GET** `/doctors/by-specialization?specialization={specialization}`
 
-Retrieves doctors filtered by specialization.
+Retrieves doctors filtered by specialization using database index.
 
 **Query Parameters:**
 - `specialization` (required): Medical specialization
@@ -458,6 +501,87 @@ Retrieves doctors filtered by specialization.
   ]
 }
 ```
+
+### 3a. Comprehensive Doctor Search
+**GET** `/doctors/search`
+
+Advanced search across multiple doctor tables with comprehensive filtering options.
+
+**Query Parameters (at least one required):**
+- `specialty` (optional): Filter by medical specialty
+- `name` (optional): Search by doctor name
+- `location` (optional): Filter by location
+- `minRating` (optional): Minimum rating (number)
+- `maxPrice` (optional): Maximum price per hour (number)
+- `serviceType` (optional): Type of consultation service
+- `availableOn` (optional): Day of availability (e.g., "monday")
+- `limit` (optional): Maximum results to return (default: 20)
+
+**Response (200):**
+```json
+{
+  "doctors": [
+    {
+      "doctorId": "string",
+      "name": "string",
+      "title": "string",
+      "location": "string",
+      "rating": "number",
+      "yearsExperience": "number",
+      "imagePath": "string",
+      "isActive": "boolean",
+      "createdAt": "string",
+      "updatedAt": "string",
+      "educationalQualification": "string",
+      "specialties": ["string"],
+      "bio": "string",
+      "profileImagePath": "string",
+      "reviews": [],
+      "consultationServices": [
+        {
+          "serviceId": "string",
+          "doctorId": "string",
+          "type": "string",
+          "pricePerHour": "number",
+          "description": "string",
+          "isEnabled": "boolean"
+        }
+      ],
+      "availability": {
+        "availabilityId": "string",
+        "doctorId": "string",
+        "availableDays": ["string"],
+        "workStartTime": "string",
+        "workEndTime": "string",
+        "timeSlots": [],
+        "isRecurring": "boolean",
+        "createdAt": "string"
+      }
+    }
+  ],
+  "totalCount": "number",
+  "searchParams": {
+    "specialty": "string",
+    "name": "string",
+    "location": "string",
+    "minRating": "string",
+    "maxPrice": "string",
+    "serviceType": "string",
+    "availableOn": "string",
+    "limit": "string"
+  }
+}
+```
+
+**Error Responses:**
+- 400: At least one search parameter required
+- 500: Internal server error during search
+
+**Notes:**
+- Searches across 4 tables: DoctorBasicInfo, DoctorProfile, ConsultationServices, DoctorAvailability
+- Aggregates comprehensive profiles from multiple data sources
+- Specialty filtering is performed after data aggregation
+- Results are sorted by rating (highest first)
 
 ---
 
@@ -848,7 +972,7 @@ Cancels an appointment (changes status to 'cancelled' instead of deleting).
 }
 ```
 
-### Doctor Model
+### Doctor Model (Legacy Table)
 ```typescript
 {
   doctorId: string;
@@ -874,6 +998,68 @@ Cancels an appointment (changes status to 'cancelled' instead of deleting).
   createdAt: string;
   updatedAt?: string;
   isActive: boolean;
+}
+```
+
+### Comprehensive Doctor Model (Search Results)
+The system uses multiple specialized tables for doctor data:
+
+#### Doctor Basic Info Model
+```typescript
+{
+  doctorId: string;
+  name: string;
+  title: string;
+  location: string;
+  rating: number;
+  yearsExperience: number;
+  imagePath?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+```
+
+#### Doctor Profile Model
+```typescript
+{
+  doctorId: string;
+  educationalQualification?: string;
+  specialties: string[];
+  bio?: string;
+  profileImagePath?: string;
+  reviews: Review[];
+  createdAt: string;
+  updatedAt?: string;
+}
+```
+
+#### Consultation Services Model
+```typescript
+{
+  serviceId: string;
+  doctorId: string;
+  type: string;
+  pricePerHour: number;
+  description?: string;
+  isEnabled: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+```
+
+#### Doctor Availability Model
+```typescript
+{
+  availabilityId: string;
+  doctorId: string;
+  availableDays: string[];
+  workStartTime: string;
+  workEndTime: string;
+  timeSlots: TimeSlot[];
+  isRecurring: boolean;
+  createdAt: string;
+  updatedAt?: string;
 }
 ```
 
@@ -958,19 +1144,82 @@ Cancels an appointment (changes status to 'cancelled' instead of deleting).
 
 ---
 
-## Notes
+## Additional API Services
 
-1. **Authentication**: Most endpoints have authentication commented out in the current implementation but should be enabled in production.
+### Doctor Management Services
+The system includes several specialized doctor management services:
 
-2. **Validation**: All create and update endpoints include comprehensive validation with detailed error messages.
+#### 1. Doctor Basic Info Service
+- **Base Path**: `/doctors/basic`
+- **Purpose**: Manages core doctor information (name, title, location, rating)
+- **Key Endpoints**:
+  - `GET/POST /doctors/basic`
+  - `GET/PUT/DELETE /doctors/basic/{doctorId}`
 
-3. **Timestamps**: All resources include `createdAt` timestamps, and updates add `updatedAt` timestamps.
+#### 2. Doctor Profile Service  
+- **Base Path**: `/doctors/{doctorId}/profile`
+- **Purpose**: Manages detailed profiles, qualifications, and reviews
+- **Key Endpoints**:
+  - `GET/POST/PUT/DELETE /doctors/{doctorId}/profile`
+  - `GET/POST /doctors/{doctorId}/profile/reviews`
 
-4. **Soft Deletes**: Appointments use soft deletes (status change to 'cancelled') rather than hard deletes.
+#### 3. Consultation Services Service
+- **Base Path**: `/doctors/services`
+- **Purpose**: Manages doctor consultation services and pricing
+- **Key Endpoints**:
+  - `GET/POST /doctors/services`
+  - `GET/PUT/DELETE /doctors/services/{doctorId}/{serviceType}`
 
-5. **Indexing**: The system uses DynamoDB with secondary indexes for efficient querying by email, specialization, patient ID, and doctor ID.
+#### 4. Doctor Availability Service
+- **Base Path**: `/doctors/availability`
+- **Purpose**: Manages doctor schedules and time slots
+- **Key Endpoints**:
+  - `POST /doctors/availability`
+  - `GET/PUT /doctors/availability/{doctorId}`
+  - `GET /doctors/availability/{doctorId}/slots`
+  - `POST /doctors/availability/{doctorId}/generate-slots`
 
-6. **JWT Tokens**: Authentication tokens expire in 7 days and include user role information.
+#### 5. Doctor Aggregation Service
+- **Base Path**: `/doctors/aggregated`
+- **Purpose**: Provides unified view of doctor data from all services
+- **Key Endpoints**:
+  - `GET /doctors/{doctorId}/complete`
+  - `GET /doctors/aggregated/{doctorId}`
+  - `POST /doctors/aggregated/batch`
+  - `GET/DELETE /doctors/aggregated/cache/{doctorId}`
+
+### Chatbot Services
+- **WebSocket Endpoint**: `/ws/{proxy+}`
+- **REST Endpoint**: `/chatbot/{proxy+}`
+- **Purpose**: AI-powered patient interaction and support
+
+---
+
+## System Architecture Notes
+
+1. **Multi-Service Architecture**: The system uses microservices architecture with specialized Lambda functions for different doctor management aspects.
+
+2. **Authentication**: JWT-based authentication is implemented but currently disabled during development. Tokens include user ID, email, and role.
+
+3. **Data Consistency**: The system maintains referential integrity across multiple tables using shared validation services.
+
+4. **Error Handling**: Comprehensive error handling with consistent response formats across all services.
+
+5. **Environment Management**: Full environment separation (local, dev, staging, prod) with environment-specific table names and configurations.
+
+6. **Caching**: Doctor aggregation service includes caching mechanisms for improved performance.
+
+7. **Validation**: Extensive input validation with detailed error messages for all create and update operations.
+
+8. **Soft Deletes**: Appointments use soft deletes (status changes) rather than hard deletes for data integrity.
+
+9. **Indexing**: DynamoDB secondary indexes enable efficient querying by email, specialization, patient ID, doctor ID, and other key fields.
+
+10. **Monitoring**: Comprehensive logging and performance monitoring across all services.
+
+11. **CORS**: Full CORS support for web application integration.
+
+12. **Scalability**: Auto-scaling Lambda functions with configurable memory and timeout settings.
 
 ---
 
@@ -987,8 +1236,7 @@ const config = {
     apiExplorer: 'http://localhost:8080/api-explorer.html'
   },
   production: {
-    apiBaseUrl: 'https://{api-id}.execute-api.us-east-1.amazonaws.com',
-    // Get actual URL with: aws cloudformation describe-stacks --stack-name TelehealthBackend-prod --query 'Stacks[0].Outputs[?OutputKey==`ApiUrl`].OutputValue' --output text
+    apiBaseUrl: 'https://jdvi86bly8.execute-api.us-east-1.amazonaws.com/prod'
   }
 };
 
@@ -1363,8 +1611,8 @@ python3 scripts/serve-api-explorer.py
 ```
 
 #### 7. Production Deployment Notes
-- Replace `{api-id}` in production URLs with actual API Gateway ID
-- Use the AWS CLI command provided to get the actual API URL after deployment
+- The production API Gateway ID is `jdvi86bly8`
+- Production base URL: `https://jdvi86bly8.execute-api.us-east-1.amazonaws.com/prod`
 - Ensure CORS is properly configured for your frontend domain
 - Implement proper error handling and loading states
 - Add authentication token refresh logic for long-running sessions
