@@ -74,6 +74,10 @@ const handlerImpl = async (event) => {
         if (method === "OPTIONS") {
             return jsonResponse(200, { message: "CORS preflight" });
         }
+        // Reject /complete routes - they should be handled by aggregation function
+        if (path.includes('/complete')) {
+            return jsonResponse(404, { error: 'Not found' });
+        }
         // Handle therapist-specific profile routes
         const therapistIdMatch = path.match(/^\/therapists\/([^\/]+)\/profile$/);
         if (therapistIdMatch) {

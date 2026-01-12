@@ -257,7 +257,6 @@ export class PrismaUserDataService {
           sessionLengthsOffered: profileData.sessionLengthsOffered || [],
           acceptedInsurances: profileData.acceptedInsurances || [],
           bio: profileData.bio,
-          profilePhoto: profileData.profilePhoto,
           yearsOfExperience: profileData.yearsOfExperience,
           acceptingNewClients: profileData.acceptingNewClients !== false,
           timezone: profileData.timezone || 'UTC',
@@ -266,6 +265,14 @@ export class PrismaUserDataService {
           user: true,
         },
       });
+
+      // Update user with profilePhoto if provided
+      if (profileData.profilePhoto) {
+        await this.prisma.user.update({
+          where: { id: userId },
+          data: { profilePhoto: profileData.profilePhoto },
+        });
+      }
 
       logger.info('Therapist profile created', {
         userId: String(userId),
@@ -303,13 +310,24 @@ export class PrismaUserDataService {
     }>
   ) {
     try {
+      // Extract profilePhoto from profileData if present
+      const { profilePhoto, ...therapistProfileData } = profileData;
+
       const profile = await this.prisma.therapistProfile.update({
         where: { userId },
-        data: profileData,
+        data: therapistProfileData,
         include: {
           user: true,
         },
       });
+
+      // Update user with profilePhoto if provided
+      if (profilePhoto) {
+        await this.prisma.user.update({
+          where: { id: userId },
+          data: { profilePhoto },
+        });
+      }
 
       logger.info('Therapist profile updated', {
         userId: String(userId),

@@ -26,7 +26,6 @@ class TherapistProfileService {
                 sessionLengthsOffered: data.sessionLengthsOffered || [],
                 acceptedInsurances: data.acceptedInsurances || [],
                 bio: data.bio,
-                profilePhoto: data.profilePhoto,
                 yearsOfExperience: data.yearsOfExperience,
                 acceptingNewClients: data.acceptingNewClients ?? true,
                 timezone: data.timezone || 'UTC',
@@ -53,9 +52,18 @@ class TherapistProfileService {
      * Update therapist profile
      */
     async updateProfile(userId, data) {
+        // Extract profilePhoto from data if present
+        const { profilePhoto, ...profileData } = data;
+        // Update user with profilePhoto if provided
+        if (profilePhoto) {
+            await this.prisma.user.update({
+                where: { id: userId },
+                data: { profilePhoto },
+            });
+        }
         return this.prisma.therapistProfile.update({
             where: { userId },
-            data,
+            data: profileData,
         });
     }
     /**

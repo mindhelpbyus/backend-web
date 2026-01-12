@@ -1,0 +1,53 @@
+✓ Database connection successful
+
+============================================================
+  Postgres-based Doctor API Server
+============================================================
+
+  Server running on: http://localhost:3001
+  Database: PostgreSQL
+  ORM: Prisma
+
+  Available endpoints:
+    POST   /doctors/basic              - Create doctor
+    GET    /doctors/basic              - Get all doctors
+    GET    /doctors/basic/:id          - Get doctor by ID
+    PUT    /doctors/basic/:id          - Update doctor
+    DELETE /doctors/basic/:id          - Delete doctor
+    GET    /doctors/basic/:id/profile  - Get doctor profile
+
+  Doctor Profile Endpoints:
+    POST   /doctors/:id/profile        - Create profile
+    GET    /doctors/:id/profile        - Get profile
+    PUT    /doctors/:id/profile        - Update profile
+    GET    /doctors/:id/profile/reviews - Get reviews
+    POST   /doctors/:id/profile/reviews - Add review
+
+  Search & Aggregation Endpoints:
+    GET    /doctors/search             - Search doctors
+    GET    /doctors/aggregated/:id     - Get aggregated profile
+    POST   /doctors/aggregated/batch   - Batch aggregation
+
+  Appointment Endpoints:
+    POST   /appointments               - Create appointment
+    GET    /appointments               - Get appointments
+    GET    /appointments/:id           - Get appointment
+    PUT    /appointments/:id           - Update appointment
+    DELETE /appointments/:id           - Cancel appointment
+
+  Health Endpoint:
+    GET    /health                     - Health check
+
+============================================================
+
+[2026-01-12T00:55:52.010Z] GET /appointments
+[2026-01-12T00:58:43.218Z] GET /therapists
+[2026-01-12T00:58:44.483Z] GET /therapists
+[2026-01-12T00:59:38.488Z] GET /therapists
+[2026-01-12T01:00:22.558Z] GET /therapists
+[2026-01-12T01:01:10.294Z] GET /therapists
+[2026-01-12T01:01:10.307Z] GET /therapists
+[2026-01-12T01:01:10.320Z] GET /appointments
+[2026-01-12T01:01:18.773Z] GET /therapists
+[2026-01-12T01:01:20.113Z] GET /therapists
+[2026-01-12T01:03:48.429Z] GET /therapists

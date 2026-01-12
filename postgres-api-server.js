@@ -386,8 +386,238 @@ app.post('/doctors/:doctorId/profile/reviews', async (req, res) => {
   }
 });
 
-// Search doctors
-app.get('/doctors/search', async (req, res) => {
+// ============================================
+// THERAPIST ENDPOINTS (Aliases for /doctors)
+// ============================================
+
+// Create therapist
+app.post('/therapists', async (req, res) => {
+  try {
+    const { firstName, lastName, email, role = 'therapist' } = req.body;
+
+    if (!firstName || !lastName || !email) {
+      return res.status(400).json({
+        error: 'Missing required fields: firstName, lastName, email'
+      });
+    }
+
+    const therapist = await prisma.user.create({
+      data: {
+        firstName,
+        lastName,
+        email,
+        role
+      }
+    });
+
+    res.status(201).json({
+      success: true,
+      data: therapist,
+      message: 'Therapist created successfully'
+    });
+  } catch (error) {
+    console.error('Error creating therapist:', error);
+    res.status(500).json({
+      error: error.message || 'Failed to create therapist'
+    });
+  }
+});
+
+// Get all therapists
+app.get('/therapists', async (req, res) => {
+  try {
+    const limit = Math.min(parseInt(req.query.limit) || 20, 100);
+    const offset = parseInt(req.query.offset) || 0;
+
+    const therapists = await prisma.user.findMany({
+      where: { role: 'therapist' },
+      take: limit,
+      skip: offset,
+      orderBy: { createdAt: 'desc' }
+    });
+
+    const total = await prisma.user.count({
+      where: { role: 'therapist' }
+    });
+
+    res.json({
+      success: true,
+      data: therapists,
+      pagination: {
+        total,
+        limit,
+        offset,
+        hasMore: offset + limit < total
+      }
+    });
+  } catch (error) {
+    console.error('Error fetching therapists:', error);
+    res.status(500).json({
+      error: error.message || 'Failed to fetch therapists'
+    });
+  }
+});
+
+// Get therapist by ID
+app.get('/therapists/:therapistId', async (req, res) => {
+  try {
+    const { therapistId } = req.params;
+
+    const therapist = await prisma.user.findUnique({
+      where: { id: parseInt(therapistId) }
+    });
+
+    if (!therapist) {
+      return res.status(404).json({
+        error: 'Therapist not found'
+      });
+    }
+
+    res.json({
+      success: true,
+      data: therapist
+    });
+  } catch (error) {
+    console.error('Error fetching therapist:', error);
+    res.status(500).json({
+      error: error.message || 'Failed to fetch therapist'
+    });
+  }
+});
+
+// Update therapist
+app.put('/therapists/:therapistId', async (req, res) => {
+  try {
+    const { therapistId } = req.params;
+    const { firstName, lastName, email } = req.body;
+
+    const therapist = await prisma.user.update({
+      where: { id: parseInt(therapistId) },
+      data: {
+        ...(firstName && { firstName }),
+        ...(lastName && { lastName }),
+        ...(email && { email })
+      }
+    });
+
+    res.json({
+      success: true,
+      data: therapist,
+      message: 'Therapist updated successfully'
+    });
+  } catch (error) {
+    console.error('Error updating therapist:', error);
+    if (error.code === 'P2025') {
+      return res.status(404).json({
+        error: 'Therapist not found'
+      });
+    }
+    res.status(500).json({
+      error: error.message || 'Failed to update therapist'
+    });
+  }
+});
+
+// Delete therapist
+app.delete('/therapists/:therapistId', async (req, res) => {
+  try {
+    const { therapistId } = req.params;
+
+    await prisma.user.delete({
+      where: { id: parseInt(therapistId) }
+    });
+
+    res.json({
+      success: true,
+      message: 'Therapist deleted successfully'
+    });
+  } catch (error) {
+    console.error('Error deleting therapist:', error);
+    if (error.code === 'P2025') {
+      return res.status(404).json({
+        error: 'Therapist not found'
+      });
+    }
+    res.status(500).json({
+      error: error.message || 'Failed to delete therapist'
+    });
+  }
+});
+
+// Get therapist profile
+app.get('/therapists/:therapistId/profile', async (req, res) => {
+  try {
+    const { therapistId } = req.params;
+
+    const therapist = await prisma.user.findUnique({
+      where: { id: parseInt(therapistId) },
+      include: {
+        therapistProfile: true
+      }
+    });
+
+    if (!therapist) {
+      return res.status(404).json({
+        error: 'Therapist not found'
+      });
+    }
+
+    res.json({
+      success: true,
+      data: therapist
+    });
+  } catch (error) {
+    console.error('Error fetching therapist profile:', error);
+    res.status(500).json({
+      error: error.message || 'Failed to fetch therapist profile'
+    });
+  }
+});
+
+// Create therapist profile
+app.post('/therapists/:therapistId/profile', async (req, res) => {
+  try {
+    const { therapistId } = req.params;
+    const { bio, specialties } = req.body;
+
+    const therapist = await prisma.user.findUnique({
+      where: { id: parseInt(therapistId) }
+    });
+
+    if (!therapist) {
+      return res.status(404).json({
+        error: 'Therapist not found'
+      });
+    }
+
+    const profile = await prisma.therapistProfile.create({
+      data: {
+        userId: parseInt(therapistId),
+        bio: bio || '',
+        specialties: specialties || []
+      }
+    });
+
+    res.status(201).json({
+      success: true,
+      data: profile,
+      message: 'Profile created successfully'
+    });
+  } catch (error) {
+    console.error('Error creating profile:', error);
+    res.status(500).json({
+      error: error.message || 'Failed to create profile'
+    });
+  }
+});
+
+// Update therapist profile
+app.put('/therapists/:therapistId/profile', async (req, res) => {
+  try {
+    const { therapistId } = req.params;
+    const { bio, specialties } = req.body;
+
+    c
   try {
     const { name, specialty, location, minRating, limit = 20 } = req.query;
     const take = Math.min(parseInt(limit) || 20, 100);

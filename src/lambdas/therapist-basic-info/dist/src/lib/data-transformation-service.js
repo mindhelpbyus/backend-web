@@ -203,7 +203,7 @@ class DataTransformationService {
     }
     /**
      * Transform Appointment data to API format
-     * Maps therapistId/clientId to doctorId/patientId for backward compatibility
+     * Uses therapistId and clientId naming convention
      *
      * @param appointment - Appointment record
      * @returns Appointment in API format
@@ -212,8 +212,8 @@ class DataTransformationService {
         try {
             return {
                 appointmentId: appointment.id.toString(),
-                doctorId: appointment.therapistId.toString(),
-                patientId: appointment.clientId?.toString() || null,
+                therapistId: appointment.therapistId.toString(),
+                clientId: appointment.clientId?.toString() || null,
                 startTime: appointment.startTime?.toISOString() || '',
                 endTime: appointment.endTime?.toISOString() || '',
                 type: appointment.type || 'individual',
@@ -265,8 +265,8 @@ class DataTransformationService {
             return {
                 noteId: note.id.toString(),
                 appointmentId: note.appointmentId?.toString() || null,
-                doctorId: note.therapistId.toString(),
-                patientId: note.clientId?.toString() || null,
+                therapistId: note.therapistId.toString(),
+                clientId: note.clientId?.toString() || null,
                 noteType: note.noteType || 'progress_note',
                 subjective: note.subjective || '',
                 objective: note.objective || '',

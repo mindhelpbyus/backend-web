@@ -47,6 +47,8 @@ model User {
   firstName             String
   lastName              String
   role                  String                // 'therapist', 'client', 'admin'
+  gender                String?               // 'male', 'female', 'non-binary', 'prefer_not_to_say', etc.
+  profilePhoto          String?               // Profile photo URL - common for both therapist and client
   isActive              Boolean               @default(true)
   organizationId        Int?
   createdAt             DateTime              @default(now())
@@ -69,6 +71,7 @@ model User {
 // Therapist Profile model
 model TherapistProfile {
   userId                Int                   @id  // Primary key AND foreign key
+  title                 String?               // Professional title (e.g., Clinical Psychologist, Licensed Therapist)
   licenseNumber         String?
   licenseState          String?
   licenseExpiration     DateTime?
@@ -79,8 +82,9 @@ model TherapistProfile {
   sessionLengthsOffered Int[]                 @default([])  // Array of session lengths in minutes
   acceptedInsurances    String[]              @default([])  // JSON array of insurance providers
   bio                   String?
-  profilePhoto          String?
   yearsOfExperience     Int?
+  location              String?               // City, state or full address
+  rating                Float?                // Average rating (e.g., 4.5)
   acceptingNewClients   Boolean               @default(true)
   weeklySchedule        Json?                 // JSON object for weekly availability
   timezone              String                @default("UTC")

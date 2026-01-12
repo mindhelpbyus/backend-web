@@ -43,7 +43,7 @@ class AvailabilityTransformationService {
                 const now = new Date().toISOString();
                 return {
                     availabilityId: `${doctorId}#recurring`,
-                    doctorId,
+                    therapistId: doctorId,
                     workSchedule: {},
                     timezone,
                     isRecurring: true,
@@ -65,7 +65,7 @@ class AvailabilityTransformationService {
                     const now = new Date().toISOString();
                     return {
                         availabilityId: `${doctorId}#recurring`,
-                        doctorId,
+                        therapistId: doctorId,
                         workSchedule: {},
                         timezone,
                         isRecurring: true,
@@ -77,7 +77,7 @@ class AvailabilityTransformationService {
             const now = new Date().toISOString();
             const availability = {
                 availabilityId: `${doctorId}#recurring`,
-                doctorId,
+                therapistId: doctorId,
                 workSchedule: scheduleObj,
                 timezone,
                 isRecurring: true,

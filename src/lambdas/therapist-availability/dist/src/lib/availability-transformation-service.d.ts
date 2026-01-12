@@ -1,7 +1,7 @@
 import { WorkSchedule } from '../lambdas/therapist-availability/src/types';
 export interface DoctorAvailabilityFormat {
     availabilityId: string;
-    doctorId: string;
+    therapistId: string;
     workSchedule: WorkSchedule;
     timezone?: string;
     isRecurring: boolean;

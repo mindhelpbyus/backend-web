@@ -32,6 +32,107 @@ export class DoctorAggregationService {
   }
 
   /**
+   * Get complete therapist profile by aggregating data from Prisma
+   */
+  async getCompleteTherapistProfile(
+    therapistId: string,
+    options: AggregationOptions = {}
+  ): Promise<AggregationResult<any | null>> {
+    const {
+      useCache = true,
+      cacheTtl = 300000 // 5 minutes default
+    } = options;
+
+    // Check cache first
+    const cacheKey = CacheService.generateDoctorProfileKey(`therapist:${therapistId}`, options);
+    if (useCache) {
+      const cachedData = this.cache.get<any>(cacheKey);
+      if (cachedData) {
+        return {
+          data: cachedData,
+          cached: true,
+          timestamp: Date.now()
+        };
+      }
+    }
+
+    try {
+      // Import Prisma service dynamically to avoid circular dependencies
+      const { getPrisma } = await import('../../../lib/prisma-service');
+      const { TherapistService } = await import('../../../lib/therapist-service');
+      const { TherapistProfileService } = await import('../../../lib/therapist-profile-service');
+      
+      const prisma = getPrisma();
+      const therapistService = new TherapistService(prisma);
+      const profileService = new TherapistProfileService(prisma);
+
+      // Fetch therapist and profile data in parallel
+      const [therapist, profile] = await Promise.all([
+        therapistService.getTherapist(parseInt(therapistId)),
+        profileService.getProfileByUserId(parseInt(therapistId))
+      ]);
+
+      // If therapist doesn't exist, return null
+      if (!therapist) {
+        return {
+          data: null,
+          cached: false,
+          timestamp: Date.now()
+        };
+      }
+
+      // Build complete therapist profile
+      const completeProfile = {
+        // User Information
+        userId: therapist.id,
+        email: therapist.email,
+        firstName: therapist.firstName,
+        lastName: therapist.lastName,
+        role: therapist.role,
+        gender: therapist.gender,
+        profilePhoto: therapist.profilePhoto,
+        isActive: therapist.isActive,
+        createdAt: therapist.createdAt,
+        updatedAt: therapist.updatedAt,
+        organizationId: therapist.organizationId,
+
+        // Profile Information (with defaults if not found)
+        licenseNumber: profile?.licenseNumber || '',
+        licenseState: profile?.licenseState || '',
+        licenseExpiration: profile?.licenseExpiration,
+        npi: profile?.npi || '',
+        clinicalSpecialties: profile?.clinicalSpecialties || [],
+        therapeuticModalities: profile?.therapeuticModalities || [],
+        languagesSpoken: profile?.languagesSpoken || [],
+        sessionLengthsOffered: profile?.sessionLengthsOffered || [],
+        acceptedInsurances: profile?.acceptedInsurances || [],
+        bio: profile?.bio || '',
+        yearsOfExperience: profile?.yearsOfExperience || 0,
+        acceptingNewClients: profile?.acceptingNewClients ?? true,
+        timezone: profile?.timezone || 'UTC',
+        weeklySchedule: profile?.weeklySchedule || {},
+        profileCreatedAt: profile?.createdAt,
+        profileUpdatedAt: profile?.updatedAt
+      };
+
+      // Cache the result
+      if (useCache) {
+        this.cache.set(cacheKey, completeProfile, cacheTtl);
+      }
+
+      return {
+        data: completeProfile,
+        cached: false,
+        timestamp: Date.now()
+      };
+
+    } catch (error) {
+      this.logger.error(`Error aggregating therapist profile for ${therapistId}:`, { therapistId }, error as Error);
+      throw new Error(`Failed to aggregate therapist profile: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+
+  /**
    * Get complete doctor profile by aggregating data from all four tables
    */
   async getCompleteDoctorProfile(
@@ -166,6 +267,216 @@ export class DoctorAggregationService {
     } catch (error) {
       console.error('Error aggregating multiple doctor profiles:', error);
       throw new Error(`Failed to aggregate multiple doctor profiles: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+
+  /**
+   * Search therapists based on various criteria
+   */
+  async searchTherapists(
+    searchParams: {
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+      specialty?: string;
+      modality?: string;
+      language?: string;
+      location?: string;
+      minYearsExperience?: number;
+      maxYearsExperience?: number;
+      acceptingNewClients?: boolean;
+      timezone?: string;
+      licenseState?: string;
+      npi?: string;
+      isActive?: boolean;
+      limit?: number;
+      offset?: number;
+    },
+    logContext: any
+  ): Promise<any[]> {
+    try {
+      this.logger.info('Starting therapist search', { 
+        ...logContext, 
+        searchParams,
+        operation: 'search_therapists_start'
+      });
+
+      // Import Prisma service dynamically to avoid circular dependencies
+      const { getPrisma } = await import('../../../lib/prisma-service');
+      const { TherapistService } = await import('../../../lib/therapist-service');
+      const { TherapistProfileService } = await import('../../../lib/therapist-profile-service');
+      
+      const prisma = getPrisma();
+      const therapistService = new TherapistService(prisma);
+      const profileService = new TherapistProfileService(prisma);
+
+      // Build Prisma query filters
+      const userFilters: any = {};
+      const profileFilters: any = {};
+
+      // User-level filters
+      if (searchParams.firstName) {
+        userFilters.firstName = { contains: searchParams.firstName, mode: 'insensitive' };
+      }
+      if (searchParams.lastName) {
+        userFilters.lastName = { contains: searchParams.lastName, mode: 'insensitive' };
+      }
+      if (searchParams.email) {
+        userFilters.email = { contains: searchParams.email, mode: 'insensitive' };
+      }
+      if (searchParams.isActive !== undefined) {
+        userFilters.isActive = searchParams.isActive;
+      }
+      userFilters.role = 'therapist';
+
+      // Profile-level filters
+      if (searchParams.specialty) {
+        profileFilters.clinicalSpecialties = { hasSome: [searchParams.specialty] };
+      }
+      if (searchParams.modality) {
+        profileFilters.therapeuticModalities = { hasSome: [searchParams.modality] };
+      }
+      if (searchParams.language) {
+        profileFilters.languagesSpoken = { hasSome: [searchParams.language] };
+      }
+      if (searchParams.licenseState) {
+        profileFilters.licenseState = { contains: searchParams.licenseState, mode: 'insensitive' };
+      }
+      if (searchParams.npi) {
+        profileFilters.npi = { contains: searchParams.npi, mode: 'insensitive' };
+      }
+      if (searchParams.timezone) {
+        profileFilters.timezone = searchParams.timezone;
+      }
+      if (searchParams.acceptingNewClients !== undefined) {
+        profileFilters.acceptingNewClients = searchParams.acceptingNewClients;
+      }
+      if (searchParams.minYearsExperience !== undefined || searchParams.maxYearsExperience !== undefined) {
+        profileFilters.yearsOfExperience = {};
+        if (searchParams.minYearsExperience !== undefined) {
+          profileFilters.yearsOfExperience.gte = searchParams.minYearsExperience;
+        }
+        if (searchParams.maxYearsExperience !== undefined) {
+          profileFilters.yearsOfExperience.lte = searchParams.maxYearsExperience;
+        }
+      }
+
+      const limit = Math.min(searchParams.limit || 20, 100);
+      const offset = searchParams.offset || 0;
+
+      // Query users with therapist role
+      const dbStart = Date.now();
+      const therapists = await prisma.user.findMany({
+        where: userFilters,
+        include: { therapistProfile: true },
+        take: limit,
+        skip: offset,
+        orderBy: { createdAt: 'desc' }
+      });
+      const dbTime = Date.now() - dbStart;
+
+      this.logger.logDatabaseQuery('findMany', 'User (therapists)', true, dbTime, {
+        ...logContext,
+        resultCount: therapists.length,
+        filters: userFilters
+      });
+
+      // Apply profile-level filters
+      let results = therapists;
+
+      if (Object.keys(profileFilters).length > 0) {
+        results = therapists.filter(therapist => {
+          const profile = therapist.therapistProfile;
+          if (!profile) return false;
+
+          // Check specialty filter
+          if (searchParams.specialty && !profile.clinicalSpecialties?.includes(searchParams.specialty)) {
+            return false;
+          }
+
+          // Check modality filter
+          if (searchParams.modality && !profile.therapeuticModalities?.includes(searchParams.modality)) {
+            return false;
+          }
+
+          // Check language filter
+          if (searchParams.language && !profile.languagesSpoken?.includes(searchParams.language)) {
+            return false;
+          }
+
+          // Check license state filter
+          if (searchParams.licenseState && profile.licenseState !== searchParams.licenseState) {
+            return false;
+          }
+
+          // Check NPI filter
+          if (searchParams.npi && !profile.npi?.includes(searchParams.npi)) {
+            return false;
+          }
+
+          // Check timezone filter
+          if (searchParams.timezone && profile.timezone !== searchParams.timezone) {
+            return false;
+          }
+
+          // Check accepting new clients filter
+          if (searchParams.acceptingNewClients !== undefined && profile.acceptingNewClients !== searchParams.acceptingNewClients) {
+            return false;
+          }
+
+          // Check years of experience filters
+          if (searchParams.minYearsExperience !== undefined && (profile.yearsOfExperience || 0) < searchParams.minYearsExperience) {
+            return false;
+          }
+          if (searchParams.maxYearsExperience !== undefined && (profile.yearsOfExperience || 0) > searchParams.maxYearsExperience) {
+            return false;
+          }
+
+          return true;
+        });
+      }
+
+      // Transform results to complete profile format
+      const completeProfiles = results.map(therapist => ({
+        userId: therapist.id,
+        email: therapist.email,
+        firstName: therapist.firstName,
+        lastName: therapist.lastName,
+        role: therapist.role,
+        isActive: therapist.isActive,
+        createdAt: therapist.createdAt,
+        updatedAt: therapist.updatedAt,
+        organizationId: therapist.organizationId,
+        licenseNumber: therapist.therapistProfile?.licenseNumber || '',
+        licenseState: therapist.therapistProfile?.licenseState || '',
+        licenseExpiration: therapist.therapistProfile?.licenseExpiration,
+        npi: therapist.therapistProfile?.npi || '',
+        clinicalSpecialties: therapist.therapistProfile?.clinicalSpecialties || [],
+        therapeuticModalities: therapist.therapistProfile?.therapeuticModalities || [],
+        languagesSpoken: therapist.therapistProfile?.languagesSpoken || [],
+        sessionLengthsOffered: therapist.therapistProfile?.sessionLengthsOffered || [],
+        acceptedInsurances: therapist.therapistProfile?.acceptedInsurances || [],
+        bio: therapist.therapistProfile?.bio || '',
+        profilePhoto: therapist.profilePhoto || '',
+        yearsOfExperience: therapist.therapistProfile?.yearsOfExperience || 0,
+        acceptingNewClients: therapist.therapistProfile?.acceptingNewClients ?? true,
+        timezone: therapist.therapistProfile?.timezone || 'UTC',
+        weeklySchedule: therapist.therapistProfile?.weeklySchedule || {},
+        profileCreatedAt: therapist.therapistProfile?.createdAt,
+        profileUpdatedAt: therapist.therapistProfile?.updatedAt
+      }));
+
+      this.logger.info('Therapist search completed', {
+        ...logContext,
+        resultCount: completeProfiles.length,
+        operation: 'search_therapists_complete'
+      });
+
+      return completeProfiles;
+
+    } catch (error: any) {
+      this.logger.error('Error in searchTherapists', logContext, error);
+      throw new Error(`Failed to search therapists: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 

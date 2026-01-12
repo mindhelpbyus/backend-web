@@ -85,6 +85,7 @@ export class TherapistService {
           role: 'therapist',
           isActive: true,
           organizationId: data.organizationId,
+          profilePhoto: data.profilePhoto,
           therapistProfile: {
             create: {
               licenseNumber: data.licenseNumber,
@@ -96,7 +97,6 @@ export class TherapistService {
               sessionLengthsOffered: data.sessionLengthsOffered || [],
               acceptedInsurances: data.acceptedInsurances || [],
               bio: data.bio || data.title,
-              profilePhoto: data.profilePhoto,
               yearsOfExperience: data.yearsOfExperience || 0,
               acceptingNewClients: data.acceptingNewClients !== false,
               weeklySchedule: data.weeklySchedule,
@@ -352,6 +352,7 @@ export class TherapistService {
       if (data.firstName !== undefined) userFields.firstName = data.firstName;
       if (data.lastName !== undefined) userFields.lastName = data.lastName;
       if (data.isActive !== undefined) userFields.isActive = data.isActive;
+      if (data.profilePhoto !== undefined) userFields.profilePhoto = data.profilePhoto;
 
       if (data.licenseNumber !== undefined)
         profileFields.licenseNumber = data.licenseNumber;
@@ -369,8 +370,6 @@ export class TherapistService {
       if (data.acceptedInsurances !== undefined)
         profileFields.acceptedInsurances = data.acceptedInsurances;
       if (data.bio !== undefined) profileFields.bio = data.bio;
-      if (data.profilePhoto !== undefined)
-        profileFields.profilePhoto = data.profilePhoto;
       if (data.yearsOfExperience !== undefined)
         profileFields.yearsOfExperience = data.yearsOfExperience;
       if (data.acceptingNewClients !== undefined)

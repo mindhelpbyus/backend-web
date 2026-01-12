@@ -395,16 +395,16 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       }
     }
 
-    // Get appointments for a specific client
-    if (path === "/appointments/client" && method === "GET") {
+    // Get appointments for a specific client/patient
+    if ((path === "/appointments/client" || path === "/appointments/patient") && method === "GET") {
       const monitor = new PerformanceMonitor(logger, 'get_client_appointments', logContext);
       
-      const clientId = (event.queryStringParameters || {})["clientId"];
+      const clientId = (event.queryStringParameters || {})["clientId"] || (event.queryStringParameters || {})["patientId"];
       if (!clientId) {
-        logger.logValidationError(['clientId query parameter required'], logContext);
+        logger.logValidationError(['clientId or patientId query parameter required'], logContext);
         monitor.end(false);
         const errorResponse = errorHandler.handleValidationError(
-          ['clientId query parameter is required'], 
+          ['clientId or patientId query parameter is required'], 
           requestId,
           {
             operation: 'get_client_appointments',
@@ -453,9 +453,9 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       }
     }
 
-    // Handle appointment-specific routes
+    // Handle appointment-specific routes (MUST come after specific routes like /appointments/client, /appointments/patient and /appointments/therapist)
     const appointmentIdMatch = path.match(/^\/appointments\/([^\/]+)(\/.*)?$/);
-    if (appointmentIdMatch) {
+    if (appointmentIdMatch && !path.includes('/client') && !path.includes('/therapist') && !path.includes('/patient')) {
       const appointmentId = parseInt(decodeURIComponent(appointmentIdMatch[1]), 10);
       const subPath = appointmentIdMatch[2] || "";
       const appointmentContext = { ...logContext, appointmentId: appointmentId.toString() };

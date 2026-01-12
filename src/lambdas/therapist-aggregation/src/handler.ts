@@ -38,7 +38,17 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
     }
 
     // Route handling
-    if (path?.includes('/doctors/') && path?.includes('/complete')) {
+    if (path?.includes('/therapists/') && path?.includes('/complete')) {
+      // GET /therapists/{therapistId}/complete - Therapist complete profile endpoint
+      if (method === 'GET') {
+        return await handleGetCompleteTherapistProfile(pathParameters as Record<string, string>, queryStringParameters as Record<string, string>, requestId, logContext);
+      }
+    } else if (path?.includes('/therapists/search')) {
+      // GET /therapists/search - Search therapists endpoint
+      if (method === 'GET') {
+        return await handleSearchTherapists(queryStringParameters as Record<string, string>, requestId, logContext);
+      }
+    } else if (path?.includes('/doctors/') && path?.includes('/complete')) {
       // GET /doctors/{doctorId}/complete - Backward compatibility endpoint
       if (method === 'GET') {
         return await handleGetCompleteDoctorProfile(pathParameters as Record<string, string>, queryStringParameters as Record<string, string>, requestId, logContext);
@@ -122,6 +132,67 @@ export const handler = async (event: any, context: any) => {
     throw error;
   }
 };
+
+/**
+ * Handle GET /therapists/{therapistId}/complete - Therapist complete profile endpoint
+ */
+async function handleGetCompleteTherapistProfile(
+  pathParameters: Record<string, string> | undefined,
+  queryStringParameters: Record<string, string> | undefined,
+  requestId: string,
+  logContext: any
+): Promise<APIGatewayProxyResultV2> {
+  const monitor = new EnhancedPerformanceMonitor(logger, 'get_complete_therapist_profile', logContext);
+  
+  try {
+    const therapistId = pathParameters?.therapistId;
+    if (!therapistId) {
+      monitor.end(false);
+      const response = errorHandler.handleValidationError(['therapistId is required'], requestId, {
+        operation: 'get_complete_therapist_profile',
+        ...logContext
+      });
+      return withCorsHeaders(response);
+    }
+
+    const therapistContext = { ...logContext, therapistId };
+    logger.logBusinessEvent('complete_therapist_profile_fetch_started', true, { therapistId }, therapistContext);
+
+    const options = parseAggregationOptions(queryStringParameters);
+    const result = await aggregationService.getCompleteTherapistProfile(therapistId, options);
+
+    if (!result.data) {
+      monitor.end(false);
+      const response = errorHandler.handleNotFoundError('Therapist profile', therapistId, requestId, {
+        operation: 'get_complete_therapist_profile',
+        ...therapistContext
+      });
+      return withCorsHeaders(response);
+    }
+
+    logger.logBusinessEvent('complete_therapist_profile_fetch', true, {
+      cached: result.cached,
+      therapistId
+    }, therapistContext);
+    monitor.end(true, { cached: result.cached });
+
+    const response = errorHandler.formatSuccessResponse({
+      therapist: result.data,
+      cached: result.cached,
+      timestamp: result.timestamp
+    }, requestId);
+    return withCorsHeaders(response);
+
+  } catch (error: any) {
+    monitor.endWithError(error);
+    logger.error('Error in handleGetCompleteTherapistProfile', logContext, error);
+    const response = errorHandler.handleInternalError(requestId, error, {
+      operation: 'get_complete_therapist_profile',
+      ...logContext
+    });
+    return withCorsHeaders(response);
+  }
+}
 
 /**
  * Handle GET /doctors/{doctorId}/complete - Backward compatibility endpoint
@@ -472,7 +543,70 @@ async function handleCacheCleanup(requestId: string, logContext: any): Promise<A
 }
 
 /**
- * Handle GET /doctors/search - Search doctors endpoint
+ * Handle GET /therapists/search - Search therapists endpoint
+ */
+async function handleSearchTherapists(
+  queryStringParameters: Record<string, string> | undefined,
+  requestId: string,
+  logContext: any
+): Promise<APIGatewayProxyResultV2> {
+  const monitor = new EnhancedPerformanceMonitor(logger, 'search_therapists', logContext);
+  
+  try {
+    logger.logBusinessEvent('therapist_search_started', true, { 
+      queryParams: queryStringParameters 
+    }, logContext);
+    
+    // Parse search parameters
+    const searchParams = {
+      firstName: queryStringParameters?.firstName,
+      lastName: queryStringParameters?.lastName,
+      email: queryStringParameters?.email,
+      specialty: queryStringParameters?.specialty,
+      modality: queryStringParameters?.modality,
+      language: queryStringParameters?.language,
+      location: queryStringParameters?.location,
+      minYearsExperience: queryStringParameters?.minYearsExperience ? parseInt(queryStringParameters.minYearsExperience) : undefined,
+      maxYearsExperience: queryStringParameters?.maxYearsExperience ? parseInt(queryStringParameters.maxYearsExperience) : undefined,
+      acceptingNewClients: queryStringParameters?.acceptingNewClients ? queryStringParameters.acceptingNewClients === 'true' : undefined,
+      timezone: queryStringParameters?.timezone,
+      licenseState: queryStringParameters?.licenseState,
+      npi: queryStringParameters?.npi,
+      isActive: queryStringParameters?.isActive !== 'false',
+      limit: queryStringParameters?.limit ? parseInt(queryStringParameters.limit) : 20,
+      offset: queryStringParameters?.offset ? parseInt(queryStringParameters.offset) : 0
+    };
+
+    // Use the aggregation service to search therapists
+    const searchResults = await aggregationService.searchTherapists(searchParams, logContext);
+
+    logger.logBusinessEvent('therapist_search', true, { 
+      resultCount: searchResults.length,
+      searchParams 
+    }, logContext);
+    monitor.end(true, { resultCount: searchResults.length });
+
+    const response = errorHandler.formatSuccessResponse({
+      therapists: searchResults,
+      count: searchResults.length,
+      searchParams,
+      timestamp: new Date().toISOString()
+    }, requestId);
+    return withCorsHeaders(response);
+
+  } catch (error: any) {
+    monitor.endWithError(error);
+    logger.error('Error in handleSearchTherapists', logContext, error);
+    const response = errorHandler.handleInternalError(requestId, error, {
+      operation: 'search_therapists',
+      ...logContext
+    });
+    return withCorsHeaders(response);
+  }
+}
+
+/**
+ * Handle GET /doctors/search - Search doctors endpoint (now uses therapist search)
  */
 async function handleSearchDoctors(
   queryStringParameters: Record<string, string> | undefined,
@@ -486,22 +620,28 @@ async function handleSearchDoctors(
       queryParams: queryStringParameters 
     }, logContext);
     
-    // Parse search parameters
+    // Parse search parameters - support both doctor and therapist parameter names
     const searchParams = {
+      firstName: queryStringParameters?.firstName,
+      lastName: queryStringParameters?.lastName,
+      email: queryStringParameters?.email,
       specialty: queryStringParameters?.specialty,
-      location: queryStringParameters?.location,
-      minRating: queryStringParameters?.minRating ? parseFloat(queryStringParameters.minRating) : undefined,
-      maxPrice: queryStringParameters?.maxPrice ? parseInt(queryStringParameters.maxPrice) : undefined,
-      serviceType: queryStringParameters?.serviceType,
-      availableDate: queryStringParameters?.availableDate,
-      gender: queryStringParameters?.gender,
+      modality: queryStringParameters?.modality,
       language: queryStringParameters?.language,
+      location: queryStringParameters?.location,
       minYearsExperience: queryStringParameters?.minYearsExperience ? parseInt(queryStringParameters.minYearsExperience) : undefined,
-      limit: queryStringParameters?.limit ? parseInt(queryStringParameters.limit) : 20
+      maxYearsExperience: queryStringParameters?.maxYearsExperience ? parseInt(queryStringParameters.maxYearsExperience) : undefined,
+      acceptingNewClients: queryStringParameters?.acceptingNewClients ? queryStringParameters.acceptingNewClients === 'true' : undefined,
+      timezone: queryStringParameters?.timezone,
+      licenseState: queryStringParameters?.licenseState,
+      npi: queryStringParameters?.npi,
+      isActive: queryStringParameters?.isActive !== 'false',
+      limit: queryStringParameters?.limit ? parseInt(queryStringParameters.limit) : 20,
+      offset: queryStringParameters?.offset ? parseInt(queryStringParameters.offset) : 0
     };
 
-    // Use the aggregation service to search doctors
-    const searchResults = await aggregationService.searchDoctors(searchParams, logContext);
+    // Use the aggregation service to search therapists
+    const searchResults = await aggregationService.searchTherapists(searchParams, logContext);
 
     logger.logBusinessEvent('doctor_search', true, { 
       resultCount: searchResults.length,

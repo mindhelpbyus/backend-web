@@ -5,7 +5,7 @@ const logger = new Logger('AvailabilityTransformationService');
 
 export interface DoctorAvailabilityFormat {
   availabilityId: string;
-  doctorId: string;
+  therapistId: string;
   workSchedule: WorkSchedule;
   timezone?: string;
   isRecurring: boolean;
@@ -65,7 +65,7 @@ export class AvailabilityTransformationService {
         const now = new Date().toISOString();
         return {
           availabilityId: `${doctorId}#recurring`,
-          doctorId,
+          therapistId: doctorId,
           workSchedule: {},
           timezone,
           isRecurring: true,
@@ -87,7 +87,7 @@ export class AvailabilityTransformationService {
           const now = new Date().toISOString();
           return {
             availabilityId: `${doctorId}#recurring`,
-            doctorId,
+            therapistId: doctorId,
             workSchedule: {},
             timezone,
             isRecurring: true,
@@ -100,7 +100,7 @@ export class AvailabilityTransformationService {
       const now = new Date().toISOString();
       const availability: DoctorAvailabilityFormat = {
         availabilityId: `${doctorId}#recurring`,
-        doctorId,
+        therapistId: doctorId,
         workSchedule: scheduleObj as WorkSchedule,
         timezone,
         isRecurring: true,

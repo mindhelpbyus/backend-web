@@ -5,6 +5,10 @@ export declare class DoctorAggregationService {
     private logger;
     constructor();
     /**
+     * Get complete therapist profile by aggregating data from Prisma
+     */
+    getCompleteTherapistProfile(therapistId: string, options?: AggregationOptions): Promise<AggregationResult<any | null>>;
+    /**
      * Get complete doctor profile by aggregating data from all four tables
      */
     getCompleteDoctorProfile(doctorId: string, options?: AggregationOptions): Promise<AggregationResult<CompleteDoctorProfile | null>>;
@@ -12,6 +16,27 @@ export declare class DoctorAggregationService {
      * Get multiple complete doctor profiles
      */
     getMultipleCompleteDoctorProfiles(doctorIds: string[], options?: AggregationOptions): Promise<AggregationResult<CompleteDoctorProfile[]>>;
+    /**
+     * Search therapists based on various criteria
+     */
+    searchTherapists(searchParams: {
+        firstName?: string;
+        lastName?: string;
+        email?: string;
+        specialty?: string;
+        modality?: string;
+        language?: string;
+        location?: string;
+        minYearsExperience?: number;
+        maxYearsExperience?: number;
+        acceptingNewClients?: boolean;
+        timezone?: string;
+        licenseState?: string;
+        npi?: string;
+        isActive?: boolean;
+        limit?: number;
+        offset?: number;
+    }, logContext: any): Promise<any[]>;
     /**
      * Search doctors based on various criteria
      */

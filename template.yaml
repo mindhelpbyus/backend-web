@@ -366,6 +366,25 @@ Resources:
             Path: /therapists/{therapistId}/availability/{availabilityId}
             Method: DELETE
 
+  # Therapist Search Lambda Function (returns basic info only)
+  TherapistSearchFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${Environment}-therapist-search"
+      CodeUri: src/lambdas/therapist-search/dist/
+      Handler: handler.handler
+      Description: Searches therapists and returns basic info only
+      Environment:
+        Variables:
+          SERVICE_NAME: therapist-search
+      Events:
+        SearchTherapists:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /therapists/search
+            Method: GET
+
   # Doctor Aggregation Lambda Function
   TherapistAggregationFunction:
     Type: AWS::Serverless::Function
@@ -384,6 +403,12 @@ Resources:
             RestApiId: !Ref TelehealthApi
             Path: /doctors/{doctorId}/complete
             Method: GET
+        GetTherapistCompleteProfile:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /therapists/{therapistId}/complete
+            Method: GET
         GetAggregatedProfile:
           Type: Api
           Properties:
@@ -395,6 +420,12 @@ Resources:
           Properties:
             RestApiId: !Ref TelehealthApi
             Path: /doctors/search
+            Method: GET
+        SearchTherapistsAdvanced:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /therapists/search/advanced
             Method: GET
         BatchAggregation:
           Type: Api
@@ -469,12 +500,6 @@ Resources:
             RestApiId: !Ref TelehealthApi
             Path: /doctors/by-specialization
             Method: GET
-        DoctorsSearch:
-          Type: Api
-          Properties:
-            RestApiId: !Ref TelehealthApi
-            Path: /doctors/search
-            Method: GET
 
   PatientsFunction:
     Type: AWS::Serverless::Function
@@ -543,12 +568,19 @@ Resources:
             RestApiId: !Ref TelehealthApi
             Path: /appointments/patient
             Method: GET
-        # Doctor-specific appointments
-        GetDoctorAppointments:
+        # Therapist-specific appointments
+        GetTherapistAppointments:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /appointments/doctor
+            Path: /appointments/therapist
+            Method: GET
+        # Client-specific appointments
+        GetClientAppointments:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /appointments/client
             Method: GET
 
   # Chatbot Functions
@@ -630,3 +662,9 @@ Outputs:
     Value: !GetAtt TherapistAggregationFunction.Arn
     Export:
       Name: !Sub "${Environment}-therapist-aggregation-arn"
+
+  TherapistSearchFunctionArn:
+    Description: "Therapist Search Lambda Function ARN"
+    Value: !GetAtt TherapistSearchFunction.Arn
+    Export:
+      Name: !Sub "${Environment}-therapist-search-arn"

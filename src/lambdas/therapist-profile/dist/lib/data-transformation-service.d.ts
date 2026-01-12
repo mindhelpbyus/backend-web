@@ -63,7 +63,7 @@ export declare class DataTransformationService {
     static transformClientsToPatient(clients: Array<Record<string, any>>): Record<string, any>[];
     /**
      * Transform Appointment data to API format
-     * Maps therapistId/clientId to doctorId/patientId for backward compatibility
+     * Uses therapistId and clientId naming convention
      *
      * @param appointment - Appointment record
      * @returns Appointment in API format

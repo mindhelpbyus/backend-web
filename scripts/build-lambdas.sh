@@ -98,5 +98,16 @@ fi
 popd > /dev/null
 echo "Therapist-aggregation lambda build complete."
 
+echo "Building therapist-search lambda..."
+pushd "$ROOT_DIR/src/lambdas/therapist-search" > /dev/null
+# Use root node_modules for TypeScript compilation
+PATH="$ROOT_DIR/node_modules/.bin:$PATH" npm run build
+if [ ! -d "dist" ]; then
+  echo "therapist-search dist not generated"
+  exit 1
+fi
+popd > /dev/null
+echo "Therapist-search lambda build complete."
+
 echo "All lambda builds complete."
 echo "Note: Dependencies will be bundled by CDK during deployment."
