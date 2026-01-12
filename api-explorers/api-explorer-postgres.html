@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Healthcare API Explorer - Postgres Integration</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .db-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.3);
+            padding: 8px 16px;
+            border-radius: 20px;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0;
+            min-height: 600px;
+        }
+
+        .api-list {
+            background: #f8f9fa;
+            padding: 20px;
+            border-right: 1px solid #e9ecef;
+            overflow-y: auto;
+            max-height: 80vh;
+        }
+
+        .api-section {
+            margin-bottom: 30px;
+        }
+
+        .api-section h3 {
+            color: #495057;
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #dee2e6;
+        }
+
+        .api-item {
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .api-item:hover {
+            border-color: #4facfe;
+            box-shadow: 0 4px 12px rgba(79, 172, 254, 0.15);
+        }
+
+        .api-item.active {
+            border-color: #4facfe;
+            background: #e3f2fd;
+        }
+
+        .api-header {
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .method-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            color: white;
+        }
+
+        .method-get {
+            background: #28a745;
+        }
+
+        .method-post {
+            background: #007bff;
+        }
+
+        .method-put {
+            background: #ffc107;
+            color: #212529;
+        }
+
+        .method-delete {
+            background: #dc3545;
+        }
+
+        .api-path {
+            font-family: monospace;
+            font-weight: 500;
+            color: #495057;
+        }
+
+        .api-description {
+            font-size: 14px;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+
+        .test-panel {
+            padding: 20px;
+            overflow-y: auto;
+            max-height: 80vh;
+        }
+
+        .test-form {
+            display: none;
+        }
+
+        .test-form.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ced4da;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #4facfe;
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.1);
+        }
+
+        .form-group textarea {
+            height: 120px;
+            font-family: monospace;
+            resize: vertical;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(79, 172, 254, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .response-section {
+            margin-top: 30px;
+        }
+
+        .response-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status-success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .response-content {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 6px;
+            padding: 15px;
+            font-family: monospace;
+            font-size: 13px;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #4facfe;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .placeholder-text {
+            text-align: center;
+            color: #6c757d;
+            padding: 60px 20px;
+        }
+
+        .placeholder-text h3 {
+            margin-bottom: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏥 Healthcare API Explorer</h1>
+            <p>Interactive testing tool for the Doctor API - Postgres Integration</p>
+            <div class="db-badge">🗄️ PostgreSQL + Prisma</div>
+        </div>
+
+        <div class="main-content">
+            <div class="api-list">
+                <div class="api-section">
+                    <h3>🔍 Health & Status</h3>
+                    <div class="api-item" onclick="selectAPI('health')">
+                        <div class="api-header">
+                            <span class="method-badge method-get">GET</span>
+                            <div>
+                                <div class="api-path">/health</div>
+                                <div class="api-description">Check API health and database status</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="api-section">
+                    <h3>👨‍⚕️ Doctor Management</h3>
+                    <div class="api-item" onclick="selectAPI('createDoctor')">
+                        <div class="api-header">
+                            <span class="method-badge method-post">POST</span>
+                            <div>
+                                <div class="api-path">/doctors/basic</div>
+                                <div class="api-description">Create a new doctor</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('getDoctors')">
+                        <div class="api-header">
+                            <span class="method-badge method-get">GET</span>
+                            <div>
+                                <div class="api-path">/doctors/basic</div>
+                                <div class="api-description">Get all doctors with pagination</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('getDoctorById')">
+                        <div class="api-header">
+                            <span class="method-badge method-get">GET</span>
+                            <div>
+                                <div class="api-path">/doctors/basic/{id}</div>
+                                <div class="api-description">Get doctor by ID</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('updateDoctor')">
+                        <div class="api-header">
+                            <span class="method-badge method-put">PUT</span>
+                            <div>
+                                <div class="api-path">/doctors/basic/{id}</div>
+                                <div class="api-description">Update doctor information</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('deleteDoctor')">
+                        <div class="api-header">
+                            <span class="method-badge method-delete">DELETE</span>
+                            <div>
+                                <div class="api-path">/doctors/basic/{id}</div>
+                                <div class="api-description">Delete a doctor</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="api-section">
+                    <h3>👤 Doctor Profile</h3>
+                    <div class="api-item" onclick="selectAPI('getDoctorProfile')">
+                        <div class="api-header">
+                            <span class="method-badge method-get">GET</span>
+                            <div>
+                                <div class="api-path">/doctors/{id}/profile</div>
+                                <div class="api-description">Get doctor profile with details</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('createDoctorProfile')">
+                        <div class="api-header">
+                            <span class="method-badge method-post">POST</span>
+                            <div>
+                                <div class="api-path">/doctors/{id}/profile</div>
+                                <div class="api-description">Create doctor profile</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('updateDoctorProfile')">
+                        <div class="api-header">
+                            <span class="method-badge method-put">PUT</span>
+                            <div>
+                                <div class="api-path">/doctors/{id}/profile</div>
+                                <div class="api-description">Update doctor profile</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('getDoctorReviews')">
+                        <div class="api-header">
+                            <span class="method-badge method-get">GET</span>
+                            <div>
+                                <div class="api-path">/doctors/{id}/profile/reviews</div>
+                                <div class="api-description">Get doctor reviews</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('addDoctorReview')">
+                        <div class="api-header">
+                            <span class="method-badge method-post">POST</span>
+                            <div>
+                                <div class="api-path">/doctors/{id}/profile/reviews</div>
+                                <div class="api-description">Add review to doctor</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="api-section">
+                    <h3>🔍 Search & Aggregation</h3>
+                    <div class="api-item" onclick="selectAPI('searchDoctors')">
+                        <div class="api-header">
+                            <span class="method-badge method-get">GET</span>
+                            <div>
+                                <div class="api-path">/doctors/search</div>
+                                <div class="api-description">Search doctors with filters</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('getAggregatedProfile')">
+                        <div class="api-header">
+                            <span class="method-badge method-get">GET</span>
+                            <div>
+                                <div class="api-path">/doctors/aggregated/{id}</div>
+                                <div class="api-description">Get aggregated doctor profile</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('batchAggregation')">
+                        <div class="api-header">
+                            <span class="method-badge method-post">POST</span>
+                            <div>
+                                <div class="api-path">/doctors/aggregated/batch</div>
+                                <div class="api-description">Batch retrieve doctor profiles</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="api-section">
+                    <h3>📅 Appointments</h3>
+                    <div class="api-item" onclick="selectAPI('createAppointment')">
+                        <div class="api-header">
+                            <span class="method-badge method-post">POST</span>
+                            <div>
+                                <div class="api-path">/appointments</div>
+                                <div class="api-description">Create new appointment</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('getAppointments')">
+                        <div class="api-header">
+                            <span class="method-badge method-get">GET</span>
+                            <div>
+                                <div class="api-path">/appointments</div>
+                                <div class="api-description">Get appointments with filters</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('getAppointmentById')">
+                        <div class="api-header">
+                            <span class="method-badge method-get">GET</span>
+                            <div>
+                                <div class="api-path">/appointments/{id}</div>
+                                <div class="api-description">Get appointment details</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('updateAppointment')">
+                        <div class="api-header">
+                            <span class="method-badge method-put">PUT</span>
+                            <div>
+                                <div class="api-path">/appointments/{id}</div>
+                                <div class="api-description">Update appointment</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="api-item" onclick="selectAPI('cancelAppointment')">
+                        <div class="api-header">
+                            <span class="method-badge method-delete">DELETE</span>
+                            <div>
+                                <div class="api-path">/appointments/{id}</div>
+                                <div class="api-description">Cancel appointment</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="test-panel">
+                <div class="placeholder-text">
+                    <h3>👈 Select an API endpoint</h3>
+                    <p>Choose an API from the left panel to start testing</p>
+                </div>
+
+                <!-- Health Check -->
+                <div id="health-form" class="test-form">
+                    <h2>🔍 Health Check</h2>
+                    <p style="color: #6c757d; margin-bottom: 20px;">Check if the API and database are healthy</p>
+                    <button class="btn" onclick="executeAPI('health')">Check Health</button>
+                </div>
+
+                <!-- Create Doctor -->
+                <div id="createDoctor-form" class="test-form">
+                    <h2>➕ Create Doctor</h2>
+                    <div class="form-group">
+                        <label for="create-firstName">First Name *</label>
+                        <input type="text" id="create-firstName" placeholder="John" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="create-lastName">Last Name *</label>
+                        <input type="text" id="create-lastName" placeholder="Doe" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="create-email">Email *</label>
+                        <input type="email" id="create-email" placeholder="john@example.com" required>
+                    </div>
+                    <button class="btn" onclick="executeAPI('createDoctor')">Create Doctor</button>
+                </div>
+
+                <!-- Get All Doctors -->
+                <div id="getDoctors-form" class="test-form">
+                    <h2>📋 Get All Doctors</h2>
+                    <div class="form-group">
+                        <label for="get-limit">Limit (max 100)</label>
+                        <input type="number" id="get-limit" placeholder="20" value="20" min="1" max="100">
+                    </div>
+                    <div class="form-group">
+                        <label for="get-offset">Offset</label>
+                        <input type="number" id="get-offset" placeholder="0" value="0" min="0">
+                    </div>
+                    <button class="btn" onclick="executeAPI('getDoctors')">Fetch Doctors</button>
+                </div>
+
+                <!-- Get Doctor By ID -->
+                <div id="getDoctorById-form" class="test-form">
+                    <h2>🔎 Get Doctor By ID</h2>
+                    <div class="form-group">
+                        <label for="get-id">Doctor ID *</label>
+                        <input type="number" id="get-id" placeholder="1" required>
+                    </div>
+                    <button class="btn" onclick="executeAPI('getDoctorById')">Get Doctor</button>
+                </div>
+
+                <!-- Update Doctor -->
+                <div id="updateDoctor-form" class="test-form">
+                    <h2>✏️ Update Doctor</h2>
+                    <div class="form-group">
+                        <label for="update-id">Doctor ID *</label>
+                        <input type="number" id="update-id" placeholder="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="update-firstName">First Name</label>
+                        <input type="text" id="update-firstName" placeholder="John">
+                    </div>
+                    <div class="form-group">
+                        <label for="update-lastName">Last Name</label>
+                        <input type="text" id="update-lastName" placeholder="Doe">
+                    </div>
+                    <div class="form-group">
+                        <label for="update-email">Email</label>
+                        <input type="email" id="update-email" placeholder="john@example.com">
+                    </div>
+                    <button class="btn" onclick="executeAPI('updateDoctor')">Update Doctor</button>
+                </div>
+
+                <!-- Delete Doctor -->
+                <div id="deleteDoctor-form" class="test-form">
+                    <h2>🗑️ Delete Doctor</h2>
+                    <div class="form-group">
+                        <label for="delete-id">Doctor ID *</label>
+                        <input type="number" id="delete-id" placeholder="1" required>
+                    </div>
+                    <p style="color: #dc3545; margin-bottom: 20px;">⚠️ This action cannot be undone</p>
+                    <button class="btn" style="background: #dc3545;" onclick="executeAPI('deleteDoctor')">Delete Doctor</button>
+                </div>
+
+                <!-- Get Doctor Profile -->
+                <div id="getDoctorProfile-form" class="test-form">
+                    <h2>👤 Get Doctor Profile</h2>
+                    <div class="form-group">
+                        <label for="profile-id">Doctor ID *</label>
+                        <input type="number" id="profile-id" placeholder="1" required>
+                    </div>
+                    <button class="btn" onclick="executeAPI('getDoctorProfile')">Get Profile</button>
+                </div>
+
+                <!-- Create Doctor Profile -->
+                <div id="createDoctorProfile-form" class="test-form">
+                    <h2>➕ Create Doctor Profile</h2>
+                    <div class="form-group">
+                        <label for="create-profile-id">Doctor ID *</label>
+                        <input type="number" id="create-profile-id" placeholder="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="create-profile-bio">Bio</label>
+                        <textarea id="create-profile-bio" placeholder="Professional bio..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="create-profile-specialties">Specialties (comma-separated)</label>
+                        <input type="text" id="create-profile-specialties" placeholder="Psychiatry, Anxiety, Depression">
+                    </div>
+                    <button class="btn" onclick="executeAPI('createDoctorProfile')">Create Profile</button>
+                </div>
+
+                <!-- Update Doctor Profile -->
+                <div id="updateDoctorProfile-form" class="test-form">
+                    <h2>✏️ Update Doctor Profile</h2>
+                    <div class="form-group">
+                        <label for="update-profile-id">Doctor ID *</label>
+                        <input type="number" id="update-profile-id" placeholder="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="update-profile-bio">Bio</label>
+                        <textarea id="update-profile-bio" placeholder="Professional bio..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="update-profile-specialties">Specialties (comma-separated)</label>
+                        <input type="text" id="update-profile-specialties" placeholder="Psychiatry, Anxiety, Depression">
+                    </div>
+                    <button class="btn" onclick="executeAPI('updateDoctorProfile')">Update Profile</button>
+                </div>
+
+                <!-- Get Doctor Reviews -->
+                <div id="getDoctorReviews-form" class="test-form">
+                    <h2>⭐ Get Doctor Reviews</h2>
+                    <div class="form-group">
+                        <label for="reviews-doctor-id">Doctor ID *</label>
+                        <input type="number" id="reviews-doctor-id" placeholder="1" required>
+                    </div>
+                    <button class="btn" onclick="executeAPI('getDoctorReviews')">Get Reviews</button>
+                </div>
+
+                <!-- Add Doctor Review -->
+                <div id="addDoctorReview-form" class="test-form">
+                    <h2>⭐ Add Review</h2>
+                    <div class="form-group">
+                        <label for="review-doctor-id">Doctor ID *</label>
+                        <input type="number" id="review-doctor-id" placeholder="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="review-rating">Rating (1-5) *</label>
+                        <input type="number" id="review-rating" placeholder="5" min="1" max="5" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="review-comment">Comment</label>
+                        <textarea id="review-comment" placeholder="Share your experience..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="review-patient-id">Patient ID</label>
+                        <input type="number" id="review-patient-id" placeholder="1">
+                    </div>
+                    <button class="btn" onclick="executeAPI('addDoctorReview')">Submit Review</button>
+                </div>
+
+                <!-- Search Doctors -->
+                <div id="searchDoctors-form" class="test-form">
+                    <h2>🔍 Search Doctors</h2>
+                    <div class="form-group">
+                        <label for="search-name">Name</label>
+                        <input type="text" id="search-name" placeholder="Doctor name">
+                    </div>
+                    <div class="form-group">
+                        <label for="search-specialty">Specialty</label>
+                        <input type="text" id="search-specialty" placeholder="e.g., Psychiatry">
+                    </div>
+                    <div class="form-group">
+                        <label for="search-location">Location</label>
+                        <input type="text" id="search-location" placeholder="City or region">
+                    </div>
+                    <div class="form-group">
+                        <label for="search-min-rating">Minimum Rating</label>
+                        <input type="number" id="search-min-rating" placeholder="3.5" min="0" max="5" step="0.1">
+                    </div>
+                    <div class="form-group">
+                        <label for="search-limit">Limit</label>
+                        <input type="number" id="search-limit" placeholder="20" value="20" min="1" max="100">
+                    </div>
+                    <button class="btn" onclick="executeAPI('searchDoctors')">Search</button>
+                </div>
+
+                <!-- Get Aggregated Profile -->
+                <div id="getAggregatedProfile-form" class="test-form">
+                    <h2>📊 Get Aggregated Profile</h2>
+                    <div class="form-group">
+                        <label for="agg-doctor-id">Doctor ID *</label>
+                        <input type="number" id="agg-doctor-id" placeholder="1" required>
+                    </div>
+                    <p style="color: #6c757d; margin-bottom: 20px;">Retrieves complete doctor profile with all related data</p>
+                    <button class="btn" onclick="executeAPI('getAggregatedProfile')">Get Profile</button>
+                </div>
+
+                <!-- Batch Aggregation -->
+                <div id="batchAggregation-form" class="test-form">
+                    <h2>📦 Batch Aggregation</h2>
+                    <div class="form-group">
+                        <label for="batch-doctor-ids">Doctor IDs (comma-separated) *</label>
+                        <input type="text" id="batch-doctor-ids" placeholder="1,2,3" required>
+                    </div>
+                    <button class="btn" onclick="executeAPI('batchAggregation')">Fetch Batch</button>
+                </div>
+
+                <!-- Create Appointment -->
+                <div id="createAppointment-form" class="test-form">
+                    <h2>📅 Create Appointment</h2>
+                    <div class="form-group">
+                        <label for="apt-doctor-id">Doctor ID *</label>
+                        <input type="number" id="apt-doctor-id" placeholder="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="apt-patient-id">Patient ID</label>
+                        <input type="number" id="apt-patient-id" placeholder="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="apt-start-time">Start Time *</label>
+                        <input type="datetime-local" id="apt-start-time" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="apt-end-time">End Time *</label>
+                        <input type="datetime-local" id="apt-end-time" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="apt-type">Appointment Type</label>
+                        <select id="apt-type">
+                            <option value="individual">Individual</option>
+                            <option value="group">Group</option>
+                            <option value="follow-up">Follow-up</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="apt-notes">Notes</label>
+                        <textarea id="apt-notes" placeholder="Additional notes..."></textarea>
+                    </div>
+                    <button class="btn" onclick="executeAPI('createAppointment')">Create Appointment</button>
+                </div>
+
+                <!-- Get Appointments -->
+                <div id="getAppointments-form" class="test-form">
+                    <h2>📋 Get Appointments</h2>
+                    <div class="form-group">
+                        <label for="apt-status">Status</label>
+                        <select id="apt-status">
+                            <option value="">All</option>
+                            <option value="scheduled">Scheduled</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="in-progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="apt-doctor-filter">Doctor ID</label>
+                        <input type="number" id="apt-doctor-filter" placeholder="Optional">
+                    </div>
+                    <div class="form-group">
+                        <label for="apt-patient-filter">Patient ID</label>
+                        <input type="number" id="apt-patient-filter" placeholder="Optional">
+                    </div>
+                    <div class="form-group">
+                        <label for="apt-limit">Limit</label>
+                        <input type="number" id="apt-limit" placeholder="20" value="20" min="1" max="100">
+                    </div>
+                    <button class="btn" onclick="executeAPI('getAppointments')">Fetch Appointments</button>
+                </div>
+
+                <!-- Get Appointment By ID -->
+                <div id="getAppointmentById-form" class="test-form">
+                    <h2>📅 Get Appointment Details</h2>
+                    <div class="form-group">
+                        <label for="apt-id">Appointment ID *</label>
+                        <input type="text" id="apt-id" placeholder="appointment-uuid" required>
+                    </div>
+                    <button class="btn" onclick="executeAPI('getAppointmentById')">Get Details</button>
+                </div>
+
+                <!-- Update Appointment -->
+                <div id="updateAppointment-form" class="test-form">
+                    <h2>✏️ Update Appointment</h2>
+                    <div class="form-group">
+                        <label for="update-apt-id">Appointment ID *</label>
+                        <input type="text" id="update-apt-id" placeholder="appointment-uuid" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="update-apt-status">Status</label>
+                        <select id="update-apt-status">
+                            <option value="">No change</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="in-progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="update-apt-notes">Notes</label>
+                        <textarea id="update-apt-notes" placeholder="Update notes..."></textarea>
+                    </div>
+                    <button class="btn" onclick="executeAPI('updateAppointment')">Update Appointment</button>
+                </div>
+
+                <!-- Cancel Appointment -->
+                <div id="cancelAppointment-form" class="test-form">
+                    <h2>❌ Cancel Appointment</h2>
+                    <div class="form-group">
+                        <label for="cancel-apt-id">Appointment ID *</label>
+                        <input type="text" id="cancel-apt-id" placeholder="appointment-uuid" required>
+                    </div>
+                    <p style="color: #dc3545; margin-bottom: 20px;">⚠️ This will cancel the appointment</p>
+                    <button class="btn" style="background: #dc3545;" onclick="executeAPI('cancelAppointment')">Cancel Appointment</button>
+                </div>
+
+                <!-- Response Section -->
+                <div id="response-section" class="response-section" style="display: none;">
+                    <div class="response-header">
+                        <span>Response:</span>
+                        <span id="status-badge" class="status-badge"></span>
+                    </div>
+                    <div id="response-content" class="response-content"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:3001';
+
+        function selectAPI(apiName) {
+            // Hide all forms
+            document.querySelectorAll('.test-form').forEach(form => {
+                form.classList.remove('active');
+            });
+
+            // Hide response section
+            document.getElementById('response-section').style.display = 'none';
+
+            // Show selected form
+            const form = document.getElementById(`${apiName}-form`);
+            if (form) {
+                form.classList.add('active');
+            }
+
+            // Update active API item
+            document.querySelectorAll('.api-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            event.currentTarget.classList.add('active');
+        }
+
+        async function executeAPI(apiName) {
+            const responseSection = document.getElementById('response-section');
+            const statusBadge = document.getElementById('status-badge');
+            const responseContent = document.getElementById('response-content');
+
+            try {
+                responseContent.innerHTML = '<span class="loading"></span> Loading...';
+                responseSection.style.display = 'block';
+
+                let response;
+
+                switch (apiName) {
+                    case 'health':
+                        response = await fetch(`${API_BASE_URL}/health`);
+                        break;
+
+                    case 'createDoctor':
+                        response = await fetch(`${API_BASE_URL}/doctors/basic`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                firstName: document.getElementById('create-firstName').value,
+                                lastName: document.getElementById('create-lastName').value,
+                                email: document.getElementById('create-email').value
+                            })
+                        });
+                        break;
+
+                    case 'getDoctors':
+                        const limit = document.getElementById('get-limit').value || 20;
+                        const offset = document.getElementById('get-offset').value || 0;
+                        response = await fetch(`${API_BASE_URL}/doctors/basic?limit=${limit}&offset=${offset}`);
+                        break;
+
+                    case 'getDoctorById':
+                        const id = document.getElementById('get-id').value;
+                        response = await fetch(`${API_BASE_URL}/doctors/basic/${id}`);
+                        break;
+
+                    case 'updateDoctor':
+                        const updateId = document.getElementById('update-id').value;
+                        const updateData = {};
+                        if (document.getElementById('update-firstName').value) updateData.firstName = document.getElementById('update-firstName').value;
+                        if (document.getElementById('update-lastName').value) updateData.lastName = document.getElementById('update-lastName').value;
+                        if (document.getElementById('update-email').value) updateData.email = document.getElementById('update-email').value;
+
+                        response = await fetch(`${API_BASE_URL}/doctors/basic/${updateId}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(updateData)
+                        });
+                        break;
+
+                    case 'deleteDoctor':
+                        const deleteId = document.getElementById('delete-id').value;
+                        response = await fetch(`${API_BASE_URL}/doctors/basic/${deleteId}`, {
+                            method: 'DELETE'
+                        });
+                        break;
+
+                    case 'getDoctorProfile':
+                        const profileId = document.getElementById('profile-id').value;
+                        response = await fetch(`${API_BASE_URL}/doctors/${profileId}/profile`);
+                        break;
+
+                    case 'createDoctorProfile':
+                        const createProfileId = document.getElementById('create-profile-id').value;
+                        const specialties = document.getElementById('create-profile-specialties').value
+                            .split(',').map(s => s.trim()).filter(s => s);
+                        response = await fetch(`${API_BASE_URL}/doctors/${createProfileId}/profile`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                bio: document.getElementById('create-profile-bio').value,
+                                specialties: specialties
+                            })
+                        });
+                        break;
+
+                    case 'updateDoctorProfile':
+                        const updateProfileId = document.getElementById('update-profile-id').value;
+                        const updateSpecialties = document.getElementById('update-profile-specialties').value
+                            .split(',').map(s => s.trim()).filter(s => s);
+                        response = await fetch(`${API_BASE_URL}/doctors/${updateProfileId}/profile`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                bio: document.getElementById('update-profile-bio').value || undefined,
+                                specialties: updateSpecialties.length > 0 ? updateSpecialties : undefined
+                            })
+                        });
+                        break;
+
+                    case 'getDoctorReviews':
+                        const reviewsDoctorId = document.getElementById('reviews-doctor-id').value;
+                        response = await fetch(`${API_BASE_URL}/doctors/${reviewsDoctorId}/profile/reviews`);
+                        break;
+
+                    case 'addDoctorReview':
+                        const reviewDoctorId = document.getElementById('review-doctor-id').value;
+                        response = await fetch(`${API_BASE_URL}/doctors/${reviewDoctorId}/profile/reviews`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                rating: parseInt(document.getElementById('review-rating').value),
+                                comment: document.getElementById('review-comment').value,
+                                patientId: document.getElementById('review-patient-id').value || undefined
+                            })
+                        });
+                        break;
+
+                    case 'searchDoctors':
+                        const params = new URLSearchParams();
+                        if (document.getElementById('search-name').value) params.append('name', document.getElementById('search-name').value);
+                        if (document.getElementById('search-specialty').value) params.append('specialty', document.getElementById('search-specialty').value);
+                        if (document.getElementById('search-location').value) params.append('location', document.getElementById('search-location').value);
+                        if (document.getElementById('search-min-rating').value) params.append('minRating', document.getElementById('search-min-rating').value);
+                        params.append('limit', document.getElementById('search-limit').value || 20);
+                        response = await fetch(`${API_BASE_URL}/doctors/search?${params.toString()}`);
+                        break;
+
+                    case 'getAggregatedProfile':
+                        const aggDoctorId = document.getElementById('agg-doctor-id').value;
+                        response = await fetch(`${API_BASE_URL}/doctors/aggregated/${aggDoctorId}`);
+                        break;
+
+                    case 'batchAggregation':
+                        const doctorIds = document.getElementById('batch-doctor-ids').value
+                            .split(',').map(id => parseInt(id.trim())).filter(id => !isNaN(id));
+                        response = await fetch(`${API_BASE_URL}/doctors/aggregated/batch`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ doctorIds })
+                        });
+                        break;
+
+                    case 'createAppointment':
+                        response = await fetch(`${API_BASE_URL}/appointments`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                doctorId: document.getElementById('apt-doctor-id').value,
+                                patientId: document.getElementById('apt-patient-id').value || undefined,
+                                startTime: document.getElementById('apt-start-time').value,
+                                endTime: document.getElementById('apt-end-time').value,
+                                type: document.getElementById('apt-type').value,
+                                notes: document.getElementById('apt-notes').value
+                            })
+                        });
+                        break;
+
+                    case 'getAppointments':
+                        const aptParams = new URLSearchParams();
+                        if (document.getElementById('apt-status').value) aptParams.append('status', document.getElementById('apt-status').value);
+                        if (document.getElementById('apt-doctor-filter').value) aptParams.append('doctorId', document.getElementById('apt-doctor-filter').value);
+                        if (document.getElementById('apt-patient-filter').value) aptParams.append('patientId', document.getElementById('apt-patient-filter').value);
+                        aptParams.append('limit', document.getElementById('apt-limit').value || 20);
+                        response = await fetch(`${API_BASE_URL}/appointments?${aptParams.toString()}`);
+                        break;
+
+                    case 'getAppointmentById':
+                        const aptId = document.getElementById('apt-id').value;
+                        response = await fetch(`${API_BASE_URL}/appointments/${aptId}`);
+                        break;
+
+                    case 'updateAppointment':
+                        const updateAptId = document.getElementById('update-apt-id').value;
+                        const updateAptData = {};
+                        if (document.getElementById('update-apt-status').value) updateAptData.status = document.getElementById('update-apt-status').value;
+                        if (document.getElementById('update-apt-notes').value) updateAptData.notes = document.getElementById('update-apt-notes').value;
+                        response = await fetch(`${API_BASE_URL}/appointments/${updateAptId}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(updateAptData)
+                        });
+                        break;
+
+                    case 'cancelAppointment':
+                        const cancelAptId = document.getElementById('cancel-apt-id').value;
+                        response = await fetch(`${API_BASE_URL}/appointments/${cancelAptId}`, {
+                            method: 'DELETE'
+                        });
+                        break;
+                }
+
+                const data = await response.json();
+                const statusClass = response.ok ? 'status-success' : 'status-error';
+                statusBadge.textContent = `${response.status} ${response.statusText}`;
+                statusBadge.className = `status-badge ${statusClass}`;
+                responseContent.textContent = JSON.stringify(data, null, 2);
+
+            } catch (error) {
+                statusBadge.textContent = 'Error';
+                statusBadge.className = 'status-badge status-error';
+                responseContent.textContent = `Error: ${error.message}`;
+            }
+        }
+    </script>
+</body>
+</html>

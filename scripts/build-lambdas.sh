@@ -10,27 +10,38 @@ pushd "$ROOT_DIR" > /dev/null
 npm install
 popd > /dev/null
 
-echo "Building patients lambda..."
-pushd "$ROOT_DIR/src/lambdas/patients" > /dev/null
+echo "Building clients lambda..."
+pushd "$ROOT_DIR/src/lambdas/clients" > /dev/null
 # Use root node_modules for TypeScript compilation
 PATH="$ROOT_DIR/node_modules/.bin:$PATH" npm run build
 if [ ! -d "dist" ]; then
-  echo "patients dist not generated"
+  echo "clients dist not generated"
   exit 1
 fi
 popd > /dev/null
-echo "Patients lambda build complete."
+echo "Clients lambda build complete."
 
-echo "Building doctors lambda..."
-pushd "$ROOT_DIR/src/lambdas/doctors" > /dev/null
+echo "Building therapist-basic-info lambda..."
+pushd "$ROOT_DIR/src/lambdas/therapist-basic-info" > /dev/null
 # Use root node_modules for TypeScript compilation
 PATH="$ROOT_DIR/node_modules/.bin:$PATH" npm run build
 if [ ! -d "dist" ]; then
-  echo "doctors dist not generated"
+  echo "therapist-basic-info dist not generated"
   exit 1
 fi
 popd > /dev/null
-echo "Doctors lambda build complete."
+echo "Therapist-basic-info lambda build complete."
+
+echo "Building therapist-profile lambda..."
+pushd "$ROOT_DIR/src/lambdas/therapist-profile" > /dev/null
+# Use root node_modules for TypeScript compilation
+PATH="$ROOT_DIR/node_modules/.bin:$PATH" npm run build
+if [ ! -d "dist" ]; then
+  echo "therapist-profile dist not generated"
+  exit 1
+fi
+popd > /dev/null
+echo "Therapist-profile lambda build complete."
 
 echo "Building appointments lambda..."
 pushd "$ROOT_DIR/src/lambdas/appointments" > /dev/null
@@ -65,16 +76,27 @@ fi
 popd > /dev/null
 echo "Chatbot-websocket lambda build complete."
 
-echo "Building consultation-services lambda..."
-pushd "$ROOT_DIR/src/lambdas/consultation-services" > /dev/null
+echo "Building therapist-availability lambda..."
+pushd "$ROOT_DIR/src/lambdas/therapist-availability" > /dev/null
 # Use root node_modules for TypeScript compilation
 PATH="$ROOT_DIR/node_modules/.bin:$PATH" npm run build
 if [ ! -d "dist" ]; then
-  echo "consultation-services dist not generated"
+  echo "therapist-availability dist not generated"
   exit 1
 fi
 popd > /dev/null
-echo "Consultation-services lambda build complete."
+echo "Therapist-availability lambda build complete."
+
+echo "Building therapist-aggregation lambda..."
+pushd "$ROOT_DIR/src/lambdas/therapist-aggregation" > /dev/null
+# Use root node_modules for TypeScript compilation
+PATH="$ROOT_DIR/node_modules/.bin:$PATH" npm run build
+if [ ! -d "dist" ]; then
+  echo "therapist-aggregation dist not generated"
+  exit 1
+fi
+popd > /dev/null
+echo "Therapist-aggregation lambda build complete."
 
 echo "All lambda builds complete."
 echo "Note: Dependencies will be bundled by CDK during deployment."

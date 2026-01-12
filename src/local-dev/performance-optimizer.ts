@@ -125,11 +125,11 @@ export class PerformanceOptimizer extends EventEmitter {
     this.lambdaWarmingConfig = {
       enabled: true,
       functions: [
-        'doctor-basic-info',
-        'doctor-profile',
+        'therapist-basic-info',
+        'therapist-profile',
         'consultation-services',
-        'doctor-availability',
-        'doctor-aggregation'
+        'therapist-availability',
+        'therapist-aggregation'
       ],
       warmupInterval: 300000, // 5 minutes
       concurrency: 1,

@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PostgreSQL Database Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .status {
+            display: flex;
+            gap: 20px;
+            font-size: 14px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ccc;
+        }
+
+        .status-indicator.connected {
+            background: #10b981;
+        }
+
+        .status-indicator.error {
+            background: #ef4444;
+        }
+
+        .tables-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .table-btn {
+            background: white;
+            border: 2px solid #e5e7eb;
+            padding: 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+            text-align: left;
+        }
+
+        .table-btn:hover {
+            border-color: #667eea;
+            background: #f9fafb;
+            transform: translateY(-2px);
+        }
+
+        .table-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .table-btn .count {
+            display: block;
+            font-size: 12px;
+            opacity: 0.7;
+            margin-top: 5px;
+        }
+
+        .content {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .table-header {
+            padding: 20px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .table-header h2 {
+            color: #333;
+            font-size: 18px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #5568d3;
+        }
+
+        button.secondary {
+            background: #e5e7eb;
+            color: #333;
+        }
+
+        button.secondary:hover {
+            background: #d1d5db;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        th {
+            background: #f9fafb;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #374151;
+            border-bottom: 2px solid #e5e7eb;
+            position: sticky;
+            top: 0;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #e5e7eb;
+            color: #333;
+        }
+
+        tr:hover {
+            background: #f9fafb;
+        }
+
+        .null-value {
+            color: #9ca3af;
+            font-style: italic;
+        }
+
+        .json-value {
+            background: #f3f4f6;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 11px;
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .loading {
+            padding: 40px;
+            text-align: center;
+            color: #9ca3af;
+        }
+
+        .error-message {
+            padding: 20px;
+            background: #fee2e2;
+            color: #991b1b;
+            border-radius: 8px;
+            margin: 20px;
+        }
+
+        .pagination {
+            padding: 15px 20px;
+            border-top: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+        }
+
+        .pagination button {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .pagination button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .row-count {
+            color: #6b7280;
+        }
+
+        .search-box {
+            padding: 10px;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            font-size: 13px;
+            width: 200px;
+        }
+
+        .empty-state {
+            padding: 40px;
+            text-align: center;
+            color: #9ca3af;
+        }
+
+        .empty-state svg {
+            width: 48px;
+            height: 48px;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🗄️ PostgreSQL Database Viewer</h1>
+            <div class="status">
+                <div class="status-item">
+                    <div class="status-indicator" id="statusIndicator"></div>
+                    <span id="statusText">Connecting...</span>
+                </div>
+                <div class="status-item">
+                    <span id="dbInfo">Database: -</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="tables-grid" id="tablesGrid"></div>
+
+        <div class="content">
+            <div class="table-header">
+                <h2 id="tableTitle">Select a table</h2>
+                <div class="controls">
+                    <input type="text" class="search-box" id="searchBox" placeholder="Search..." style="display: none;">
+                    <button class="secondary" id="refreshBtn" onclick="refreshCurrentTable()" style="display: none;">Refresh</button>
+                </div>
+            </div>
+            <div id="tableContent">
+                <div class="empty-state">
+                    <p>Select a table to view its contents</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3001';
+        let currentTable = null;
+        let currentPage = 0;
+        const pageSize = 50;
+
+        async function init() {
+            try {
+                // Check health
+                const healthRes = await fetch(`${API_URL}/health`);
+                if (healthRes.ok) {
+                    updateStatus(true, 'Connected');
+                    loadTables();
+                } else {
+                    updateStatus(false, 'API Error');
+                }
+            } catch (error) {
+                updateStatus(false, 'Connection Failed');
+                console.error('Init error:', error);
+            }
+        }
+
+        function updateStatus(connected, text) {
+            const indicator = document.getElementById('statusIndicator');
+            const statusText = document.getElementById('statusText');
+            indicator.className = `status-indicator ${connected ? 'connected' : 'error'}`;
+            statusText.textContent = text;
+        }
+
+        async function loadTables() {
+            const tables = [
+                { name: 'User', label: 'Users', icon: '👤' },
+                { name: 'TherapistProfile', label: 'Therapist Profiles', icon: '👨‍⚕️' },
+                { name: 'ClientProfile', label: 'Client Profiles', icon: '👥' },
+                { name: 'Appointment', label: 'Appointments', icon: '📅' },
+                { name: 'ClinicalNote', label: 'Clinical Notes', icon: '📝' },
+                { name: 'Organization', label: 'Organizations', icon: '🏢' }
+            ];
+
+            const grid = document.getElementById('tablesGrid');
+            grid.innerHTML = '';
+
+            for (const table of tables) {
+                const btn = document.createElement('button');
+                btn.className = 'table-btn';
+                btn.innerHTML = `
+                    <div>${table.icon} ${table.label}</div>
+                    <span class="count" id="count-${table.name}">Loading...</span>
+                `;
+                btn.onclick = () => selectTable(table.name, table.label);
+                grid.appendChild(btn);
+
+                // Load count
+                loadTableCount(table.name);
+            }
+        }
+
+        async function loadTableCount(tableName) {
+            try {
+                const endpoint = getEndpoint(tableName);
+                const res = await fetch(`${API_URL}${endpoint}?limit=1`);
+                const data = await res.json();
+                const count = data.pagination?.total || data.count || 0;
+                document.getElementById(`count-${tableName}`).textContent = `${count} rows`;
+            } catch (error) {
+                document.getElementById(`count-${tableName}`).textContent = 'Error loading';
+            }
+        }
+
+        function getEndpoint(tableName) {
+            const endpoints = {
+                'User': '/doctors/basic',
+                'TherapistProfile': '/doctors/basic',
+                'ClientProfile': '/doctors/basic',
+                'Appointment': '/appointments',
+                'ClinicalNote': '/doctors/basic',
+                'Organization': '/doctors/basic'
+            };
+            return endpoints[tableName] || '/doctors/basic';
+        }
+
+        async function selectTable(tableName, label) {
+            currentTable = tableName;
+            currentPage = 0;
+
+            // Update UI
+            document.querySelectorAll('.table-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.closest('.table-btn').classList.add('active');
+
+            document.getElementById('tableTitle').textContent = label;
+            document.getElementById('searchBox').style.display = 'none';
+            document.getElementById('refreshBtn').style.display = 'inline-block';
+
+            loadTableData();
+        }
+
+        async function loadTableData() {
+            const content = document.getElementById('tableContent');
+            content.innerHTML = '<div class="loading">Loading...</div>';
+
+            try {
+                let data = [];
+                let total = 0;
+
+                // Fetch from appropriate endpoint
+                if (currentTable === 'User') {
+                    const res = await fetch(`${API_URL}/doctors/basic?limit=${pageSize}&offset=${currentPage * pageSize}`);
+                    const result = await res.json();
+                    data = result.data || [];
+                    total = result.pagination?.total || 0;
+                } else if (currentTable === 'Appointment') {
+                    const res = await fetch(`${API_URL}/appointments?limit=${pageSize}`);
+                    const result = await res.json();
+                    data = result.data || [];
+                    total = result.count || 0;
+                } else if (currentTable === 'TherapistProfile') {
+                    const res = await fetch(`${API_URL}/doctors/basic?limit=${pageSize}&offset=${currentPage * pageSize}`);
+                    const result = await res.json();
+                    data = (result.data || []).map(u => u.therapistProfile).filter(Boolean);
+                    total = data.length;
+                } else {
+                    content.innerHTML = '<div class="empty-state"><p>Table viewer not yet implemented for this table</p></div>';
+                    return;
+                }
+
+                if (data.length === 0) {
+                    content.innerHTML = '<div class="empty-state"><p>No data found</p></div>';
+                    return;
+                }
+
+                renderTable(data, total);
+            } catch (error) {
+                content.innerHTML = `<div class="error-message">Error loading data: ${error.message}</div>`;
+            }
+        }
+
+        function renderTable(data, total) {
+            const content = document.getElementById('tableContent');
+            
+            if (data.length === 0) {
+                content.innerHTML = '<div class="empty-state"><p>No data found</p></div>';
+                return;
+            }
+
+            const columns = Object.keys(data[0]);
+            let html = '<div class="table-wrapper"><table>';
+
+            // Header
+            html += '<thead><tr>';
+            columns.forEach(col => {
+                html += `<th>${col}</th>`;
+            });
+            html += '</tr></thead>';
+
+            // Body
+            html += '<tbody>';
+            data.forEach(row => {
+                html += '<tr>';
+                columns.forEach(col => {
+                    let value = row[col];
+                    let cellHtml = '';
+
+                    if (value === null || value === undefined) {
+                        cellHtml = '<span class="null-value">null</span>';
+                    } else if (typeof value === 'object') {
+                        cellHtml = `<span class="json-value">${JSON.stringify(value).substring(0, 100)}</span>`;
+                    } else if (typeof value === 'boolean') {
+                        cellHtml = `<span>${value ? '✓' : '✗'}</span>`;
+                    } else if (typeof value === 'string' && value.includes('T')) {
+                        // Likely a date
+                        cellHtml = new Date(value).toLocaleString();
+                    } else {
+                        cellHtml = String(value).substring(0, 100);
+                    }
+
+                    html += `<td>${cellHtml}</td>`;
+                });
+                html += '</tr>';
+            });
+            html += '</tbody></table></div>';
+
+            // Pagination
+            html += `<div class="pagination">
+                <span class="row-count">Showing ${currentPage * pageSize + 1}-${Math.min((currentPage + 1) * pageSize, total)} of ${total} rows</span>
+                <div>
+                    <button onclick="previousPage()" ${currentPage === 0 ? 'disabled' : ''}>← Previous</button>
+                    <button onclick="nextPage()" ${(currentPage + 1) * pageSize >= total ? 'disabled' : ''}>Next →</button>
+                </div>
+            </div>`;
+
+            content.innerHTML = html;
+        }
+
+        function previousPage() {
+            if (currentPage > 0) {
+                currentPage--;
+                loadTableData();
+            }
+        }
+
+        function nextPage() {
+            currentPage++;
+            loadTableData();
+        }
+
+        function refreshCurrentTable() {
+            if (currentTable) {
+                loadTableData();
+            }
+        }
+
+        // Initialize on load
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>

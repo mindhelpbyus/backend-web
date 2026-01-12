@@ -21,7 +21,7 @@ import {
 } from "./types";
 import { validateCreateRequest, validateUpdateRequest, validateServiceType, validateDoctorId } from "./validation";
 
-const SERVICE_NAME = 'consultation-services';
+const SERVICE_NAME = 'therapist-services';
 const doc = getDynamoDBClient();
 const logger = createEnhancedLogger(SERVICE_NAME);
 const errorHandler = createErrorHandler(SERVICE_NAME);

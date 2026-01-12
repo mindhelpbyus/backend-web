@@ -800,10 +800,10 @@ export class ConfigManager extends EventEmitter {
         doctors: process.env.DOCTORS_TABLE || 'doctors',
         patients: process.env.PATIENTS_TABLE || 'patients',
         appointments: process.env.APPOINTMENTS_TABLE || 'appointments',
-        doctorBasicInfo: process.env.DOCTOR_BASIC_INFO_TABLE || 'doctor-basic-info',
-        doctorProfile: process.env.DOCTOR_PROFILE_TABLE || 'doctor-profile',
+        doctorBasicInfo: process.env.DOCTOR_BASIC_INFO_TABLE || 'therapist-basic-info',
+        doctorProfile: process.env.DOCTOR_PROFILE_TABLE || 'therapist-profile',
         consultationServices: process.env.CONSULTATION_SERVICES_TABLE || 'consultation-services',
-        doctorAvailability: process.env.DOCTOR_AVAILABILITY_TABLE || 'doctor-availability'
+        doctorAvailability: process.env.DOCTOR_AVAILABILITY_TABLE || 'therapist-availability'
       },
       server: {
         proxyPort: parseInt(process.env.PROXY_PORT || '3001'),

@@ -2,6 +2,7 @@
   "Parameters": {
     "NODE_ENV": "local",
     "DYNAMODB_ENDPOINT": "http://host.docker.internal:8000",
+    "DATABASE_URL": "postgresql://postgres:password@host.docker.internal:5432/telehealth_db",
     "AWS_REGION": "us-east-1",
     "AWS_ACCESS_KEY_ID": "local",
     "AWS_SECRET_ACCESS_KEY": "local",

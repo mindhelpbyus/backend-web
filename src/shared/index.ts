@@ -23,7 +23,7 @@ export {
   validateConsultationServiceCreate,
   validateDoctorAvailabilityCreate,
   ValidationError
-} from './doctor-validation';
+} from './therapist-validation';
 
 // Export all transformation utilities
 export * from './doctor-transformers';

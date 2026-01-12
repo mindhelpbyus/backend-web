@@ -204,14 +204,14 @@ export class PerformanceMonitor extends EventEmitter {
           enabled: true
         },
         {
-          name: 'doctor-basic-info-list',
+          name: 'therapist-basic-info-list',
           url: `http://localhost:${configManager.loadConfig().server.proxyPort}/doctors/basic`,
           method: 'GET',
           timeout: 10000,
           enabled: true
         },
         {
-          name: 'doctor-profile-test',
+          name: 'therapist-profile-test',
           url: `http://localhost:${configManager.loadConfig().server.proxyPort}/doctors/profile/test-doctor-1`,
           method: 'GET',
           timeout: 10000,

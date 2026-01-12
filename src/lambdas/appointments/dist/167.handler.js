@@ -19,10 +19,12 @@ __webpack_require__.d(__webpack_exports__, {
 
 // UNUSED EXPORTS: DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT, ENV_CMDS_AUTH_TOKEN, Endpoint, providerConfigFromInit
 
-// EXTERNAL MODULE: ../../../node_modules/@smithy/property-provider/dist-es/index.js + 6 modules
-var dist_es = __webpack_require__(4886);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/property-provider/dist-es/CredentialsProviderError.js
+var CredentialsProviderError = __webpack_require__(6310);
 // EXTERNAL MODULE: external "url"
 var external_url_ = __webpack_require__(7016);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/property-provider/dist-es/ProviderError.js
+var ProviderError = __webpack_require__(7764);
 // EXTERNAL MODULE: external "buffer"
 var external_buffer_ = __webpack_require__(181);
 // EXTERNAL MODULE: external "http"
@@ -39,17 +41,17 @@ function httpRequest(options) {
             hostname: options.hostname?.replace(/^\[(.+)\]$/, "$1"),
         });
         req.on("error", (err) => {
-            reject(Object.assign(new dist_es/* ProviderError */.mZ("Unable to connect to instance metadata service"), err));
+            reject(Object.assign(new ProviderError/* ProviderError */.m("Unable to connect to instance metadata service"), err));
             req.destroy();
         });
         req.on("timeout", () => {
-            reject(new dist_es/* ProviderError */.mZ("TimeoutError from instance metadata service"));
+            reject(new ProviderError/* ProviderError */.m("TimeoutError from instance metadata service"));
             req.destroy();
         });
         req.on("response", (res) => {
             const { statusCode = 400 } = res;
             if (statusCode < 200 || 300 <= statusCode) {
-                reject(Object.assign(new dist_es/* ProviderError */.mZ("Error response received from instance metadata service"), { statusCode }));
+                reject(Object.assign(new ProviderError/* ProviderError */.m("Error response received from instance metadata service"), { statusCode }));
                 req.destroy();
             }
             const chunks = [];
@@ -110,7 +112,7 @@ const fromContainerMetadata = (init = {}) => {
         const requestOptions = await getCmdsUri({ logger: init.logger });
         const credsResponse = JSON.parse(await requestFromEcsImds(timeout, requestOptions));
         if (!isImdsCredentials(credsResponse)) {
-            throw new dist_es/* CredentialsProviderError */.C1("Invalid response received from instance metadata service.", {
+            throw new CredentialsProviderError/* CredentialsProviderError */.C("Invalid response received from instance metadata service.", {
                 logger: init.logger,
             });
         }
@@ -149,13 +151,13 @@ const getCmdsUri = async ({ logger }) => {
     if (process.env[ENV_CMDS_FULL_URI]) {
         const parsed = (0,external_url_.parse)(process.env[ENV_CMDS_FULL_URI]);
         if (!parsed.hostname || !(parsed.hostname in GREENGRASS_HOSTS)) {
-            throw new dist_es/* CredentialsProviderError */.C1(`${parsed.hostname} is not a valid container metadata service hostname`, {
+            throw new CredentialsProviderError/* CredentialsProviderError */.C(`${parsed.hostname} is not a valid container metadata service hostname`, {
                 tryNextLink: false,
                 logger,
             });
         }
         if (!parsed.protocol || !(parsed.protocol in GREENGRASS_PROTOCOLS)) {
-            throw new dist_es/* CredentialsProviderError */.C1(`${parsed.protocol} is not a valid container metadata service protocol`, {
+            throw new CredentialsProviderError/* CredentialsProviderError */.C(`${parsed.protocol} is not a valid container metadata service protocol`, {
                 tryNextLink: false,
                 logger,
             });
@@ -165,7 +167,7 @@ const getCmdsUri = async ({ logger }) => {
             port: parsed.port ? parseInt(parsed.port, 10) : undefined,
         };
     }
-    throw new dist_es/* CredentialsProviderError */.C1("The container metadata credential provider cannot be used unless" +
+    throw new CredentialsProviderError/* CredentialsProviderError */.C("The container metadata credential provider cannot be used unless" +
         ` the ${ENV_CMDS_RELATIVE_URI} or ${ENV_CMDS_FULL_URI} environment` +
         " variable is set", {
         tryNextLink: false,
@@ -173,21 +175,22 @@ const getCmdsUri = async ({ logger }) => {
     });
 };
 
-// EXTERNAL MODULE: ../../../node_modules/@smithy/node-config-provider/dist-es/index.js + 5 modules
-var node_config_provider_dist_es = __webpack_require__(4365);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/node-config-provider/dist-es/configLoader.js + 5 modules
+var configLoader = __webpack_require__(2851);
 ;// ../../../node_modules/@smithy/credential-provider-imds/dist-es/error/InstanceMetadataV1FallbackError.js
 
-class InstanceMetadataV1FallbackError extends dist_es/* CredentialsProviderError */.C1 {
+class InstanceMetadataV1FallbackError extends CredentialsProviderError/* CredentialsProviderError */.C {
+    tryNextLink;
+    name = "InstanceMetadataV1FallbackError";
     constructor(message, tryNextLink = true) {
         super(message, tryNextLink);
         this.tryNextLink = tryNextLink;
-        this.name = "InstanceMetadataV1FallbackError";
         Object.setPrototypeOf(this, InstanceMetadataV1FallbackError.prototype);
     }
 }
 
 // EXTERNAL MODULE: ../../../node_modules/@smithy/url-parser/dist-es/index.js + 1 modules
-var url_parser_dist_es = __webpack_require__(4291);
+var dist_es = __webpack_require__(4291);
 ;// ../../../node_modules/@smithy/credential-provider-imds/dist-es/config/Endpoint.js
 var Endpoint;
 (function (Endpoint) {
@@ -228,10 +231,10 @@ const ENDPOINT_MODE_CONFIG_OPTIONS = {
 
 
 
-const getInstanceMetadataEndpoint = async () => (0,url_parser_dist_es/* parseUrl */.D)((await getFromEndpointConfig()) || (await getFromEndpointModeConfig()));
-const getFromEndpointConfig = async () => (0,node_config_provider_dist_es/* loadConfig */.Z)(ENDPOINT_CONFIG_OPTIONS)();
+const getInstanceMetadataEndpoint = async () => (0,dist_es/* parseUrl */.D)((await getFromEndpointConfig()) || (await getFromEndpointModeConfig()));
+const getFromEndpointConfig = async () => (0,configLoader/* loadConfig */.Z)(ENDPOINT_CONFIG_OPTIONS)();
 const getFromEndpointModeConfig = async () => {
-    const endpointMode = await (0,node_config_provider_dist_es/* loadConfig */.Z)(ENDPOINT_MODE_CONFIG_OPTIONS)();
+    const endpointMode = await (0,configLoader/* loadConfig */.Z)(ENDPOINT_MODE_CONFIG_OPTIONS)();
     switch (endpointMode) {
         case EndpointMode.IPv4:
             return Endpoint.IPv4;
@@ -313,12 +316,12 @@ const getInstanceMetadataProvider = (init = {}) => {
         if (isImdsV1Fallback) {
             let fallbackBlockedFromProfile = false;
             let fallbackBlockedFromProcessEnv = false;
-            const configValue = await (0,node_config_provider_dist_es/* loadConfig */.Z)({
+            const configValue = await (0,configLoader/* loadConfig */.Z)({
                 environmentVariableSelector: (env) => {
                     const envValue = env[AWS_EC2_METADATA_V1_DISABLED];
                     fallbackBlockedFromProcessEnv = !!envValue && envValue !== "false";
                     if (envValue === undefined) {
-                        throw new dist_es/* CredentialsProviderError */.C1(`${AWS_EC2_METADATA_V1_DISABLED} not set in env, checking config file next.`, { logger: init.logger });
+                        throw new CredentialsProviderError/* CredentialsProviderError */.C(`${AWS_EC2_METADATA_V1_DISABLED} not set in env, checking config file next.`, { logger: init.logger });
                     }
                     return fallbackBlockedFromProcessEnv;
                 },
@@ -417,7 +420,7 @@ const getCredentialsFromProfile = async (profile, options, init) => {
         path: IMDS_PATH + profile,
     })).toString());
     if (!isImdsCredentials(credentialsResponse)) {
-        throw new dist_es/* CredentialsProviderError */.C1("Invalid response received from instance metadata service.", {
+        throw new CredentialsProviderError/* CredentialsProviderError */.C("Invalid response received from instance metadata service.", {
             logger: init.logger,
         });
     }

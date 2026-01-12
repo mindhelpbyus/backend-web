@@ -70,11 +70,11 @@ const importLambdaHandler = async (lambdaName: string) => {
 
 // Route mapping for different API paths to Lambda functions
 const getRouteMapping = (path: string) => {
-  if (path.startsWith('/doctors/basic')) return 'doctor-basic-info';
-  if (path.startsWith('/doctors/profile')) return 'doctor-profile';
+  if (path.startsWith('/doctors/basic')) return 'therapist-basic-info';
+  if (path.startsWith('/doctors/profile')) return 'therapist-profile';
   if (path.startsWith('/doctors/services')) return 'consultation-services';
-  if (path.startsWith('/doctors/availability')) return 'doctor-availability';
-  if (path.startsWith('/doctors/aggregated')) return 'doctor-aggregation';
+  if (path.startsWith('/doctors/availability')) return 'therapist-availability';
+  if (path.startsWith('/doctors/aggregated')) return 'therapist-aggregation';
   if (path.startsWith('/doctors')) return 'doctors';
   if (path.startsWith('/patients')) return 'patients';
   if (path.startsWith('/appointments')) return 'appointments';
@@ -117,19 +117,19 @@ app.all('*', async (req, res) => {
       const pathParams: Record<string, string> = {};
       
       // Extract doctorId from various patterns
-      if (lambdaName === 'doctor-basic-info') {
+      if (lambdaName === 'therapist-basic-info') {
         const match = path.match(/\/doctors\/basic\/([^\/]+)$/);
         if (match) pathParams.doctorId = match[1];
-      } else if (lambdaName === 'doctor-profile') {
+      } else if (lambdaName === 'therapist-profile') {
         const match = path.match(/\/doctors\/profile\/([^\/]+)$/);
         if (match) pathParams.doctorId = match[1];
       } else if (lambdaName === 'consultation-services') {
         const match = path.match(/\/doctors\/services\/([^\/]+)$/);
         if (match) pathParams.doctorId = match[1];
-      } else if (lambdaName === 'doctor-availability') {
+      } else if (lambdaName === 'therapist-availability') {
         const match = path.match(/\/doctors\/availability\/([^\/]+)$/);
         if (match) pathParams.doctorId = match[1];
-      } else if (lambdaName === 'doctor-aggregation') {
+      } else if (lambdaName === 'therapist-aggregation') {
         const match = path.match(/\/doctors\/aggregated\/([^\/]+)$/);
         if (match) pathParams.doctorId = match[1];
       } else if (lambdaName === 'doctors') {

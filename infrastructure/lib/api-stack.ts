@@ -99,7 +99,7 @@ export class ApiStack extends cdk.Stack {
       config,
       {
         ...commonEnvironment,
-        SERVICE_NAME: 'doctor-basic-info',
+        SERVICE_NAME: 'therapist-profile',
       }
     );
 
@@ -110,7 +110,7 @@ export class ApiStack extends cdk.Stack {
       config,
       {
         ...commonEnvironment,
-        SERVICE_NAME: 'doctor-profile',
+        SERVICE_NAME: 'therapist-extended-profile',
       }
     );
 
@@ -121,7 +121,7 @@ export class ApiStack extends cdk.Stack {
       config,
       {
         ...commonEnvironment,
-        SERVICE_NAME: 'consultation-services',
+        SERVICE_NAME: 'therapist-services',
       }
     );
 
@@ -132,7 +132,7 @@ export class ApiStack extends cdk.Stack {
       config,
       {
         ...commonEnvironment,
-        SERVICE_NAME: 'doctor-availability',
+        SERVICE_NAME: 'therapist-availability',
       }
     );
 

@@ -42,19 +42,19 @@ interface RouteMapping {
 
 const routeMappings: RouteMapping[] = [
   // Doctor Basic Info routes
-  { path: '/doctors/basic', method: 'GET', lambdaFunction: 'doctor-basic-info', timeout: 30000 },
-  { path: '/doctors/basic', method: 'POST', lambdaFunction: 'doctor-basic-info', timeout: 30000 },
-  { path: '/doctors/basic/:doctorId', method: 'GET', lambdaFunction: 'doctor-basic-info', timeout: 30000 },
-  { path: '/doctors/basic/:doctorId', method: 'PUT', lambdaFunction: 'doctor-basic-info', timeout: 30000 },
-  { path: '/doctors/basic/:doctorId', method: 'DELETE', lambdaFunction: 'doctor-basic-info', timeout: 30000 },
+  { path: '/doctors/basic', method: 'GET', lambdaFunction: 'therapist-basic-info', timeout: 30000 },
+  { path: '/doctors/basic', method: 'POST', lambdaFunction: 'therapist-basic-info', timeout: 30000 },
+  { path: '/doctors/basic/:doctorId', method: 'GET', lambdaFunction: 'therapist-basic-info', timeout: 30000 },
+  { path: '/doctors/basic/:doctorId', method: 'PUT', lambdaFunction: 'therapist-basic-info', timeout: 30000 },
+  { path: '/doctors/basic/:doctorId', method: 'DELETE', lambdaFunction: 'therapist-basic-info', timeout: 30000 },
   
   // Doctor Profile routes
-  { path: '/doctors/profile', method: 'POST', lambdaFunction: 'doctor-profile', timeout: 30000 },
-  { path: '/doctors/profile/:doctorId', method: 'GET', lambdaFunction: 'doctor-profile', timeout: 30000 },
-  { path: '/doctors/profile/:doctorId', method: 'PUT', lambdaFunction: 'doctor-profile', timeout: 30000 },
-  { path: '/doctors/profile/:doctorId/reviews', method: 'POST', lambdaFunction: 'doctor-profile', timeout: 30000 },
-  { path: '/doctors/profile/:doctorId/reviews/:reviewId', method: 'PUT', lambdaFunction: 'doctor-profile', timeout: 30000 },
-  { path: '/doctors/profile/:doctorId/reviews/:reviewId', method: 'DELETE', lambdaFunction: 'doctor-profile', timeout: 30000 },
+  { path: '/doctors/profile', method: 'POST', lambdaFunction: 'therapist-profile', timeout: 30000 },
+  { path: '/doctors/profile/:doctorId', method: 'GET', lambdaFunction: 'therapist-profile', timeout: 30000 },
+  { path: '/doctors/profile/:doctorId', method: 'PUT', lambdaFunction: 'therapist-profile', timeout: 30000 },
+  { path: '/doctors/profile/:doctorId/reviews', method: 'POST', lambdaFunction: 'therapist-profile', timeout: 30000 },
+  { path: '/doctors/profile/:doctorId/reviews/:reviewId', method: 'PUT', lambdaFunction: 'therapist-profile', timeout: 30000 },
+  { path: '/doctors/profile/:doctorId/reviews/:reviewId', method: 'DELETE', lambdaFunction: 'therapist-profile', timeout: 30000 },
   
   // Consultation Services routes
   { path: '/doctors/services', method: 'POST', lambdaFunction: 'consultation-services', timeout: 30000 },
@@ -63,14 +63,14 @@ const routeMappings: RouteMapping[] = [
   { path: '/doctors/services/:doctorId', method: 'DELETE', lambdaFunction: 'consultation-services', timeout: 30000 },
   
   // Doctor Availability routes
-  { path: '/doctors/availability', method: 'POST', lambdaFunction: 'doctor-availability', timeout: 30000 },
-  { path: '/doctors/availability/:doctorId', method: 'GET', lambdaFunction: 'doctor-availability', timeout: 30000 },
-  { path: '/doctors/availability/:doctorId', method: 'PUT', lambdaFunction: 'doctor-availability', timeout: 30000 },
-  { path: '/doctors/availability/:doctorId', method: 'DELETE', lambdaFunction: 'doctor-availability', timeout: 30000 },
+  { path: '/doctors/availability', method: 'POST', lambdaFunction: 'therapist-availability', timeout: 30000 },
+  { path: '/doctors/availability/:doctorId', method: 'GET', lambdaFunction: 'therapist-availability', timeout: 30000 },
+  { path: '/doctors/availability/:doctorId', method: 'PUT', lambdaFunction: 'therapist-availability', timeout: 30000 },
+  { path: '/doctors/availability/:doctorId', method: 'DELETE', lambdaFunction: 'therapist-availability', timeout: 30000 },
   
   // Doctor Aggregation routes
-  { path: '/doctors/aggregated/:doctorId', method: 'GET', lambdaFunction: 'doctor-aggregation', timeout: 30000 },
-  { path: '/doctors/:doctorId/complete', method: 'GET', lambdaFunction: 'doctor-aggregation', timeout: 30000 },
+  { path: '/doctors/aggregated/:doctorId', method: 'GET', lambdaFunction: 'therapist-aggregation', timeout: 30000 },
+  { path: '/doctors/:doctorId/complete', method: 'GET', lambdaFunction: 'therapist-aggregation', timeout: 30000 },
   
   // Legacy routes
   { path: '/doctors', method: 'GET', lambdaFunction: 'doctors', timeout: 30000 },
@@ -319,7 +319,7 @@ function findRoute(path: string, method: string): RouteMapping | null {
   return routeMappings.find(route => {
     // Convert Express-style path to regex
     const routeRegex = new RegExp(
-      '^' + route.path.replace(/:[^/]+/g, '[^/]+') + '$'$'
+      '^' + route.path.replace(/:[^/]+/g, '[^/]+') + '$'
     );
     return routeRegex.test(path) && route.method === method;
   }) || null;

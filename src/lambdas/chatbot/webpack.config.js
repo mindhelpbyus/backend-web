@@ -1,4 +1,5 @@
 const path = require('path');
+const CopyPlugin = require('copy-webpack-plugin');
 
 module.exports = {
   entry: './src/handler.ts',
@@ -24,4 +25,14 @@ module.exports = {
   externals: {
     'aws-sdk': 'aws-sdk',
   },
+  plugins: [
+    new CopyPlugin({
+      patterns: [
+        {
+          from: path.resolve(__dirname, '../../..', 'node_modules/.prisma/client'),
+          to: path.resolve(__dirname, 'dist', 'node_modules/.prisma/client'),
+        },
+      ],
+    }),
+  ],
 };

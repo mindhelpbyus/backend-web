@@ -10,7 +10,7 @@ export * from './referential-integrity';
 export * from './validation';
 export * from './logging';
 export * from './doctor-schemas';
-export { validateDoctorBasicInfoCreate as validateDoctorBasicInfoCreateLegacy, validateDoctorBasicInfoUpdate as validateDoctorBasicInfoUpdateLegacy, validateReviewCreate, validateConsultationServiceCreate, validateDoctorAvailabilityCreate, ValidationError } from './doctor-validation';
+export { validateDoctorBasicInfoCreate as validateDoctorBasicInfoCreateLegacy, validateDoctorBasicInfoUpdate as validateDoctorBasicInfoUpdateLegacy, validateReviewCreate, validateConsultationServiceCreate, validateDoctorAvailabilityCreate, ValidationError } from './therapist-validation';
 export * from './doctor-transformers';
 export { DataIntegrityService, ReferentialIntegrityResult, CascadeDeleteResult, ValidationResult as DataIntegrityValidationResult } from './data-integrity-service';
 export * from './transaction-service';

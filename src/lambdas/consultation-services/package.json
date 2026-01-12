@@ -1,7 +1,7 @@
 {
-  "name": "consultation-services-lambda",
+  "name": "therapist-services-lambda",
   "version": "1.0.0",
-  "description": "Lambda function for managing doctor consultation services",
+  "description": "Lambda function for managing therapist services",
   "main": "dist/handler.js",
   "scripts": {
     "build": "tsc && webpack",
@@ -12,8 +12,13 @@
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.450.0",
+    "@aws-sdk/client-secrets-manager": "^3.400.0",
     "@aws-sdk/lib-dynamodb": "^3.450.0",
+    "@prisma/client": "^5.7.1",
     "uuid": "^9.0.1"
+  },
+  "peerDependencies": {
+    "@prisma/client": "^5.7.1"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.126",

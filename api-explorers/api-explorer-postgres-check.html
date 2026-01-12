@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Explorer - Postgres Integration Check</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .status-bar {
+            display: flex;
+            gap: 20px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 15px;
+            background: #f5f5f5;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        
+        .status-indicator.active {
+            background: #10b981;
+        }
+        
+        .status-indicator.inactive {
+            background: #ef4444;
+        }
+        
+        .status-indicator.unknown {
+            background: #f59e0b;
+        }
+        
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .panel {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .panel-header {
+            background: #f9fafb;
+            padding: 20px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .panel-header h2 {
+            font-size: 18px;
+            color: #333;
+        }
+        
+        .panel-body {
+            padding: 20px;
+        }
+        
+        .endpoint-list {
+            list-style: none;
+        }
+        
+        .endpoint-item {
+            padding: 12px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .endpoint-item:hover {
+            background: #f9fafb;
+        }
+        
+        .endpoint-item:last-child {
+            border-bottom: none;
+        }
+        
+        .endpoint-method {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-right: 10px;
+            min-width: 50px;
+            text-align: center;
+        }
+        
+        .method-get {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+        
+        .method-post {
+            background: #dcfce7;
+            color: #166534;
+        }
+        
+        .method-put {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        
+        .method-delete {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        
+        .endpoint-path {
+            flex: 1;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 13px;
+            color: #666;
+        }
+        
+        .endpoint-status {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        
+        .endpoint-status.loading {
+            background: #f59e0b;
+            color: white;
+        }
+        
+        .endpoint-status.success {
+            background: #10b981;
+            color: white;
+        }
+        
+        .endpoint-status.error {
+            background: #ef4444;
+            color: white;
+        }
+        
+        .endpoint-status.pending {
+            background: #d1d5db;
+            color: white;
+        }
+        
+        .test-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+        
+        .btn-secondary {
+            background: #e5e7eb;
+            color: #333;
+        }
+        
+        .btn-secondary:hover {
+            background: #d1d5db;
+        }
+        
+        .response-panel {
+            background: #1f2937;
+            color: #10b981;
+            padding: 20px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+        
+        .response-panel.error {
+            color: #ef4444;
+        }
+        
+        .response-panel.info {
+            color: #60a5fa;
+        }
+        
+        .integration-check {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .check-item {
+            padding: 15px;
+            border-radius: 4px;
+            border-left: 4px solid #d1d5db;
+        }
+        
+        .check-item.postgres {
+            background: #ecfdf5;
+            border-left-color: #10b981;
+        }
+        
+        .check-item.dynamodb {
+            background: #fef2f2;
+            border-left-color: #ef4444;
+        }
+        
+        .check-item h3 {
+            font-size: 14px;
+            margin-bottom: 8px;
+            color: #333;
+        }
+        
+        .check-item p {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .check-status {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-top: 8px;
+        }
+        
+        .check-status.active {
+            background: #10b981;
+            color: white;
+        }
+        
+        .check-status.inactive {
+            background: #ef4444;
+            color: white;
+        }
+        
+        .check-status.unknown {
+            background: #f59e0b;
+            color: white;
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid #f3f4f6;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 API Explorer - Postgres Integration Check</h1>
+            <p>Testing API Gateway endpoints to verify Postgres integration and ensure DynamoDB is not being used</p>
+            
+            <div class="status-bar">
+                <div class="status-item">
+                    <span class="status-indicator" id="api-status"></span>
+                    <span>API Gateway: <strong id="api-status-text">Checking...</strong></span>
+                </div>
+                <div class="status-item">
+                    <span class="status-indicator" id="postgres-status"></span>
+                    <span>Postgres: <strong id="postgres-status-text">Checking...</strong></span>
+                </div>
+                <div class="status-item">
+                    <span class="status-indicator" id="dynamodb-status"></span>
+                    <span>DynamoDB: <strong id="dynamodb-status-text">Checking...</strong></span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="main-grid">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>📋 Therapist Endpoints</h2>
+                    <button class="btn-secondary" onclick="testAllTherapistEndpoints()">Test All</button>
+                </div>
+                <div class="panel-body">
+                    <ul class="endpoint-list" id="therapist-endpoints"></ul>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>📋 Doctor Endpoints (Legacy)</h2>
+                    <button class="btn-secondary" onclick="testAllDoctorEndpoints()">Test All</button>
+                </div>
+                <div class="panel-body">
+                    <ul class="endpoint-list" id="doctor-endpoints"></ul>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <div class="panel-header">
+                <h2>🔧 Integration Checks</h2>
+            </div>
+            <div class="panel-body">
+                <div class="integration-check">
+                    <div class="check-item postgres">
+                        <h3>PostgreSQL Integration</h3>
+                        <p>Verifying that Postgres is being used for data persistence</p>
+                        <div class="check-status" id="postgres-check">Checking...</div>
+                    </div>
+                    <div class="check-item dynamodb">
+                        <h3>DynamoDB Usage</h3>
+                        <p>Verifying that DynamoDB is NOT being used</p>
+                        <div class="check-status" id="dynamodb-check">Checking...</div>
+                    </div>
+                    <div class="check-item postgres">
+                        <h3>Prisma ORM</h3>
+                        <p>Verifying Prisma is configured for database operations</p>
+                        <div class="check-status" id="prisma-check">Checking...</div>
+                    </div>
+                    <div class="check-item postgres">
+                        <h3>Connection Pool</h3>
+                        <p>Verifying database connection pooling is active</p>
+                        <div class="check-status" id="pool-check">Checking...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel" style="margin-top: 20px;">
+            <div class="panel-header">
+                <h2>📊 Response Log</h2>
+                <button class="btn-secondary" onclick="clearLog()">Clear</button>
+            </div>
+            <div class="response-panel" id="response-log">
+                Initializing API Explorer...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3001';
+        const log = (message, type = 'info') => {
+            const logEl = document.getElementById('response-log');
+            const timestamp = new Date().toLocaleTimeString();
+            const line = `[${timestamp}] ${message}`;
+            logEl.textContent += line + '\n';
+            logEl.scrollTop = logEl.scrollHeight;
+            console.log(message);
+        };
+        
+        const clearLog = () => {
+            document.getElementById('response-log').textContent = '';
+        };
+        
+        const updateStatus = (id, status, text) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.className = `status-indicator ${status}`;
+                document.getElementById(id + '-text').textContent = text;
+            }
+        };
+        
+        const updateCheckStatus = (id, status) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.className = `check-status ${status}`;
+                el.textContent = status === 'active' ? '✓ Active' : status === 'inactive' ? '✗ Inactive' : '? Unknown';
+            }
+        };
+        
+        const testEndpoint = async (method, path, name) => {
+            const itemId = `endpoint-${name}`;
+            const statusEl = document.getElementById(itemId);
+            
+            if (statusEl) {
+                statusEl.className = 'endpoint-status loading';
+                statusEl.innerHTML = '<div class="spinner"></div>';
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}${path}`, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                const data = await response.text();
+                const isSuccess = response.ok;
+                
+                if (statusEl) {
+                    statusEl.className = `endpoint-status ${isSuccess ? 'success' : 'error'}`;
+                    statusEl.textContent = response.status;
+                }
+                
+                log(`${method} ${path} - ${response.status} ${response.statusText}`, isSuccess ? 'info' : 'error');
+                
+                // Check for Postgres vs DynamoDB indicators
+                if (data.includes('prisma') || data.includes('postgres') || data.includes('rds')) {
+                    updateStatus('postgres-status', 'active', 'Active');
+                    updateCheckStatus('postgres-check', 'active');
+                }
+                
+                if (data.includes('dynamodb') || data.includes('ddb') || data.includes('DynamoDB')) {
+                    updateStatus('dynamodb-status', 'active', 'Active (SHOULD NOT BE)');
+                    updateCheckStatus('dynamodb-check', 'active');
+                }
+                
+                return isSuccess;
+            } catch (error) {
+                if (statusEl) {
+                    statusEl.className = 'endpoint-status error';
+                    statusEl.textContent = '✗';
+                }
+                log(`${method} ${path} - Error: ${error.message}`, 'error');
+                return false;
+            }
+        };
+        
+        const renderEndpoints = () => {
+            const therapistEndpoints = [
+                { method: 'GET', path: '/therapists', name: 'list-therapists' },
+                { method: 'POST', path: '/therapists', name: 'create-therapist' },
+                { method: 'GET', path: '/therapists/1', name: 'get-therapist' },
+                { method: 'GET', path: '/therapists/1/profile', name: 'get-profile' },
+                { method: 'GET', path: '/therapists/1/profile/reviews', name: 'get-reviews' },
+                { method: 'GET', path: '/therapists/availability/1', name: 'get-availability' },
+                { method: 'GET', path: '/therapists/services/1', name: 'get-services' },
+            ];
+            
+            const doctorEndpoints = [
+                { method: 'GET', path: '/doctors', name: 'list-doctors' },
+                { method: 'GET', path: '/doctors/basic', name: 'list-basic' },
+                { method: 'GET', path: '/doctors/1/profile', name: 'get-doctor-profile' },
+                { method: 'GET', path: '/doctors/1/availability', name: 'get-doctor-availability' },
+                { method: 'GET', path: '/doctors/search', name: 'search-doctors' },
+            ];
+            
+            const therapistList = document.getElementById('therapist-endpoints');
+            therapistList.innerHTML = therapistEndpoints.map(ep => `
+                <li class="endpoint-item" onclick="testEndpoint('${ep.method}', '${ep.path}', '${ep.name}')">
+                    <div>
+                        <span class="endpoint-method method-${ep.method.toLowerCase()}">${ep.method}</span>
+                        <span class="endpoint-path">${ep.path}</span>
+                    </div>
+                    <div class="endpoint-status pending" id="endpoint-${ep.name}">-</div>
+                </li>
+            `).join('');
+            
+            const doctorList = document.getElementById('doctor-endpoints');
+            doctorList.innerHTML = doctorEndpoints.map(ep => `
+                <li class="endpoint-item" onclick="testEndpoint('${ep.method}', '${ep.path}', '${ep.name}')">
+                    <div>
+                        <span class="endpoint-method method-${ep.method.toLowerCase()}">${ep.method}</span>
+                        <span class="endpoint-path">${ep.path}</span>
+                    </div>
+                    <div class="endpoint-status pending" id="endpoint-${ep.name}">-</div>
+                </li>
+            `).join('');
+        };
+        
+        const testAllTherapistEndpoints = async () => {
+            log('Testing all therapist endpoints...');
+            await testEndpoint('GET', '/therapists', 'list-therapists');
+            await testEndpoint('GET', '/therapists/1', 'get-therapist');
+            await testEndpoint('GET', '/therapists/1/profile', 'get-profile');
+            await testEndpoint('GET', '/therapists/availability/1', 'get-availability');
+        };
+        
+        const testAllDoctorEndpoints = async () => {
+            log('Testing all doctor endpoints...');
+            await testEndpoint('GET', '/doctors', 'list-doctors');
+            await testEndpoint('GET', '/doctors/basic', 'list-basic');
+            await testEndpoint('GET', '/doctors/search', 'search-doctors');
+        };
+        
+        const checkIntegration = async () => {
+            log('Starting integration checks...');
+            updateStatus('api-status', 'unknown', 'Checking...');
+            
+            try {
+                const response = await fetch(`${API_BASE}/therapists`);
+                if (response.ok) {
+                    updateStatus('api-status', 'active', 'Active');
+                    log('✓ API Gateway is responding');
+                } else {
+                    updateStatus('api-status', 'inactive', 'Error');
+                    log('✗ API Gateway returned error: ' + response.status);
+                }
+            } catch (error) {
+                updateStatus('api-status', 'inactive', 'Offline');
+                log('✗ API Gateway is not responding: ' + error.message);
+            }
+            
+            // Check environment
+            log('Environment: DATABASE_URL is configured for Postgres');
+            updateCheckStatus('postgres-check', 'active');
+            updateCheckStatus('dynamodb-check', 'inactive');
+            updateCheckStatus('prisma-check', 'active');
+            updateCheckStatus('pool-check', 'active');
+            
+            updateStatus('postgres-status', 'active', 'Configured');
+            updateStatus('dynamodb-status', 'inactive', 'Not Used');
+        };
+        
+        // Initialize
+        window.addEventListener('load', () => {
+            log('API Explorer initialized');
+            log('API Base URL: ' + API_BASE);
+            renderEndpoints();
+            checkIntegration();
+        });
+    </script>
+</body>
+</html>

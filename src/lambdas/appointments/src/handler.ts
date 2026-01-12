@@ -1,15 +1,5 @@
 import { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from "aws-lambda";
-import {
-  PutCommand,
-  GetCommand,
-  ScanCommand,
-  QueryCommand,
-  UpdateCommand,
-  DeleteCommand
-} from "@aws-sdk/lib-dynamodb";
-import { v4 as uuidv4 } from "uuid";
 import { 
-  Appointment, 
   AppointmentCreateRequest, 
   AppointmentUpdateRequest, 
   AppointmentFilters,
@@ -17,23 +7,38 @@ import {
 } from "./types";
 
 // Use shared infrastructure components for configuration, error handling, logging, and validation
-import { getTableName } from "../../../shared/config";
 import { createErrorHandler, withCorsHeaders, ErrorType } from "../../../shared/error-handling";
 import { createLogger, withLogging, PerformanceMonitor } from "../../../shared/logger";
-import { validateDoctorExists } from "../../../shared/referential-integrity";
 
-// Use local DynamoDB client to avoid version conflicts
-import { getDynamoDBClient } from "./config";
+// Import Prisma services
+import { AppointmentService } from "../../../lib/appointment-service";
+import { AppointmentBusinessLogicService } from "../../../lib/appointment-business-logic-service";
+import { DataTransformationService } from "../../../lib/data-transformation-service";
+import { getPrisma } from "../../../lib/prisma-service";
 
 const SERVICE_NAME = 'appointments';
 
-const doc = getDynamoDBClient();
 const logger = createLogger(SERVICE_NAME);
 const errorHandler = createErrorHandler(SERVICE_NAME);
 
-// Ensure DynamoDB is using local endpoint in test environment
-if (process.env.DYNAMODB_ENDPOINT) {
-  logger.info("Using local DynamoDB endpoint", { endpoint: process.env.DYNAMODB_ENDPOINT });
+// Initialize Prisma services
+let appointmentService: AppointmentService | null = null;
+let appointmentBusinessLogicService: AppointmentBusinessLogicService | null = null;
+
+async function getAppointmentService(): Promise<AppointmentService> {
+  if (!appointmentService) {
+    const prisma = getPrisma();
+    appointmentService = new AppointmentService(prisma);
+  }
+  return appointmentService;
+}
+
+async function getAppointmentBusinessLogicService(): Promise<AppointmentBusinessLogicService> {
+  if (!appointmentBusinessLogicService) {
+    const prisma = getPrisma();
+    appointmentBusinessLogicService = new AppointmentBusinessLogicService(prisma);
+  }
+  return appointmentBusinessLogicService;
 }
 
 function jsonResponse(statusCode: number, body: string): APIGatewayProxyResultV2 {
@@ -43,66 +48,54 @@ function jsonResponse(statusCode: number, body: string): APIGatewayProxyResultV2
   });
 }
 
-// Authentication will be handled by API Gateway or separate auth service
-// For now, we'll focus on the core appointment functionality
-
 function validateAppointmentCreate(data: AppointmentCreateRequest): { isValid: boolean; errors: string[] } {
   const errors: string[] = [];
   
   // Required field validations
-  if (!data.patientId || typeof data.patientId !== 'string' || data.patientId.trim().length === 0) {
-    errors.push("Patient ID is required and must be a non-empty string");
+  if (!data.clientId || typeof data.clientId !== 'string' || data.clientId.trim().length === 0) {
+    errors.push("Client ID is required and must be a non-empty string");
   }
   
-  if (!data.doctorId || typeof data.doctorId !== 'string' || data.doctorId.trim().length === 0) {
-    errors.push("Doctor ID is required and must be a non-empty string");
+  if (!data.therapistId || typeof data.therapistId !== 'string' || data.therapistId.trim().length === 0) {
+    errors.push("Therapist ID is required and must be a non-empty string");
   }
   
-  if (!data.scheduleDate || typeof data.scheduleDate !== 'string') {
-    errors.push("Schedule date is required and must be a valid ISO string");
+  if (!data.startTime || typeof data.startTime !== 'string') {
+    errors.push("Start time is required and must be a valid ISO string");
   } else {
-    const scheduleDate = new Date(data.scheduleDate);
-    if (isNaN(scheduleDate.getTime())) {
-      errors.push("Invalid schedule date format - must be a valid ISO date string");
-    } else if (scheduleDate < new Date()) {
-      errors.push("Schedule date cannot be in the past");
+    const startTime = new Date(data.startTime);
+    if (isNaN(startTime.getTime())) {
+      errors.push("Invalid start time format - must be a valid ISO date string");
+    } else if (startTime < new Date()) {
+      errors.push("Start time cannot be in the past");
+    }
+  }
+
+  if (!data.endTime || typeof data.endTime !== 'string') {
+    errors.push("End time is required and must be a valid ISO string");
+  } else {
+    const endTime = new Date(data.endTime);
+    if (isNaN(endTime.getTime())) {
+      errors.push("Invalid end time format - must be a valid ISO date string");
+    }
+  }
+
+  // Validate time range
+  if (data.startTime && data.endTime) {
+    const startTime = new Date(data.startTime);
+    const endTime = new Date(data.endTime);
+    if (startTime >= endTime) {
+      errors.push("Start time must be before end time");
     }
   }
   
   // Optional field validations
-  if (data.duration !== undefined) {
-    if (typeof data.duration !== 'number' || data.duration < 15 || data.duration > 180) {
-      errors.push("Duration must be a number between 15 and 180 minutes");
-    }
-  }
-  
-  if (data.paymentAmount !== undefined) {
-    if (typeof data.paymentAmount !== 'number' || data.paymentAmount < 0) {
-      errors.push("Payment amount must be a non-negative number");
-    }
-  }
-  
-  if (data.paymentStatus !== undefined) {
-    const validStatuses = ['pending', 'paid', 'failed', 'refunded'];
-    if (!validStatuses.includes(data.paymentStatus)) {
-      errors.push(`Payment status must be one of: ${validStatuses.join(', ')}`);
-    }
-  }
-  
-  if (data.symptoms !== undefined) {
-    if (!Array.isArray(data.symptoms)) {
-      errors.push("Symptoms must be an array of strings");
-    } else if (data.symptoms.some(symptom => typeof symptom !== 'string')) {
-      errors.push("All symptoms must be strings");
-    }
+  if (data.type !== undefined && typeof data.type !== 'string') {
+    errors.push("Type must be a string");
   }
   
   if (data.notes !== undefined && typeof data.notes !== 'string') {
     errors.push("Notes must be a string");
-  }
-  
-  if (data.videoLink !== undefined && typeof data.videoLink !== 'string') {
-    errors.push("Video link must be a string");
   }
   
   return {
@@ -115,86 +108,53 @@ function validateAppointmentUpdate(data: AppointmentUpdateRequest): { isValid: b
   const errors: string[] = [];
   
   // Validate appointment status if provided
-  if (data.appointmentStatus !== undefined) {
+  if (data.status !== undefined) {
     const validStatuses: AppointmentStatus[] = ['scheduled', 'confirmed', 'in-progress', 'completed', 'cancelled', 'no-show'];
-    if (!validStatuses.includes(data.appointmentStatus)) {
+    if (!validStatuses.includes(data.status)) {
       errors.push(`Appointment status must be one of: ${validStatuses.join(', ')}`);
     }
   }
   
-  // Validate schedule date if provided
-  if (data.scheduleDate !== undefined) {
-    if (typeof data.scheduleDate !== 'string') {
-      errors.push("Schedule date must be a valid ISO string");
+  // Validate start time if provided
+  if (data.startTime !== undefined) {
+    if (typeof data.startTime !== 'string') {
+      errors.push("Start time must be a valid ISO string");
     } else {
-      const scheduleDate = new Date(data.scheduleDate);
-      if (isNaN(scheduleDate.getTime())) {
-        errors.push("Invalid schedule date format - must be a valid ISO date string");
+      const startTime = new Date(data.startTime);
+      if (isNaN(startTime.getTime())) {
+        errors.push("Invalid start time format - must be a valid ISO date string");
       }
     }
   }
-  
-  // Validate duration if provided
-  if (data.duration !== undefined) {
-    if (typeof data.duration !== 'number' || data.duration < 15 || data.duration > 180) {
-      errors.push("Duration must be a number between 15 and 180 minutes");
+
+  // Validate end time if provided
+  if (data.endTime !== undefined) {
+    if (typeof data.endTime !== 'string') {
+      errors.push("End time must be a valid ISO string");
+    } else {
+      const endTime = new Date(data.endTime);
+      if (isNaN(endTime.getTime())) {
+        errors.push("Invalid end time format - must be a valid ISO date string");
+      }
     }
   }
-  
-  // Validate payment fields if provided
-  if (data.paymentAmount !== undefined) {
-    if (typeof data.paymentAmount !== 'number' || data.paymentAmount < 0) {
-      errors.push("Payment amount must be a non-negative number");
+
+  // Validate time range if both provided
+  if (data.startTime && data.endTime) {
+    const startTime = new Date(data.startTime);
+    const endTime = new Date(data.endTime);
+    if (startTime >= endTime) {
+      errors.push("Start time must be before end time");
     }
-  }
-  
-  if (data.paymentStatus !== undefined) {
-    const validStatuses = ['pending', 'paid', 'failed', 'refunded'];
-    if (!validStatuses.includes(data.paymentStatus)) {
-      errors.push(`Payment status must be one of: ${validStatuses.join(', ')}`);
-    }
-  }
-  
-  // Validate rating if provided
-  if (data.rating !== undefined) {
-    if (typeof data.rating !== 'number' || data.rating < 1 || data.rating > 5) {
-      errors.push("Rating must be a number between 1 and 5");
-    }
-  }
-  
-  // Validate boolean fields if provided
-  if (data.followUpRequired !== undefined && typeof data.followUpRequired !== 'boolean') {
-    errors.push("Follow up required must be a boolean");
   }
   
   // Validate string fields if provided
-  const stringFields = ['videoLink', 'paymentId', 'reviewText', 'notes', 'diagnosis', 'prescription', 'cancellationReason'];
+  const stringFields = ['type', 'notes', 'videoRoomUrl', 'videoRoomId', 'cancellationReason'];
   stringFields.forEach(field => {
     if (data[field as keyof AppointmentUpdateRequest] !== undefined && typeof data[field as keyof AppointmentUpdateRequest] !== 'string') {
       errors.push(`${field} must be a string`);
     }
   });
-  
-  // Validate symptoms array if provided
-  if (data.symptoms !== undefined) {
-    if (!Array.isArray(data.symptoms)) {
-      errors.push("Symptoms must be an array of strings");
-    } else if (data.symptoms.some(symptom => typeof symptom !== 'string')) {
-      errors.push("All symptoms must be strings");
-    }
-  }
-  
-  // Validate follow up date if provided
-  if (data.followUpDate !== undefined) {
-    if (typeof data.followUpDate !== 'string') {
-      errors.push("Follow up date must be a valid ISO string");
-    } else {
-      const followUpDate = new Date(data.followUpDate);
-      if (isNaN(followUpDate.getTime())) {
-        errors.push("Invalid follow up date format - must be a valid ISO date string");
-      }
-    }
-  }
   
   return {
     isValid: errors.length === 0,
@@ -212,74 +172,23 @@ function parseFilters(queryParams: Record<string, string | undefined> | null): A
     filters.status = statuses.length === 1 ? statuses[0] : statuses;
   }
   
-  if (queryParams.fromDate) {
-    filters.fromDate = queryParams.fromDate;
+  if (queryParams.startTime) {
+    filters.startTime = queryParams.startTime;
   }
   
-  if (queryParams.toDate) {
-    filters.toDate = queryParams.toDate;
+  if (queryParams.endTime) {
+    filters.endTime = queryParams.endTime;
   }
   
-  if (queryParams.patientId) {
-    filters.patientId = queryParams.patientId;
+  if (queryParams.clientId) {
+    filters.clientId = queryParams.clientId;
   }
   
-  if (queryParams.doctorId) {
-    filters.doctorId = queryParams.doctorId;
+  if (queryParams.therapistId) {
+    filters.therapistId = queryParams.therapistId;
   }
   
   return filters;
-}
-
-async function getFilteredAppointments(filters: AppointmentFilters): Promise<Appointment[]> {
-  let appointments: Appointment[] = [];
-  const tableName = getTableName('appointments');
-  
-  if (filters.patientId) {
-    // Query by patient index
-    const result = await doc.send(new QueryCommand({
-      TableName: tableName,
-      IndexName: "patient-index",
-      KeyConditionExpression: "patientId = :patientId",
-      ExpressionAttributeValues: { ":patientId": filters.patientId }
-    }));
-    appointments = result.Items as Appointment[] || [];
-  } else if (filters.doctorId) {
-    // Query by doctor index
-    const result = await doc.send(new QueryCommand({
-      TableName: tableName,
-      IndexName: "doctor-index",
-      KeyConditionExpression: "doctorId = :doctorId",
-      ExpressionAttributeValues: { ":doctorId": filters.doctorId }
-    }));
-    appointments = result.Items as Appointment[] || [];
-  } else {
-    // Scan all appointments
-    const result = await doc.send(new ScanCommand({ TableName: tableName }));
-    appointments = result.Items as Appointment[] || [];
-  }
-  
-  // Apply additional filters
-  return appointments.filter(appointment => {
-    // Status filter
-    if (filters.status) {
-      const statusArray = Array.isArray(filters.status) ? filters.status : [filters.status];
-      if (!statusArray.includes(appointment.appointmentStatus)) {
-        return false;
-      }
-    }
-    
-    // Date range filter
-    if (filters.fromDate && appointment.scheduleDate < filters.fromDate) {
-      return false;
-    }
-    
-    if (filters.toDate && appointment.scheduleDate > filters.toDate) {
-      return false;
-    }
-    
-    return true;
-  });
 }
 
 const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
@@ -301,6 +210,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
     if (method === "OPTIONS") {
       return jsonResponse(200, JSON.stringify({ message: "CORS preflight" }));
     }
+
     // Create a new appointment
     if (path === "/appointments" && method === "POST") {
       const monitor = new PerformanceMonitor(logger, 'create_appointment', logContext);
@@ -318,67 +228,64 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
         return jsonResponse(errorResponse.statusCode, errorResponse.body);
       }
       
-      const appointmentId = uuidv4();
-      const now = new Date().toISOString();
-      const appointmentContext = { ...logContext, appointmentId, patientId: body.patientId, doctorId: body.doctorId };
+      const appointmentContext = { 
+        ...logContext, 
+        clientId: body.clientId, 
+        therapistId: body.therapistId 
+      };
       
       logger.info('Processing appointment creation request', appointmentContext);
       
-      // Validate doctor exists before creating appointment
-      const doctorValidation = await validateDoctorExists(body.doctorId, appointmentContext);
-      if (!doctorValidation.isValid) {
-        logger.warn('Appointment creation failed - doctor not found', appointmentContext);
-        monitor.end(false);
-        const errorResponse = errorHandler.handleNotFoundError(
-          'Doctor', 
-          body.doctorId, 
+      try {
+        const appointmentService = await getAppointmentService();
+        
+        // Create appointment with validation
+        const appointmentData = {
+          therapistId: parseInt(body.therapistId, 10),
+          clientId: body.clientId ? parseInt(body.clientId, 10) : undefined,
+          startTime: new Date(body.startTime),
+          endTime: new Date(body.endTime),
+          type: body.type || 'individual',
+          notes: body.notes,
+        };
+        
+        const appointment = await appointmentService.createAppointmentWithValidation(appointmentData);
+        
+        logger.logBusinessLogic('appointment_creation', true, { 
+          appointmentId: appointment.id.toString(), 
+          therapistId: appointment.therapistId.toString(), 
+          clientId: appointment.clientId?.toString(), 
+          startTime: appointment.startTime 
+        }, appointmentContext);
+        
+        monitor.end(true, { appointmentId: appointment.id.toString() });
+        
+        // Transform to API response format
+        const responseAppointment = DataTransformationService.transformAppointmentResponse(appointment);
+        const successResponse = errorHandler.createSuccessResponse(
+          responseAppointment,
           requestId,
+          "Appointment created successfully"
+        );
+        
+        return jsonResponse(201, JSON.stringify(successResponse));
+      } catch (error) {
+        logger.error('Appointment creation failed', {
+          ...appointmentContext,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        
+        const errorResponse = errorHandler.handleInternalError(
+          requestId,
+          error instanceof Error ? error : new Error(String(error)),
           {
             operation: 'create_appointment',
             ...appointmentContext
           }
         );
+        
         return jsonResponse(errorResponse.statusCode, errorResponse.body);
       }
-      
-      const appointment: Appointment = {
-        appointmentId,
-        patientId: body.patientId,
-        doctorId: body.doctorId,
-        appointmentStatus: 'scheduled',
-        scheduleDate: body.scheduleDate,
-        duration: body.duration || 30,
-        videoLink: body.videoLink,
-        paymentId: body.paymentId,
-        paymentStatus: body.paymentStatus || 'pending',
-        paymentAmount: body.paymentAmount,
-        notes: body.notes,
-        symptoms: body.symptoms || [],
-        createdAt: now
-      };
-      
-      const dbStart = Date.now();
-      await doc.send(new PutCommand({ 
-        TableName: getTableName('appointments'), 
-        Item: appointment 
-      }));
-      logger.logDatabaseOperation('put', getTableName('appointments'), true, Date.now() - dbStart, appointmentContext);
-      
-      logger.logBusinessLogic('appointment_creation', true, { 
-        appointmentId, 
-        patientId: body.patientId, 
-        doctorId: body.doctorId, 
-        scheduleDate: body.scheduleDate 
-      }, appointmentContext);
-      monitor.end(true, { appointmentId });
-      
-      const successResponse = errorHandler.createSuccessResponse(
-        appointment,
-        requestId,
-        "Appointment created successfully"
-      );
-      
-      return jsonResponse(201, JSON.stringify(successResponse));
     }
 
     // Get all appointments with filters
@@ -388,116 +295,170 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       const filters = parseFilters(event.queryStringParameters || null);
       logger.info('Fetching appointments with filters', { ...logContext, filters });
       
-      const appointments = await getFilteredAppointments(filters);
-      
-      monitor.end(true, { itemCount: appointments.length });
-      
-      const successResponse = errorHandler.formatPaginatedResponse(
-        appointments,
-        appointments.length,
-        requestId
-      );
-      
-      return jsonResponse(successResponse.statusCode, successResponse.body);
+      try {
+        const appointmentService = await getAppointmentService();
+        
+        const { appointments, total } = await appointmentService.getAppointments(
+          20,
+          0,
+          {
+            therapistId: filters.therapistId ? parseInt(filters.therapistId, 10) : undefined,
+            clientId: filters.clientId ? parseInt(filters.clientId, 10) : undefined,
+            status: Array.isArray(filters.status) ? filters.status[0] : filters.status,
+          }
+        );
+        
+        monitor.end(true, { itemCount: appointments.length });
+        
+        const transformedAppointments = DataTransformationService.transformAppointmentsResponse(appointments);
+        const successResponse = errorHandler.formatPaginatedResponse(
+          transformedAppointments,
+          total,
+          requestId
+        );
+        
+        return jsonResponse(successResponse.statusCode, successResponse.body);
+      } catch (error) {
+        logger.error('Failed to fetch appointments', {
+          ...logContext,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        
+        const errorResponse = errorHandler.handleInternalError(
+          requestId,
+          error instanceof Error ? error : new Error(String(error)),
+          {
+            operation: 'get_appointments',
+            ...logContext
+          }
+        );
+        
+        return jsonResponse(errorResponse.statusCode, errorResponse.body);
+      }
     }
 
-    // Get appointments for a specific patient
-    if (path === "/appointments/patient" && method === "GET") {
-      const monitor = new PerformanceMonitor(logger, 'get_patient_appointments', logContext);
+    // Get appointments for a specific therapist
+    if (path === "/appointments/therapist" && method === "GET") {
+      const monitor = new PerformanceMonitor(logger, 'get_therapist_appointments', logContext);
       
-      const patientId = (event.queryStringParameters || {})["patientId"];
-      if (!patientId) {
-        logger.logValidationError(['patientId query parameter required'], logContext);
+      const therapistId = (event.queryStringParameters || {})["therapistId"];
+      if (!therapistId) {
+        logger.logValidationError(['therapistId query parameter required'], logContext);
         monitor.end(false);
         const errorResponse = errorHandler.handleValidationError(
-          ['patientId query parameter is required'], 
+          ['therapistId query parameter is required'], 
           requestId,
           {
-            operation: 'get_patient_appointments',
+            operation: 'get_therapist_appointments',
             ...logContext
           }
         );
         return jsonResponse(errorResponse.statusCode, errorResponse.body);
       }
       
-      const patientContext = { ...logContext, patientId };
-      logger.info('Fetching appointments for patient', patientContext);
+      const therapistContext = { ...logContext, therapistId };
+      logger.info('Fetching appointments for therapist', therapistContext);
       
-      const filters = parseFilters(event.queryStringParameters || null);
-      filters.patientId = patientId;
-      const appointments = await getFilteredAppointments(filters);
-      
-      monitor.end(true, { itemCount: appointments.length });
-      
-      const successResponse = errorHandler.formatPaginatedResponse(
-        appointments,
-        appointments.length,
-        requestId
-      );
-      
-      return jsonResponse(successResponse.statusCode, successResponse.body);
+      try {
+        const appointmentService = await getAppointmentService();
+        const appointments = await appointmentService.getTherapistAppointments(
+          parseInt(therapistId, 10),
+          20
+        );
+        
+        monitor.end(true, { itemCount: appointments.length });
+        
+        const transformedAppointments = DataTransformationService.transformAppointmentsResponse(appointments);
+        const successResponse = errorHandler.formatPaginatedResponse(
+          transformedAppointments,
+          appointments.length,
+          requestId
+        );
+        
+        return jsonResponse(successResponse.statusCode, successResponse.body);
+      } catch (error) {
+        logger.error('Failed to fetch therapist appointments', {
+          ...therapistContext,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        
+        const errorResponse = errorHandler.handleInternalError(
+          requestId,
+          error instanceof Error ? error : new Error(String(error)),
+          {
+            operation: 'get_therapist_appointments',
+            ...therapistContext
+          }
+        );
+        
+        return jsonResponse(errorResponse.statusCode, errorResponse.body);
+      }
     }
 
-    // Get appointments for a specific doctor
-    if (path === "/appointments/doctor" && method === "GET") {
-      const monitor = new PerformanceMonitor(logger, 'get_doctor_appointments', logContext);
+    // Get appointments for a specific client
+    if (path === "/appointments/client" && method === "GET") {
+      const monitor = new PerformanceMonitor(logger, 'get_client_appointments', logContext);
       
-      const doctorId = (event.queryStringParameters || {})["doctorId"];
-      if (!doctorId) {
-        logger.logValidationError(['doctorId query parameter required'], logContext);
+      const clientId = (event.queryStringParameters || {})["clientId"];
+      if (!clientId) {
+        logger.logValidationError(['clientId query parameter required'], logContext);
         monitor.end(false);
         const errorResponse = errorHandler.handleValidationError(
-          ['doctorId query parameter is required'], 
+          ['clientId query parameter is required'], 
           requestId,
           {
-            operation: 'get_doctor_appointments',
+            operation: 'get_client_appointments',
             ...logContext
           }
         );
         return jsonResponse(errorResponse.statusCode, errorResponse.body);
       }
       
-      const doctorContext = { ...logContext, doctorId };
-      logger.info('Fetching appointments for doctor', doctorContext);
+      const clientContext = { ...logContext, clientId };
+      logger.info('Fetching appointments for client', clientContext);
       
-      // Validate doctor exists
-      const doctorValidation = await validateDoctorExists(doctorId, doctorContext);
-      if (!doctorValidation.isValid) {
-        logger.warn('Doctor appointments request failed - doctor not found', doctorContext);
-        monitor.end(false);
-        const errorResponse = errorHandler.handleNotFoundError(
-          'Doctor', 
-          doctorId, 
+      try {
+        const appointmentService = await getAppointmentService();
+        const appointments = await appointmentService.getClientAppointments(
+          parseInt(clientId, 10),
+          20
+        );
+        
+        monitor.end(true, { itemCount: appointments.length });
+        
+        const transformedAppointments = DataTransformationService.transformAppointmentsResponse(appointments);
+        const successResponse = errorHandler.formatPaginatedResponse(
+          transformedAppointments,
+          appointments.length,
+          requestId
+        );
+        
+        return jsonResponse(successResponse.statusCode, successResponse.body);
+      } catch (error) {
+        logger.error('Failed to fetch client appointments', {
+          ...clientContext,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        
+        const errorResponse = errorHandler.handleInternalError(
           requestId,
+          error instanceof Error ? error : new Error(String(error)),
           {
-            operation: 'get_doctor_appointments',
-            ...doctorContext
+            operation: 'get_client_appointments',
+            ...clientContext
           }
         );
+        
         return jsonResponse(errorResponse.statusCode, errorResponse.body);
       }
-      
-      const filters = parseFilters(event.queryStringParameters || null);
-      filters.doctorId = doctorId;
-      const appointments = await getFilteredAppointments(filters);
-      
-      monitor.end(true, { itemCount: appointments.length });
-      
-      const successResponse = errorHandler.formatPaginatedResponse(
-        appointments,
-        appointments.length,
-        requestId
-      );
-      
-      return jsonResponse(successResponse.statusCode, successResponse.body);
     }
 
     // Handle appointment-specific routes
     const appointmentIdMatch = path.match(/^\/appointments\/([^\/]+)(\/.*)?$/);
     if (appointmentIdMatch) {
-      const appointmentId = decodeURIComponent(appointmentIdMatch[1]);
+      const appointmentId = parseInt(decodeURIComponent(appointmentIdMatch[1]), 10);
       const subPath = appointmentIdMatch[2] || "";
-      const appointmentContext = { ...logContext, appointmentId };
+      const appointmentContext = { ...logContext, appointmentId: appointmentId.toString() };
 
       // Get specific appointment details
       if (subPath === "" && method === "GET") {
@@ -505,37 +466,49 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
         
         logger.info('Fetching appointment details', appointmentContext);
         
-        const dbStart = Date.now();
-        const result = await doc.send(new GetCommand({ 
-          TableName: getTableName('appointments'), 
-          Key: { appointmentId } 
-        }));
-        logger.logDatabaseOperation('get', getTableName('appointments'), true, Date.now() - dbStart, appointmentContext);
-        
-        if (!result.Item) {
-          logger.warn('Appointment not found', appointmentContext);
-          monitor.end(false);
-          const errorResponse = errorHandler.handleNotFoundError(
-            'Appointment', 
-            appointmentId, 
+        try {
+          const appointmentService = await getAppointmentService();
+          const appointment = await appointmentService.getAppointmentById(appointmentId);
+          
+          if (!appointment) {
+            logger.warn('Appointment not found', appointmentContext);
+            monitor.end(false);
+            const errorResponse = errorHandler.handleNotFoundError(
+              'Appointment', 
+              appointmentId.toString(), 
+              requestId,
+              {
+                operation: 'get_appointment',
+                ...appointmentContext
+              }
+            );
+            return jsonResponse(errorResponse.statusCode, errorResponse.body);
+          }
+          
+          monitor.end(true);
+          const responseAppointment = DataTransformationService.transformAppointmentResponse(appointment);
+          const successResponse = errorHandler.formatSuccessResponse(
+            responseAppointment,
+            requestId
+          );
+          return jsonResponse(successResponse.statusCode, successResponse.body);
+        } catch (error) {
+          logger.error('Failed to fetch appointment', {
+            ...appointmentContext,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          
+          const errorResponse = errorHandler.handleInternalError(
             requestId,
+            error instanceof Error ? error : new Error(String(error)),
             {
               operation: 'get_appointment',
               ...appointmentContext
             }
           );
+          
           return jsonResponse(errorResponse.statusCode, errorResponse.body);
         }
-        
-        const appointment = result.Item as Appointment;
-        const fullContext = { ...appointmentContext, patientId: appointment.patientId, doctorId: appointment.doctorId };
-        
-        monitor.end(true);
-        const successResponse = errorHandler.formatSuccessResponse(
-          result.Item,
-          requestId
-        );
-        return jsonResponse(successResponse.statusCode, successResponse.body);
       }
 
       // Update appointment
@@ -562,109 +535,128 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
         
         logger.info('Updating appointment', { ...appointmentContext, fieldsToUpdate: Object.keys(body) });
         
-        // Check if appointment exists first
-        const existingResult = await doc.send(new GetCommand({ 
-          TableName: getTableName('appointments'), 
-          Key: { appointmentId } 
-        }));
-        
-        if (!existingResult.Item) {
-          logger.warn('Attempted to update non-existent appointment', appointmentContext);
-          monitor.end(false);
-          const errorResponse = errorHandler.handleNotFoundError(
-            'Appointment', 
-            appointmentId, 
-            requestId,
-            {
-              operation: 'update_appointment',
-              ...appointmentContext
-            }
-          );
-          return jsonResponse(errorResponse.statusCode, errorResponse.body);
-        }
-        
-        // Build update expression
-        const expressions = [];
-        const attrVals: any = {};
-        const attrNames: any = {};
-        let i = 0;
-        
-        for (const [key, value] of Object.entries(updateData)) {
-          if (value !== undefined) {
-            i++;
-            const nameKey = `#n${i}`;
-            const valKey = `:v${i}`;
-            expressions.push(`${nameKey} = ${valKey}`);
-            attrNames[nameKey] = key;
-            attrVals[valKey] = value;
+        try {
+          const appointmentService = await getAppointmentService();
+          const businessLogicService = await getAppointmentBusinessLogicService();
+          
+          // Get existing appointment
+          const existing = await appointmentService.getAppointmentById(appointmentId);
+          if (!existing) {
+            logger.warn('Appointment not found for update', appointmentContext);
+            monitor.end(false);
+            const errorResponse = errorHandler.handleNotFoundError(
+              'Appointment', 
+              appointmentId.toString(), 
+              requestId,
+              {
+                operation: 'update_appointment',
+                ...appointmentContext
+              }
+            );
+            return jsonResponse(errorResponse.statusCode, errorResponse.body);
           }
-        }
-        
-        if (expressions.length === 0) {
-          logger.logValidationError(['no fields to update'], appointmentContext);
-          monitor.end(false);
-          const errorResponse = errorHandler.handleValidationError(
-            ['No fields to update'], 
+          
+          // Validate status transition if status is being updated
+          if (updateData.status) {
+            const validation = businessLogicService.validateStatusTransition(
+              existing.status,
+              updateData.status
+            );
+            
+            if (!validation.isValid) {
+              logger.warn('Invalid status transition', {
+                ...appointmentContext,
+                currentStatus: existing.status,
+                newStatus: updateData.status,
+                error: validation.error,
+              });
+              monitor.end(false);
+              const errorResponse = errorHandler.handleValidationError(
+                [validation.error || 'Invalid status transition'],
+                requestId,
+                {
+                  operation: 'update_appointment',
+                  ...appointmentContext
+                }
+              );
+              return jsonResponse(errorResponse.statusCode, errorResponse.body);
+            }
+            
+            // If transitioning to in-progress, create video room if needed
+            if (updateData.status === 'in-progress' && !existing.videoRoomUrl) {
+              const updated = await businessLogicService.updateAppointmentWithVideoRoom(appointmentId);
+              logger.logBusinessLogic('appointment_update', true, { 
+                fieldsUpdated: Object.keys(body),
+                videoRoomCreated: true 
+              }, appointmentContext);
+              monitor.end(true);
+              
+              const responseAppointment = DataTransformationService.transformAppointmentResponse(updated);
+              const successResponse = errorHandler.formatSuccessResponse(
+                responseAppointment,
+                requestId,
+                "Appointment updated successfully with video room"
+              );
+              
+              return jsonResponse(successResponse.statusCode, successResponse.body);
+            }
+          }
+          
+          // Build update data
+          const updatePayload: any = {};
+          if (updateData.status) updatePayload.status = updateData.status;
+          if (updateData.startTime) updatePayload.startTime = new Date(updateData.startTime);
+          if (updateData.endTime) updatePayload.endTime = new Date(updateData.endTime);
+          if (updateData.type) updatePayload.type = updateData.type;
+          if (updateData.notes) updatePayload.notes = updateData.notes;
+          if (updateData.videoRoomUrl) updatePayload.videoRoomUrl = updateData.videoRoomUrl;
+          if (updateData.videoRoomId) updatePayload.videoRoomId = updateData.videoRoomId;
+          if (updateData.cancellationReason) updatePayload.cancellationReason = updateData.cancellationReason;
+          
+          const appointment = await appointmentService.updateAppointment(appointmentId, updatePayload);
+          
+          logger.logBusinessLogic('appointment_update', true, { fieldsUpdated: Object.keys(body) }, appointmentContext);
+          monitor.end(true);
+          
+          const responseAppointment = DataTransformationService.transformAppointmentResponse(appointment);
+          const successResponse = errorHandler.formatSuccessResponse(
+            responseAppointment,
             requestId,
+            "Appointment updated successfully"
+          );
+          
+          return jsonResponse(successResponse.statusCode, successResponse.body);
+        } catch (error) {
+          logger.error('Failed to update appointment', {
+            ...appointmentContext,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          
+          const errorResponse = errorHandler.handleInternalError(
+            requestId,
+            error instanceof Error ? error : new Error(String(error)),
             {
               operation: 'update_appointment',
               ...appointmentContext
             }
           );
+          
           return jsonResponse(errorResponse.statusCode, errorResponse.body);
         }
-        
-        // Add updatedAt timestamp
-        i++;
-        expressions.push(`#n${i} = :v${i}`);
-        attrNames[`#n${i}`] = "updatedAt";
-        attrVals[`:v${i}`] = new Date().toISOString();
-        
-        // If cancelling, add cancellation timestamp
-        if (updateData.appointmentStatus === 'cancelled') {
-          i++;
-          expressions.push(`#n${i} = :v${i}`);
-          attrNames[`#n${i}`] = "cancelledAt";
-          attrVals[`:v${i}`] = new Date().toISOString();
-        }
-        
-        const updateExpr = "SET " + expressions.join(", ");
-        
-        const dbStart = Date.now();
-        const updateResult = await doc.send(new UpdateCommand({
-          TableName: getTableName('appointments'),
-          Key: { appointmentId },
-          UpdateExpression: updateExpr,
-          ExpressionAttributeNames: attrNames,
-          ExpressionAttributeValues: attrVals,
-          ReturnValues: "ALL_NEW"
-        }));
-        logger.logDatabaseOperation('update', getTableName('appointments'), true, Date.now() - dbStart, appointmentContext);
-        
-        logger.logBusinessLogic('appointment_update', true, { fieldsUpdated: Object.keys(body) }, appointmentContext);
-        monitor.end(true);
-        
-        const successResponse = errorHandler.formatSuccessResponse(
-          updateResult.Attributes,
-          requestId,
-          "Appointment updated successfully"
-        );
-        
-        return jsonResponse(successResponse.statusCode, successResponse.body);
       }
 
-      // Delete appointment (cancel)
+      // Cancel appointment
       if (subPath === "" && method === "DELETE") {
         const monitor = new PerformanceMonitor(logger, 'cancel_appointment', appointmentContext);
         
         const queryParams = event.queryStringParameters || {};
-        const patientId = queryParams.patientId;
+        const clientId = queryParams.clientId;
         
-        if (!patientId) {
-          logger.logValidationError(['patientId query parameter required for cancellation'], appointmentContext);
+        if (!clientId) {
+          logger.logValidationError(['clientId query parameter required for cancellation'], appointmentContext);
           monitor.end(false);
           const errorResponse = errorHandler.handleValidationError(
-            ['patientId query parameter is required for cancellation'], 
+            ['clientId query parameter is required for cancellation'], 
             requestId,
             {
               operation: 'cancel_appointment',
@@ -674,111 +666,105 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           return jsonResponse(errorResponse.statusCode, errorResponse.body);
         }
         
-        const fullContext = { ...appointmentContext, patientId };
+        const fullContext = { ...appointmentContext, clientId };
         logger.info('Processing appointment cancellation', fullContext);
         
-        // First get the appointment to verify it exists and belongs to the patient
-        const dbStart = Date.now();
-        const result = await doc.send(new GetCommand({ 
-          TableName: getTableName('appointments'), 
-          Key: { appointmentId } 
-        }));
-        logger.logDatabaseOperation('get', getTableName('appointments'), true, Date.now() - dbStart, appointmentContext);
-        
-        if (!result.Item) {
-          logger.warn('Appointment not found for cancellation', fullContext);
-          monitor.end(false);
-          const errorResponse = errorHandler.handleNotFoundError(
-            'Appointment', 
-            appointmentId, 
+        try {
+          const appointmentService = await getAppointmentService();
+          const clientId_num = parseInt(clientId, 10);
+          
+          // Get appointment to verify ownership
+          const existing = await appointmentService.getAppointmentById(appointmentId);
+          if (!existing) {
+            logger.warn('Appointment not found for cancellation', fullContext);
+            monitor.end(false);
+            const errorResponse = errorHandler.handleNotFoundError(
+              'Appointment', 
+              appointmentId.toString(), 
+              requestId,
+              {
+                operation: 'cancel_appointment',
+                ...fullContext
+              }
+            );
+            return jsonResponse(errorResponse.statusCode, errorResponse.body);
+          }
+          
+          if (existing.clientId !== clientId_num) {
+            logger.warn('Unauthorized cancellation attempt', { ...fullContext, actualClientId: existing.clientId });
+            monitor.end(false);
+            return jsonResponse(403, JSON.stringify({
+              success: false,
+              error: {
+                code: ErrorType.AUTHORIZATION_ERROR,
+                message: 'You can only cancel your own appointments'
+              },
+              requestId,
+              timestamp: new Date().toISOString()
+            }));
+          }
+          
+          if (existing.status === 'cancelled') {
+            logger.warn('Attempt to cancel already cancelled appointment', fullContext);
+            monitor.end(false);
+            const errorResponse = errorHandler.handleValidationError(
+              ['Appointment is already cancelled'], 
+              requestId,
+              {
+                operation: 'cancel_appointment',
+                ...fullContext
+              }
+            );
+            return jsonResponse(errorResponse.statusCode, errorResponse.body);
+          }
+          
+          if (existing.status === 'completed') {
+            logger.warn('Attempt to cancel completed appointment', fullContext);
+            monitor.end(false);
+            const errorResponse = errorHandler.handleValidationError(
+              ['Cannot cancel a completed appointment'], 
+              requestId,
+              {
+                operation: 'cancel_appointment',
+                ...fullContext
+              }
+            );
+            return jsonResponse(errorResponse.statusCode, errorResponse.body);
+          }
+          
+          const cancelled = await appointmentService.cancelAppointment(appointmentId, {
+            cancelledBy: clientId_num,
+            cancellationReason: event.body ? JSON.parse(event.body).cancellationReason : undefined,
+          });
+          
+          logger.logBusinessLogic('appointment_cancellation', true, { cancelledBy: clientId }, fullContext);
+          monitor.end(true);
+          
+          const responseAppointment = DataTransformationService.transformAppointmentResponse(cancelled);
+          const successResponse = errorHandler.formatSuccessResponse(
+            responseAppointment,
             requestId,
-            {
-              operation: 'cancel_appointment',
-              ...fullContext
-            }
+            "Appointment cancelled successfully"
           );
-          return jsonResponse(errorResponse.statusCode, errorResponse.body);
-        }
-        
-        const appointment = result.Item as Appointment;
-        if (appointment.patientId !== patientId) {
-          logger.warn('Unauthorized cancellation attempt', { ...fullContext, actualPatientId: appointment.patientId });
-          monitor.end(false);
+          
+          return jsonResponse(successResponse.statusCode, successResponse.body);
+        } catch (error) {
+          logger.error('Failed to cancel appointment', {
+            ...fullContext,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          
           const errorResponse = errorHandler.handleInternalError(
             requestId,
-            new Error("You can only cancel your own appointments"),
-            {
-              operation: 'cancel_appointment',
-              errorType: ErrorType.AUTHORIZATION_ERROR,
-              ...fullContext
-            }
-          );
-          return jsonResponse(403, JSON.stringify({
-            success: false,
-            error: {
-              code: ErrorType.AUTHORIZATION_ERROR,
-              message: 'You can only cancel your own appointments'
-            },
-            requestId,
-            timestamp: new Date().toISOString()
-          }));
-        }
-        
-        if (appointment.appointmentStatus === 'cancelled') {
-          logger.warn('Attempt to cancel already cancelled appointment', fullContext);
-          monitor.end(false);
-          const errorResponse = errorHandler.handleValidationError(
-            ['Appointment is already cancelled'], 
-            requestId,
+            error instanceof Error ? error : new Error(String(error)),
             {
               operation: 'cancel_appointment',
               ...fullContext
             }
           );
+          
           return jsonResponse(errorResponse.statusCode, errorResponse.body);
         }
-        
-        if (appointment.appointmentStatus === 'completed') {
-          logger.warn('Attempt to cancel completed appointment', fullContext);
-          monitor.end(false);
-          const errorResponse = errorHandler.handleValidationError(
-            ['Cannot cancel a completed appointment'], 
-            requestId,
-            {
-              operation: 'cancel_appointment',
-              ...fullContext
-            }
-          );
-          return jsonResponse(errorResponse.statusCode, errorResponse.body);
-        }
-        
-        // Update appointment status to cancelled instead of deleting
-        const now = new Date().toISOString();
-        const updateStart = Date.now();
-        const updateResult = await doc.send(new UpdateCommand({
-          TableName: getTableName('appointments'),
-          Key: { appointmentId },
-          UpdateExpression: "SET appointmentStatus = :status, cancelledAt = :cancelledAt, cancelledBy = :cancelledBy, updatedAt = :updatedAt",
-          ExpressionAttributeValues: {
-            ":status": "cancelled",
-            ":cancelledAt": now,
-            ":cancelledBy": patientId,
-            ":updatedAt": now
-          },
-          ReturnValues: "ALL_NEW"
-        }));
-        logger.logDatabaseOperation('update', getTableName('appointments'), true, Date.now() - updateStart, fullContext);
-        
-        logger.logBusinessLogic('appointment_cancellation', true, { cancelledBy: patientId }, fullContext);
-        monitor.end(true);
-        
-        const successResponse = errorHandler.formatSuccessResponse(
-          updateResult.Attributes,
-          requestId,
-          "Appointment cancelled successfully"
-        );
-        
-        return jsonResponse(successResponse.statusCode, successResponse.body);
       }
     }
 

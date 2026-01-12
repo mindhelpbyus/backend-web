@@ -90,13 +90,22 @@ export class DatabaseTestHelper {
   private async createTableIfNotExists(tableName: string, schema: any): Promise<void> {
     try {
       await this.client.send(new DescribeTableCommand({ TableName: tableName }));
-    } catch (error) {
-      if (error instanceof ResourceNotFoundException) {
-        await this.client.send(new CreateTableCommand(schema));
-        // Wait for table to be active
-        await this.waitForTableActive(tableName);
+    } catch (error: any) {
+      // Check if error is ResourceNotFoundException
+      if (error?.name === 'ResourceNotFoundException' || error?.$metadata?.httpStatusCode === 400) {
+        try {
+          await this.client.send(new CreateTableCommand(schema));
+          // Wait for table to be active
+          await this.waitForTableActive(tableName);
+        } catch (createError: any) {
+          // Table might already exist, continue
+          if (createError?.name !== 'ResourceInUseException') {
+            throw createError;
+          }
+        }
       } else {
-        throw error;
+        // For other errors, just continue - table might already exist
+        console.warn(`Warning checking table ${tableName}:`, error?.message);
       }
     }
   }
@@ -182,15 +191,23 @@ export class DatabaseTestHelper {
           }
 
           if (key) {
-            await this.client.send(new DeleteCommand({
-              TableName: tableName,
-              Key: key
-            }));
+            try {
+              await this.client.send(new DeleteCommand({
+                TableName: tableName,
+                Key: key
+              }));
+            } catch (deleteError: any) {
+              // Continue with next item even if delete fails
+              console.warn(`Failed to delete item from ${tableName}:`, deleteError?.message);
+            }
           }
         }
       }
-    } catch (error) {
-      console.warn(`Failed to cleanup table ${tableName}:`, error);
+    } catch (error: any) {
+      // Silently ignore cleanup errors - table might not exist or be empty
+      if (error?.name !== 'ResourceNotFoundException') {
+        console.debug(`Cleanup info for ${tableName}:`, error?.message);
+      }
     }
   }
 

@@ -25,6 +25,7 @@ Globals:
         REGION: !Ref AWS::Region
         LOG_LEVEL: !If [IsLocal, debug, info]
         DYNAMODB_ENDPOINT: !If [IsLocal, !Ref DynamoDBEndpoint, !Ref AWS::NoValue]
+        DATABASE_URL: "postgresql://postgres:password@host.docker.internal:5432/telehealth_db"
         # Unified table names with environment prefix
         DOCTORS_TABLE: !Sub "${Environment}-doctors"
         PATIENTS_TABLE: !Sub "${Environment}-patients"
@@ -60,18 +61,49 @@ Resources:
       EndpointConfiguration:
         Type: REGIONAL
 
-  # Doctor Basic Info Lambda Function
-  DoctorBasicInfoFunction:
+  # Therapist Profile Lambda Function (formerly Doctor Basic Info)
+  TherapistProfileFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub "${Environment}-doctor-basic-info"
-      CodeUri: src/lambdas/doctor-basic-info/dist/
+      FunctionName: !Sub "${Environment}-therapist-profile"
+      CodeUri: src/lambdas/therapist-basic-info/dist/
       Handler: handler.handler
-      Description: Handles doctor basic information CRUD operations
+      Description: Handles therapist profile information CRUD operations
       Environment:
         Variables:
-          SERVICE_NAME: doctor-basic-info
+          SERVICE_NAME: therapist-profile
       Events:
+        GetTherapists:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /therapists
+            Method: GET
+        CreateTherapist:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /therapists
+            Method: POST
+        GetTherapistById:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /therapists/{therapistId}
+            Method: GET
+        UpdateTherapist:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /therapists/{therapistId}
+            Method: PUT
+        DeleteTherapist:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /therapists/{therapistId}
+            Method: DELETE
+        # Legacy endpoints for backward compatibility
         GetDoctors:
           Type: Api
           Properties:
@@ -103,49 +135,86 @@ Resources:
             Path: /doctors/basic/{doctorId}
             Method: DELETE
 
-  # Doctor Profile Lambda Function
-  DoctorProfileFunction:
+  # Therapist Extended Profile Lambda Function (formerly Doctor Profile)
+  TherapistExtendedProfileFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub "${Environment}-doctor-profile"
-      CodeUri: src/lambdas/doctor-profile/dist/
+      FunctionName: !Sub "${Environment}-therapist-extended-profile"
+      CodeUri: src/lambdas/therapist-profile/dist/
       Handler: handler.handler
-      Description: Handles doctor profile management and reviews
+      Description: Handles therapist extended profile management and reviews
       Environment:
         Variables:
-          SERVICE_NAME: doctor-profile
+          SERVICE_NAME: therapist-extended-profile
       Events:
         GetProfile:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /doctors/{doctorId}/profile
+            Path: /therapists/{therapistId}/profile
             Method: GET
         CreateProfile:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /doctors/{doctorId}/profile
+            Path: /therapists/{therapistId}/profile
             Method: POST
         UpdateProfile:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /doctors/{doctorId}/profile
+            Path: /therapists/{therapistId}/profile
             Method: PUT
         DeleteProfile:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /doctors/{doctorId}/profile
+            Path: /therapists/{therapistId}/profile
             Method: DELETE
         GetReviews:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /doctors/{doctorId}/profile/reviews
+            Path: /therapists/{therapistId}/profile/reviews
             Method: GET
         AddReview:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /therapists/{therapistId}/profile/reviews
+            Method: POST
+        # Legacy endpoints for backward compatibility
+        LegacyGetProfile:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/profile
+            Method: GET
+        LegacyCreateProfile:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/profile
+            Method: POST
+        LegacyUpdateProfile:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/profile
+            Method: PUT
+        LegacyDeleteProfile:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/profile
+            Method: DELETE
+        LegacyGetReviews:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /doctors/{doctorId}/profile/reviews
+            Method: GET
+        LegacyAddReview:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
@@ -229,85 +298,85 @@ Resources:
             Method: DELETE
 
   # Doctor Availability Lambda Function
-  DoctorAvailabilityFunction:
+  TherapistAvailabilityFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub "${Environment}-doctor-availability"
-      CodeUri: src/lambdas/doctor-availability/dist/
+      FunctionName: !Sub "${Environment}-therapist-availability"
+      CodeUri: src/lambdas/therapist-availability/dist/
       Handler: handler.handler
-      Description: Manages doctor availability schedules and time slots
+      Description: Manages therapist availability schedules and time slots
       Environment:
         Variables:
-          SERVICE_NAME: doctor-availability
+          SERVICE_NAME: therapist-availability
       Events:
         # Main availability endpoints (matches CDK configuration)
         CreateAvailability:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /doctors/availability
+            Path: /therapists/availability
             Method: POST
-        GetAvailabilityByDoctorId:
+        GetAvailabilityByTherapistId:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /doctors/availability/{doctorId}
+            Path: /therapists/availability/{therapistId}
             Method: GET
-        UpdateAvailabilityByDoctorId:
+        UpdateAvailabilityByTherapistId:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /doctors/availability/{doctorId}
+            Path: /therapists/availability/{therapistId}
             Method: PUT
         GetAvailabilitySlots:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /doctors/availability/{doctorId}/slots
+            Path: /therapists/availability/{therapistId}/slots
             Method: GET
         GenerateAvailabilitySlots:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /doctors/availability/{doctorId}/generate-slots
+            Path: /therapists/availability/{therapistId}/generate-slots
             Method: POST
         # Legacy endpoints for backward compatibility
         GetAvailability:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /doctors/{doctorId}/availability
+            Path: /therapists/{therapistId}/availability
             Method: GET
         SetAvailability:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /doctors/{doctorId}/availability
+            Path: /therapists/{therapistId}/availability
             Method: POST
         UpdateAvailability:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /doctors/{doctorId}/availability/{availabilityId}
+            Path: /therapists/{therapistId}/availability/{availabilityId}
             Method: PUT
         DeleteAvailability:
           Type: Api
           Properties:
             RestApiId: !Ref TelehealthApi
-            Path: /doctors/{doctorId}/availability/{availabilityId}
+            Path: /therapists/{therapistId}/availability/{availabilityId}
             Method: DELETE
 
   # Doctor Aggregation Lambda Function
-  DoctorAggregationFunction:
+  TherapistAggregationFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub "${Environment}-doctor-aggregation"
-      CodeUri: src/lambdas/doctor-aggregation/dist/
+      FunctionName: !Sub "${Environment}-therapist-aggregation"
+      CodeUri: src/lambdas/therapist-aggregation/dist/
       Handler: handler.handler
-      Description: Provides aggregated doctor data from multiple services
+      Description: Provides aggregated therapist data from multiple services
       Environment:
         Variables:
-          SERVICE_NAME: doctor-aggregation
+          SERVICE_NAME: therapist-aggregation
       Events:
         GetCompleteProfile:
           Type: Api
@@ -550,14 +619,14 @@ Outputs:
     Export:
       Name: !Sub "${Environment}-consultation-services-arn"
   
-  DoctorAvailabilityFunctionArn:
-    Description: "Doctor Availability Lambda Function ARN"
-    Value: !GetAtt DoctorAvailabilityFunction.Arn
+  TherapistAvailabilityFunctionArn:
+    Description: "Therapist Availability Lambda Function ARN"
+    Value: !GetAtt TherapistAvailabilityFunction.Arn
     Export:
-      Name: !Sub "${Environment}-doctor-availability-arn"
+      Name: !Sub "${Environment}-therapist-availability-arn"
   
-  DoctorAggregationFunctionArn:
-    Description: "Doctor Aggregation Lambda Function ARN"
-    Value: !GetAtt DoctorAggregationFunction.Arn
+  TherapistAggregationFunctionArn:
+    Description: "Therapist Aggregation Lambda Function ARN"
+    Value: !GetAtt TherapistAggregationFunction.Arn
     Export:
-      Name: !Sub "${Environment}-doctor-aggregation-arn"
+      Name: !Sub "${Environment}-therapist-aggregation-arn"
