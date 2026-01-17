@@ -1,8 +1,8 @@
 /******/ (() => { // webpackBootstrap
 /******/ 	var __webpack_modules__ = ({
 
-/***/ 0:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 0
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -68,10 +68,10 @@ const resolveRegionConfig = (input) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 100:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 100
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -105,10 +105,45 @@ const loadConfigsForDefaultMode = (mode) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 156:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 150
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   A: () => (/* binding */ LazyJsonString)
+/* harmony export */ });
+const LazyJsonString = function LazyJsonString(val) {
+    const str = Object.assign(new String(val), {
+        deserializeJSON() {
+            return JSON.parse(String(val));
+        },
+        toString() {
+            return String(val);
+        },
+        toJSON() {
+            return String(val);
+        },
+    });
+    return str;
+};
+LazyJsonString.from = (object) => {
+    if (object && typeof object === "object" && (object instanceof LazyJsonString || "deserializeJSON" in object)) {
+        return object;
+    }
+    else if (typeof object === "string" || Object.getPrototypeOf(object) === String.prototype) {
+        return LazyJsonString(String(object));
+    }
+    return LazyJsonString(JSON.stringify(object));
+};
+LazyJsonString.fromObject = LazyJsonString.from;
+
+
+/***/ },
+
+/***/ 156
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -134,18 +169,18 @@ class HttpResponse {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 181:
-/***/ ((module) => {
+/***/ 181
+(module) {
 
 "use strict";
 module.exports = require("buffer");
 
-/***/ }),
+/***/ },
 
-/***/ 242:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 242
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -201,10 +236,10 @@ const collectBody = async (streamBody = new Uint8Array(), context) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 243:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 243
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -262,80 +297,52 @@ class EndpointCache {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 290:
-/***/ ((module) => {
+/***/ 269
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   F: () => (/* binding */ UnionSerde)
+/* harmony export */ });
+class UnionSerde {
+    from;
+    to;
+    keys;
+    constructor(from, to) {
+        this.from = from;
+        this.to = to;
+        this.keys = new Set(Object.keys(this.from).filter((k) => k !== "__type"));
+    }
+    mark(key) {
+        this.keys.delete(key);
+    }
+    hasUnknown() {
+        return this.keys.size === 1 && Object.keys(this.to).length === 0;
+    }
+    writeUnknown() {
+        if (this.hasUnknown()) {
+            const k = this.keys.values().next().value;
+            const v = this.from[k];
+            this.to.$unknown = [k, v];
+        }
+    }
+}
+
+
+/***/ },
+
+/***/ 290
+(module) {
 
 "use strict";
 module.exports = require("async_hooks");
 
-/***/ }),
+/***/ },
 
-/***/ 309:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  Y7: () => (/* reexport */ getLoggerPlugin)
-});
-
-// UNUSED EXPORTS: loggerMiddleware, loggerMiddlewareOptions
-
-;// ../../../node_modules/@aws-sdk/middleware-logger/dist-es/loggerMiddleware.js
-const loggerMiddleware = () => (next, context) => async (args) => {
-    try {
-        const response = await next(args);
-        const { clientName, commandName, logger, dynamoDbDocumentClientOptions = {} } = context;
-        const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
-        const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
-        const { $metadata, ...outputWithoutMetadata } = response.output;
-        logger?.info?.({
-            clientName,
-            commandName,
-            input: inputFilterSensitiveLog(args.input),
-            output: outputFilterSensitiveLog(outputWithoutMetadata),
-            metadata: $metadata,
-        });
-        return response;
-    }
-    catch (error) {
-        const { clientName, commandName, logger, dynamoDbDocumentClientOptions = {} } = context;
-        const { overrideInputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
-        const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        logger?.error?.({
-            clientName,
-            commandName,
-            input: inputFilterSensitiveLog(args.input),
-            error,
-            metadata: error.$metadata,
-        });
-        throw error;
-    }
-};
-const loggerMiddlewareOptions = {
-    name: "loggerMiddleware",
-    tags: ["LOGGER"],
-    step: "initialize",
-    override: true,
-};
-const getLoggerPlugin = (options) => ({
-    applyToStack: (clientStack) => {
-        clientStack.add(loggerMiddleware(), loggerMiddlewareOptions);
-    },
-});
-
-;// ../../../node_modules/@aws-sdk/middleware-logger/dist-es/index.js
-
-
-
-/***/ }),
-
-/***/ 356:
-/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+/***/ 356
+(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
 
@@ -615,10 +622,151 @@ class DoctorToTherapistTransformer {
 exports.DoctorToTherapistTransformer = DoctorToTherapistTransformer;
 
 
-/***/ }),
+/***/ },
 
-/***/ 596:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 565
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   t: () => (/* binding */ HttpProtocol)
+/* harmony export */ });
+/* harmony import */ var _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(3680);
+/* harmony import */ var _smithy_core_schema__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(5711);
+/* harmony import */ var _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(4274);
+/* harmony import */ var _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(156);
+/* harmony import */ var _SerdeContext__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(7957);
+
+
+
+class HttpProtocol extends _SerdeContext__WEBPACK_IMPORTED_MODULE_4__/* .SerdeContext */ .f {
+    options;
+    constructor(options) {
+        super();
+        this.options = options;
+    }
+    getRequestType() {
+        return _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_2__/* .HttpRequest */ .K;
+    }
+    getResponseType() {
+        return _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_3__/* .HttpResponse */ .c;
+    }
+    setSerdeContext(serdeContext) {
+        this.serdeContext = serdeContext;
+        this.serializer.setSerdeContext(serdeContext);
+        this.deserializer.setSerdeContext(serdeContext);
+        if (this.getPayloadCodec()) {
+            this.getPayloadCodec().setSerdeContext(serdeContext);
+        }
+    }
+    updateServiceEndpoint(request, endpoint) {
+        if ("url" in endpoint) {
+            request.protocol = endpoint.url.protocol;
+            request.hostname = endpoint.url.hostname;
+            request.port = endpoint.url.port ? Number(endpoint.url.port) : undefined;
+            request.path = endpoint.url.pathname;
+            request.fragment = endpoint.url.hash || void 0;
+            request.username = endpoint.url.username || void 0;
+            request.password = endpoint.url.password || void 0;
+            if (!request.query) {
+                request.query = {};
+            }
+            for (const [k, v] of endpoint.url.searchParams.entries()) {
+                request.query[k] = v;
+            }
+            return request;
+        }
+        else {
+            request.protocol = endpoint.protocol;
+            request.hostname = endpoint.hostname;
+            request.port = endpoint.port ? Number(endpoint.port) : undefined;
+            request.path = endpoint.path;
+            request.query = {
+                ...endpoint.query,
+            };
+            return request;
+        }
+    }
+    setHostPrefix(request, operationSchema, input) {
+        if (this.serdeContext?.disableHostPrefix) {
+            return;
+        }
+        const inputNs = _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__/* .NormalizedSchema */ .l.of(operationSchema.input);
+        const opTraits = (0,_smithy_core_schema__WEBPACK_IMPORTED_MODULE_1__/* .translateTraits */ .c)(operationSchema.traits ?? {});
+        if (opTraits.endpoint) {
+            let hostPrefix = opTraits.endpoint?.[0];
+            if (typeof hostPrefix === "string") {
+                const hostLabelInputs = [...inputNs.structIterator()].filter(([, member]) => member.getMergedTraits().hostLabel);
+                for (const [name] of hostLabelInputs) {
+                    const replacement = input[name];
+                    if (typeof replacement !== "string") {
+                        throw new Error(`@smithy/core/schema - ${name} in input must be a string as hostLabel.`);
+                    }
+                    hostPrefix = hostPrefix.replace(`{${name}}`, replacement);
+                }
+                request.hostname = hostPrefix + request.hostname;
+            }
+        }
+    }
+    deserializeMetadata(output) {
+        return {
+            httpStatusCode: output.statusCode,
+            requestId: output.headers["x-amzn-requestid"] ?? output.headers["x-amzn-request-id"] ?? output.headers["x-amz-request-id"],
+            extendedRequestId: output.headers["x-amz-id-2"],
+            cfId: output.headers["x-amz-cf-id"],
+        };
+    }
+    async serializeEventStream({ eventStream, requestSchema, initialRequest, }) {
+        const eventStreamSerde = await this.loadEventStreamCapability();
+        return eventStreamSerde.serializeEventStream({
+            eventStream,
+            requestSchema,
+            initialRequest,
+        });
+    }
+    async deserializeEventStream({ response, responseSchema, initialResponseContainer, }) {
+        const eventStreamSerde = await this.loadEventStreamCapability();
+        return eventStreamSerde.deserializeEventStream({
+            response,
+            responseSchema,
+            initialResponseContainer,
+        });
+    }
+    async loadEventStreamCapability() {
+        const { EventStreamSerde } = await __webpack_require__.e(/* import() */ 701).then(__webpack_require__.bind(__webpack_require__, 2701));
+        return new EventStreamSerde({
+            marshaller: this.getEventStreamMarshaller(),
+            serializer: this.serializer,
+            deserializer: this.deserializer,
+            serdeContext: this.serdeContext,
+            defaultContentType: this.getDefaultContentType(),
+        });
+    }
+    getDefaultContentType() {
+        throw new Error(`@smithy/core/protocols - ${this.constructor.name} getDefaultContentType() implementation missing.`);
+    }
+    async deserializeHttpMessage(schema, context, response, arg4, arg5) {
+        void schema;
+        void context;
+        void response;
+        void arg4;
+        void arg5;
+        return [];
+    }
+    getEventStreamMarshaller() {
+        const context = this.serdeContext;
+        if (!context.eventStreamMarshaller) {
+            throw new Error("@smithy/core - HttpProtocol: eventStreamMarshaller missing in serdeContext.");
+        }
+        return context.eventStreamMarshaller;
+    }
+}
+
+
+/***/ },
+
+/***/ 596
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -683,10 +831,149 @@ async function collectReadableStream(stream) {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 677:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 669
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   M: () => (/* binding */ RpcProtocol)
+/* harmony export */ });
+/* harmony import */ var _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(3680);
+/* harmony import */ var _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(4274);
+/* harmony import */ var _collect_stream_body__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(242);
+/* harmony import */ var _HttpProtocol__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(565);
+
+
+
+
+class RpcProtocol extends _HttpProtocol__WEBPACK_IMPORTED_MODULE_3__/* .HttpProtocol */ .t {
+    async serializeRequest(operationSchema, input, context) {
+        const serializer = this.serializer;
+        const query = {};
+        const headers = {};
+        const endpoint = await context.endpoint();
+        const ns = _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__/* .NormalizedSchema */ .l.of(operationSchema?.input);
+        const schema = ns.getSchema();
+        let payload;
+        const request = new _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_1__/* .HttpRequest */ .K({
+            protocol: "",
+            hostname: "",
+            port: undefined,
+            path: "/",
+            fragment: undefined,
+            query: query,
+            headers: headers,
+            body: undefined,
+        });
+        if (endpoint) {
+            this.updateServiceEndpoint(request, endpoint);
+            this.setHostPrefix(request, operationSchema, input);
+        }
+        const _input = {
+            ...input,
+        };
+        if (input) {
+            const eventStreamMember = ns.getEventStreamMember();
+            if (eventStreamMember) {
+                if (_input[eventStreamMember]) {
+                    const initialRequest = {};
+                    for (const [memberName, memberSchema] of ns.structIterator()) {
+                        if (memberName !== eventStreamMember && _input[memberName]) {
+                            serializer.write(memberSchema, _input[memberName]);
+                            initialRequest[memberName] = serializer.flush();
+                        }
+                    }
+                    payload = await this.serializeEventStream({
+                        eventStream: _input[eventStreamMember],
+                        requestSchema: ns,
+                        initialRequest,
+                    });
+                }
+            }
+            else {
+                serializer.write(schema, _input);
+                payload = serializer.flush();
+            }
+        }
+        request.headers = headers;
+        request.query = query;
+        request.body = payload;
+        request.method = "POST";
+        return request;
+    }
+    async deserializeResponse(operationSchema, context, response) {
+        const deserializer = this.deserializer;
+        const ns = _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__/* .NormalizedSchema */ .l.of(operationSchema.output);
+        const dataObject = {};
+        if (response.statusCode >= 300) {
+            const bytes = await (0,_collect_stream_body__WEBPACK_IMPORTED_MODULE_2__/* .collectBody */ .P)(response.body, context);
+            if (bytes.byteLength > 0) {
+                Object.assign(dataObject, await deserializer.read(15, bytes));
+            }
+            await this.handleError(operationSchema, context, response, dataObject, this.deserializeMetadata(response));
+            throw new Error("@smithy/core/protocols - RPC Protocol error handler failed to throw.");
+        }
+        for (const header in response.headers) {
+            const value = response.headers[header];
+            delete response.headers[header];
+            response.headers[header.toLowerCase()] = value;
+        }
+        const eventStreamMember = ns.getEventStreamMember();
+        if (eventStreamMember) {
+            dataObject[eventStreamMember] = await this.deserializeEventStream({
+                response,
+                responseSchema: ns,
+                initialResponseContainer: dataObject,
+            });
+        }
+        else {
+            const bytes = await (0,_collect_stream_body__WEBPACK_IMPORTED_MODULE_2__/* .collectBody */ .P)(response.body, context);
+            if (bytes.byteLength > 0) {
+                Object.assign(dataObject, await deserializer.read(ns, bytes));
+            }
+        }
+        dataObject.$metadata = this.deserializeMetadata(response);
+        return dataObject;
+    }
+}
+
+
+/***/ },
+
+/***/ 671
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   V: () => (/* binding */ determineTimestampFormat)
+/* harmony export */ });
+function determineTimestampFormat(ns, settings) {
+    if (settings.timestampFormat.useTrait) {
+        if (ns.isTimestampSchema() &&
+            (ns.getSchema() === 5 ||
+                ns.getSchema() === 6 ||
+                ns.getSchema() === 7)) {
+            return ns.getSchema();
+        }
+    }
+    const { httpLabel, httpPrefixHeaders, httpHeader, httpQuery } = ns.getMergedTraits();
+    const bindingFormat = settings.httpBindings
+        ? typeof httpPrefixHeaders === "string" || Boolean(httpHeader)
+            ? 6
+            : Boolean(httpQuery) || Boolean(httpLabel)
+                ? 5
+                : undefined
+        : undefined;
+    return bindingFormat ?? settings.timestampFormat.default;
+}
+
+
+/***/ },
+
+/***/ 677
+(module, __unused_webpack_exports, __webpack_require__) {
 
 "use strict";
 var eu=Object.create;var Nr=Object.defineProperty;var tu=Object.getOwnPropertyDescriptor;var ru=Object.getOwnPropertyNames;var nu=Object.getPrototypeOf,iu=Object.prototype.hasOwnProperty;var Z=(e,t)=>()=>(t||e((t={exports:{}}).exports,t),t.exports),Ut=(e,t)=>{for(var r in t)Nr(e,r,{get:t[r],enumerable:!0})},ho=(e,t,r,n)=>{if(t&&typeof t=="object"||typeof t=="function")for(let i of ru(t))!iu.call(e,i)&&i!==r&&Nr(e,i,{get:()=>t[i],enumerable:!(n=tu(t,i))||n.enumerable});return e};var k=(e,t,r)=>(r=e!=null?eu(nu(e)):{},ho(t||!e||!e.__esModule?Nr(r,"default",{value:e,enumerable:!0}):r,e)),ou=e=>ho(Nr({},"__esModule",{value:!0}),e);var jo=Z((pf,Zn)=>{"use strict";var v=Zn.exports;Zn.exports.default=v;var D="\x1B[",Ht="\x1B]",ft="\x07",Jr=";",qo=process.env.TERM_PROGRAM==="Apple_Terminal";v.cursorTo=(e,t)=>{if(typeof e!="number")throw new TypeError("The `x` argument is required");return typeof t!="number"?D+(e+1)+"G":D+(t+1)+";"+(e+1)+"H"};v.cursorMove=(e,t)=>{if(typeof e!="number")throw new TypeError("The `x` argument is required");let r="";return e<0?r+=D+-e+"D":e>0&&(r+=D+e+"C"),t<0?r+=D+-t+"A":t>0&&(r+=D+t+"B"),r};v.cursorUp=(e=1)=>D+e+"A";v.cursorDown=(e=1)=>D+e+"B";v.cursorForward=(e=1)=>D+e+"C";v.cursorBackward=(e=1)=>D+e+"D";v.cursorLeft=D+"G";v.cursorSavePosition=qo?"\x1B7":D+"s";v.cursorRestorePosition=qo?"\x1B8":D+"u";v.cursorGetPosition=D+"6n";v.cursorNextLine=D+"E";v.cursorPrevLine=D+"F";v.cursorHide=D+"?25l";v.cursorShow=D+"?25h";v.eraseLines=e=>{let t="";for(let r=0;r<e;r++)t+=v.eraseLine+(r<e-1?v.cursorUp():"");return e&&(t+=v.cursorLeft),t};v.eraseEndLine=D+"K";v.eraseStartLine=D+"1K";v.eraseLine=D+"2K";v.eraseDown=D+"J";v.eraseUp=D+"1J";v.eraseScreen=D+"2J";v.scrollUp=D+"S";v.scrollDown=D+"T";v.clearScreen="\x1Bc";v.clearTerminal=process.platform==="win32"?`${v.eraseScreen}${D}0f`:`${v.eraseScreen}${D}3J${D}H`;v.beep=ft;v.link=(e,t)=>[Ht,"8",Jr,Jr,t,ft,e,Ht,"8",Jr,Jr,ft].join("");v.image=(e,t={})=>{let r=`${Ht}1337;File=inline=1`;return t.width&&(r+=`;width=${t.width}`),t.height&&(r+=`;height=${t.height}`),t.preserveAspectRatio===!1&&(r+=";preserveAspectRatio=0"),r+":"+e.toString("base64")+ft};v.iTerm={setCwd:(e=process.cwd())=>`${Ht}50;CurrentDir=${e}${ft}`,annotation:(e,t={})=>{let r=`${Ht}1337;`,n=typeof t.x<"u",i=typeof t.y<"u";if((n||i)&&!(n&&i&&typeof t.length<"u"))throw new Error("`x`, `y` and `length` must be defined when `x` or `y` is defined");return e=e.replace(/\|/g,""),r+=t.isHidden?"AddHiddenAnnotation=":"AddAnnotation=",t.length>0?r+=(n?[e,t.length,t.x,t.y]:[t.length,e]).join("|"):r+=e,r+ft}}});var Xn=Z((df,Vo)=>{"use strict";Vo.exports=(e,t=process.argv)=>{let r=e.startsWith("-")?"":e.length===1?"-":"--",n=t.indexOf(r+e),i=t.indexOf("--");return n!==-1&&(i===-1||n<i)}});var Go=Z((mf,Uo)=>{"use strict";var Gu=__webpack_require__(857),Bo=__webpack_require__(2018),de=Xn(),{env:Q}=process,Qe;de("no-color")||de("no-colors")||de("color=false")||de("color=never")?Qe=0:(de("color")||de("colors")||de("color=true")||de("color=always"))&&(Qe=1);"FORCE_COLOR"in Q&&(Q.FORCE_COLOR==="true"?Qe=1:Q.FORCE_COLOR==="false"?Qe=0:Qe=Q.FORCE_COLOR.length===0?1:Math.min(parseInt(Q.FORCE_COLOR,10),3));function ei(e){return e===0?!1:{level:e,hasBasic:!0,has256:e>=2,has16m:e>=3}}function ti(e,t){if(Qe===0)return 0;if(de("color=16m")||de("color=full")||de("color=truecolor"))return 3;if(de("color=256"))return 2;if(e&&!t&&Qe===void 0)return 0;let r=Qe||0;if(Q.TERM==="dumb")return r;if(process.platform==="win32"){let n=Gu.release().split(".");return Number(n[0])>=10&&Number(n[2])>=10586?Number(n[2])>=14931?3:2:1}if("CI"in Q)return["TRAVIS","CIRCLECI","APPVEYOR","GITLAB_CI","GITHUB_ACTIONS","BUILDKITE"].some(n=>n in Q)||Q.CI_NAME==="codeship"?1:r;if("TEAMCITY_VERSION"in Q)return/^(9\.(0*[1-9]\d*)\.|\d{2,}\.)/.test(Q.TEAMCITY_VERSION)?1:0;if(Q.COLORTERM==="truecolor")return 3;if("TERM_PROGRAM"in Q){let n=parseInt((Q.TERM_PROGRAM_VERSION||"").split(".")[0],10);switch(Q.TERM_PROGRAM){case"iTerm.app":return n>=3?3:2;case"Apple_Terminal":return 2}}return/-256(color)?$/i.test(Q.TERM)?2:/^screen|^xterm|^vt100|^vt220|^rxvt|color|ansi|cygwin|linux/i.test(Q.TERM)||"COLORTERM"in Q?1:r}function Qu(e){let t=ti(e,e&&e.isTTY);return ei(t)}Uo.exports={supportsColor:Qu,stdout:ei(ti(!0,Bo.isatty(1))),stderr:ei(ti(!0,Bo.isatty(2)))}});var Wo=Z((ff,Jo)=>{"use strict";var Ju=Go(),gt=Xn();function Qo(e){if(/^\d{3,4}$/.test(e)){let r=/(\d{1,2})(\d{2})/.exec(e);return{major:0,minor:parseInt(r[1],10),patch:parseInt(r[2],10)}}let t=(e||"").split(".").map(r=>parseInt(r,10));return{major:t[0],minor:t[1],patch:t[2]}}function ri(e){let{env:t}=process;if("FORCE_HYPERLINK"in t)return!(t.FORCE_HYPERLINK.length>0&&parseInt(t.FORCE_HYPERLINK,10)===0);if(gt("no-hyperlink")||gt("no-hyperlinks")||gt("hyperlink=false")||gt("hyperlink=never"))return!1;if(gt("hyperlink=true")||gt("hyperlink=always")||"NETLIFY"in t)return!0;if(!Ju.supportsColor(e)||e&&!e.isTTY||process.platform==="win32"||"CI"in t||"TEAMCITY_VERSION"in t)return!1;if("TERM_PROGRAM"in t){let r=Qo(t.TERM_PROGRAM_VERSION);switch(t.TERM_PROGRAM){case"iTerm.app":return r.major===3?r.minor>=1:r.major>3;case"WezTerm":return r.major>=20200620;case"vscode":return r.major>1||r.major===1&&r.minor>=72}}if("VTE_VERSION"in t){if(t.VTE_VERSION==="0.50.0")return!1;let r=Qo(t.VTE_VERSION);return r.major>0||r.minor>=50}return!1}Jo.exports={supportsHyperlink:ri,stdout:ri(process.stdout),stderr:ri(process.stderr)}});var Ko=Z((gf,Kt)=>{"use strict";var Wu=jo(),ni=Wo(),Ho=(e,t,{target:r="stdout",...n}={})=>ni[r]?Wu.link(e,t):n.fallback===!1?e:typeof n.fallback=="function"?n.fallback(e,t):`${e} (\u200B${t}\u200B)`;Kt.exports=(e,t,r={})=>Ho(e,t,r);Kt.exports.stderr=(e,t,r={})=>Ho(e,t,{target:"stderr",...r});Kt.exports.isSupported=ni.stdout;Kt.exports.stderr.isSupported=ni.stderr});var oi=Z((Rf,Hu)=>{Hu.exports={name:"@prisma/engines-version",version:"5.22.0-44.605197351a3c8bdd595af2d2a9bc3025bca48ea2",main:"index.js",types:"index.d.ts",license:"Apache-2.0",author:"Tim Suchanek <suchanek@prisma.io>",prisma:{enginesVersion:"605197351a3c8bdd595af2d2a9bc3025bca48ea2"},repository:{type:"git",url:"https://github.com/prisma/engines-wrapper.git",directory:"packages/engines-version"},devDependencies:{"@types/node":"18.19.34",typescript:"4.9.5"},files:["index.js","index.d.ts"],scripts:{build:"tsc -d"}}});var si=Z(Wr=>{"use strict";Object.defineProperty(Wr,"__esModule",{value:!0});Wr.enginesVersion=void 0;Wr.enginesVersion=oi().prisma.enginesVersion});var Xo=Z((Gf,Yu)=>{Yu.exports={name:"dotenv",version:"16.0.3",description:"Loads environment variables from .env file",main:"lib/main.js",types:"lib/main.d.ts",exports:{".":{require:"./lib/main.js",types:"./lib/main.d.ts",default:"./lib/main.js"},"./config":"./config.js","./config.js":"./config.js","./lib/env-options":"./lib/env-options.js","./lib/env-options.js":"./lib/env-options.js","./lib/cli-options":"./lib/cli-options.js","./lib/cli-options.js":"./lib/cli-options.js","./package.json":"./package.json"},scripts:{"dts-check":"tsc --project tests/types/tsconfig.json",lint:"standard","lint-readme":"standard-markdown",pretest:"npm run lint && npm run dts-check",test:"tap tests/*.js --100 -Rspec",prerelease:"npm test",release:"standard-version"},repository:{type:"git",url:"git://github.com/motdotla/dotenv.git"},keywords:["dotenv","env",".env","environment","variables","config","settings"],readmeFilename:"README.md",license:"BSD-2-Clause",devDependencies:{"@types/node":"^17.0.9",decache:"^4.6.1",dtslint:"^3.7.0",sinon:"^12.0.1",standard:"^16.0.4","standard-markdown":"^7.1.0","standard-version":"^9.3.2",tap:"^15.1.6",tar:"^6.1.11",typescript:"^4.5.4"},engines:{node:">=12"}}});var ts=Z((Qf,Kr)=>{"use strict";var Zu=__webpack_require__(9896),es=__webpack_require__(6928),Xu=__webpack_require__(857),ec=Xo(),tc=ec.version,rc=/(?:^|^)\s*(?:export\s+)?([\w.-]+)(?:\s*=\s*?|:\s+?)(\s*'(?:\\'|[^'])*'|\s*"(?:\\"|[^"])*"|\s*`(?:\\`|[^`])*`|[^#\r\n]+)?\s*(?:#.*)?(?:$|$)/mg;function nc(e){let t={},r=e.toString();r=r.replace(/\r\n?/mg,`
@@ -844,10 +1131,10 @@ decimal.js/decimal.mjs:
 //# sourceMappingURL=library.js.map
 
 
-/***/ }),
+/***/ },
 
-/***/ 682:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 682
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -862,10 +1149,10 @@ function setCredentialFeature(credentials, feature, value) {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 749:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 749
+(module, __unused_webpack_exports, __webpack_require__) {
 
 /*global module*/
 var Buffer = (__webpack_require__(5719).Buffer);
@@ -948,7 +1235,12 @@ function jwsDecode(jwsSig, opts) {
 
 function VerifyStream(opts) {
   opts = opts || {};
-  var secretOrKey = opts.secret||opts.publicKey||opts.key;
+  var secretOrKey = opts.secret;
+  secretOrKey = secretOrKey == null ? opts.publicKey : secretOrKey;
+  secretOrKey = secretOrKey == null ? opts.key : secretOrKey;
+  if (/^hs/i.test(opts.algorithm) === true && secretOrKey == null) {
+    throw new TypeError('secret must be a string or buffer or a KeyObject')
+  }
   var secretStream = new DataStream(secretOrKey);
   this.readable = true;
   this.algorithm = opts.algorithm;
@@ -989,10 +1281,10 @@ VerifyStream.verify = jwsVerify;
 module.exports = VerifyStream;
 
 
-/***/ }),
+/***/ },
 
-/***/ 801:
-/***/ (function(module, exports, __webpack_require__) {
+/***/ 801
+(module, exports, __webpack_require__) {
 
 /* module decorator */ module = __webpack_require__.nmd(module);
 var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_DEFINE_RESULT__;/*
@@ -2377,18 +2669,271 @@ var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_
 }));
 
 
-/***/ }),
+/***/ },
 
-/***/ 857:
-/***/ ((module) => {
+/***/ 837
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  r: () => (/* binding */ getEndpointPlugin)
+});
+
+// UNUSED EXPORTS: endpointMiddlewareOptions
+
+;// ../../../node_modules/@smithy/middleware-serde/dist-es/serdePlugin.js
+
+
+const deserializerMiddlewareOption = {
+    name: "deserializerMiddleware",
+    step: "deserialize",
+    tags: ["DESERIALIZER"],
+    override: true,
+};
+const serializerMiddlewareOption = {
+    name: "serializerMiddleware",
+    step: "serialize",
+    tags: ["SERIALIZER"],
+    override: true,
+};
+function getSerdePlugin(config, serializer, deserializer) {
+    return {
+        applyToStack: (commandStack) => {
+            commandStack.add(deserializerMiddleware(config, deserializer), deserializerMiddlewareOption);
+            commandStack.add(serializerMiddleware(config, serializer), serializerMiddlewareOption);
+        },
+    };
+}
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/setFeature.js
+var setFeature = __webpack_require__(2269);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-middleware/dist-es/getSmithyContext.js
+var getSmithyContext = __webpack_require__(3606);
+;// ../../../node_modules/@smithy/middleware-endpoint/dist-es/service-customizations/s3.js
+const resolveParamsForS3 = async (endpointParams) => {
+    const bucket = endpointParams?.Bucket || "";
+    if (typeof endpointParams.Bucket === "string") {
+        endpointParams.Bucket = bucket.replace(/#/g, encodeURIComponent("#")).replace(/\?/g, encodeURIComponent("?"));
+    }
+    if (isArnBucketName(bucket)) {
+        if (endpointParams.ForcePathStyle === true) {
+            throw new Error("Path-style addressing cannot be used with ARN buckets");
+        }
+    }
+    else if (!isDnsCompatibleBucketName(bucket) ||
+        (bucket.indexOf(".") !== -1 && !String(endpointParams.Endpoint).startsWith("http:")) ||
+        bucket.toLowerCase() !== bucket ||
+        bucket.length < 3) {
+        endpointParams.ForcePathStyle = true;
+    }
+    if (endpointParams.DisableMultiRegionAccessPoints) {
+        endpointParams.disableMultiRegionAccessPoints = true;
+        endpointParams.DisableMRAP = true;
+    }
+    return endpointParams;
+};
+const DOMAIN_PATTERN = /^[a-z0-9][a-z0-9\.\-]{1,61}[a-z0-9]$/;
+const IP_ADDRESS_PATTERN = /(\d+\.){3}\d+/;
+const DOTS_PATTERN = /\.\./;
+const DOT_PATTERN = /\./;
+const S3_HOSTNAME_PATTERN = /^(.+\.)?s3(-fips)?(\.dualstack)?[.-]([a-z0-9-]+)\./;
+const isDnsCompatibleBucketName = (bucketName) => DOMAIN_PATTERN.test(bucketName) && !IP_ADDRESS_PATTERN.test(bucketName) && !DOTS_PATTERN.test(bucketName);
+const isArnBucketName = (bucketName) => {
+    const [arn, partition, service, , , bucket] = bucketName.split(":");
+    const isArn = arn === "arn" && bucketName.split(":").length >= 6;
+    const isValidArn = Boolean(isArn && partition && service && bucket);
+    if (isArn && !isValidArn) {
+        throw new Error(`Invalid ARN: ${bucketName} was an invalid ARN.`);
+    }
+    return isValidArn;
+};
+
+;// ../../../node_modules/@smithy/middleware-endpoint/dist-es/adaptors/createConfigValueProvider.js
+const createConfigValueProvider = (configKey, canonicalEndpointParamKey, config, isClientContextParam = false) => {
+    const configProvider = async () => {
+        let configValue;
+        if (isClientContextParam) {
+            const clientContextParams = config.clientContextParams;
+            const nestedValue = clientContextParams?.[configKey];
+            configValue = nestedValue ?? config[configKey] ?? config[canonicalEndpointParamKey];
+        }
+        else {
+            configValue = config[configKey] ?? config[canonicalEndpointParamKey];
+        }
+        if (typeof configValue === "function") {
+            return configValue();
+        }
+        return configValue;
+    };
+    if (configKey === "credentialScope" || canonicalEndpointParamKey === "CredentialScope") {
+        return async () => {
+            const credentials = typeof config.credentials === "function" ? await config.credentials() : config.credentials;
+            const configValue = credentials?.credentialScope ?? credentials?.CredentialScope;
+            return configValue;
+        };
+    }
+    if (configKey === "accountId" || canonicalEndpointParamKey === "AccountId") {
+        return async () => {
+            const credentials = typeof config.credentials === "function" ? await config.credentials() : config.credentials;
+            const configValue = credentials?.accountId ?? credentials?.AccountId;
+            return configValue;
+        };
+    }
+    if (configKey === "endpoint" || canonicalEndpointParamKey === "endpoint") {
+        return async () => {
+            if (config.isCustomEndpoint === false) {
+                return undefined;
+            }
+            const endpoint = await configProvider();
+            if (endpoint && typeof endpoint === "object") {
+                if ("url" in endpoint) {
+                    return endpoint.url.href;
+                }
+                if ("hostname" in endpoint) {
+                    const { protocol, hostname, port, path } = endpoint;
+                    return `${protocol}//${hostname}${port ? ":" + port : ""}${path}`;
+                }
+            }
+            return endpoint;
+        };
+    }
+    return configProvider;
+};
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-endpoint/dist-es/adaptors/getEndpointFromConfig.js + 1 modules
+var getEndpointFromConfig = __webpack_require__(5379);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-endpoint/dist-es/adaptors/toEndpointV1.js
+var toEndpointV1 = __webpack_require__(8200);
+;// ../../../node_modules/@smithy/middleware-endpoint/dist-es/adaptors/getEndpointFromInstructions.js
+
+
+
+
+const getEndpointFromInstructions = async (commandInput, instructionsSupplier, clientConfig, context) => {
+    if (!clientConfig.isCustomEndpoint) {
+        let endpointFromConfig;
+        if (clientConfig.serviceConfiguredEndpoint) {
+            endpointFromConfig = await clientConfig.serviceConfiguredEndpoint();
+        }
+        else {
+            endpointFromConfig = await (0,getEndpointFromConfig/* getEndpointFromConfig */.k)(clientConfig.serviceId);
+        }
+        if (endpointFromConfig) {
+            clientConfig.endpoint = () => Promise.resolve((0,toEndpointV1/* toEndpointV1 */.a)(endpointFromConfig));
+            clientConfig.isCustomEndpoint = true;
+        }
+    }
+    const endpointParams = await resolveParams(commandInput, instructionsSupplier, clientConfig);
+    if (typeof clientConfig.endpointProvider !== "function") {
+        throw new Error("config.endpointProvider is not set.");
+    }
+    const endpoint = clientConfig.endpointProvider(endpointParams, context);
+    return endpoint;
+};
+const resolveParams = async (commandInput, instructionsSupplier, clientConfig) => {
+    const endpointParams = {};
+    const instructions = instructionsSupplier?.getEndpointParameterInstructions?.() || {};
+    for (const [name, instruction] of Object.entries(instructions)) {
+        switch (instruction.type) {
+            case "staticContextParams":
+                endpointParams[name] = instruction.value;
+                break;
+            case "contextParams":
+                endpointParams[name] = commandInput[instruction.name];
+                break;
+            case "clientContextParams":
+            case "builtInParams":
+                endpointParams[name] = await createConfigValueProvider(instruction.name, name, clientConfig, instruction.type !== "builtInParams")();
+                break;
+            case "operationContextParams":
+                endpointParams[name] = instruction.get(commandInput);
+                break;
+            default:
+                throw new Error("Unrecognized endpoint parameter instruction: " + JSON.stringify(instruction));
+        }
+    }
+    if (Object.keys(instructions).length === 0) {
+        Object.assign(endpointParams, clientConfig);
+    }
+    if (String(clientConfig.serviceId).toLowerCase() === "s3") {
+        await resolveParamsForS3(endpointParams);
+    }
+    return endpointParams;
+};
+
+;// ../../../node_modules/@smithy/middleware-endpoint/dist-es/endpointMiddleware.js
+
+
+
+const endpointMiddleware = ({ config, instructions, }) => {
+    return (next, context) => async (args) => {
+        if (config.isCustomEndpoint) {
+            (0,setFeature/* setFeature */.J)(context, "ENDPOINT_OVERRIDE", "N");
+        }
+        const endpoint = await getEndpointFromInstructions(args.input, {
+            getEndpointParameterInstructions() {
+                return instructions;
+            },
+        }, { ...config }, context);
+        context.endpointV2 = endpoint;
+        context.authSchemes = endpoint.properties?.authSchemes;
+        const authScheme = context.authSchemes?.[0];
+        if (authScheme) {
+            context["signing_region"] = authScheme.signingRegion;
+            context["signing_service"] = authScheme.signingName;
+            const smithyContext = (0,getSmithyContext/* getSmithyContext */.u)(context);
+            const httpAuthOption = smithyContext?.selectedHttpAuthScheme?.httpAuthOption;
+            if (httpAuthOption) {
+                httpAuthOption.signingProperties = Object.assign(httpAuthOption.signingProperties || {}, {
+                    signing_region: authScheme.signingRegion,
+                    signingRegion: authScheme.signingRegion,
+                    signing_service: authScheme.signingName,
+                    signingName: authScheme.signingName,
+                    signingRegionSet: authScheme.signingRegionSet,
+                }, authScheme.properties);
+            }
+        }
+        return next({
+            ...args,
+        });
+    };
+};
+
+;// ../../../node_modules/@smithy/middleware-endpoint/dist-es/getEndpointPlugin.js
+
+
+const endpointMiddlewareOptions = {
+    step: "serialize",
+    tags: ["ENDPOINT_PARAMETERS", "ENDPOINT_V2", "ENDPOINT"],
+    name: "endpointV2Middleware",
+    override: true,
+    relation: "before",
+    toMiddleware: serializerMiddlewareOption.name,
+};
+const getEndpointPlugin = (config, instructions) => ({
+    applyToStack: (clientStack) => {
+        clientStack.addRelativeTo(endpointMiddleware({
+            config,
+            instructions,
+        }), endpointMiddlewareOptions);
+    },
+});
+
+
+/***/ },
+
+/***/ 857
+(module) {
 
 "use strict";
 module.exports = require("os");
 
-/***/ }),
+/***/ },
 
-/***/ 858:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 858
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -2407,10 +2952,10 @@ const toUint8Array = (data) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 862:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 862
+(module, __unused_webpack_exports, __webpack_require__) {
 
 var jws = __webpack_require__(8329);
 
@@ -2444,20 +2989,20 @@ module.exports = function (jwt, options) {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 1023:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 1023
+(module, __unused_webpack_exports, __webpack_require__) {
 
 var semver = __webpack_require__(6831);
 
 module.exports = semver.satisfies(process.version, '^6.12.0 || >=8.0.0');
 
 
-/***/ }),
+/***/ },
 
-/***/ 1071:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 1071
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -2508,10 +3053,10 @@ function castSourceData(toCast, encoding) {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 1161:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 1161
+(module, __unused_webpack_exports, __webpack_require__) {
 
 const timespan = __webpack_require__(9249);
 const PS_SUPPORTED = __webpack_require__(1023);
@@ -2768,10 +3313,50 @@ module.exports = function (payload, secretOrPrivateKey, options, callback) {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 1317:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 1221
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   n: () => (/* binding */ calculateBodyLength)
+/* harmony export */ });
+/* harmony import */ var node_fs__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(3024);
+/* harmony import */ var node_fs__WEBPACK_IMPORTED_MODULE_0___default = /*#__PURE__*/__webpack_require__.n(node_fs__WEBPACK_IMPORTED_MODULE_0__);
+
+const calculateBodyLength = (body) => {
+    if (!body) {
+        return 0;
+    }
+    if (typeof body === "string") {
+        return Buffer.byteLength(body);
+    }
+    else if (typeof body.byteLength === "number") {
+        return body.byteLength;
+    }
+    else if (typeof body.size === "number") {
+        return body.size;
+    }
+    else if (typeof body.start === "number" && typeof body.end === "number") {
+        return body.end + 1 - body.start;
+    }
+    else if (body instanceof node_fs__WEBPACK_IMPORTED_MODULE_0__.ReadStream) {
+        if (body.path != null) {
+            return (0,node_fs__WEBPACK_IMPORTED_MODULE_0__.lstatSync)(body.path).size;
+        }
+        else if (typeof body.fd === "number") {
+            return (0,node_fs__WEBPACK_IMPORTED_MODULE_0__.fstatSync)(body.fd).size;
+        }
+    }
+    throw new Error(`Body Length computation failed for ${body}`);
+};
+
+
+/***/ },
+
+/***/ 1317
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -2785,10 +3370,10 @@ const emitWarningIfUnsupportedVersion = (version) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 1324:
-/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+/***/ 1324
+(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
 
@@ -3034,216 +3619,146 @@ function getDatabaseOperationLogger() {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 1413:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 1374
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   EI: () => (/* binding */ parseRfc3339DateTime),
-/* harmony export */   JV: () => (/* binding */ dateToUtcString),
-/* harmony export */   l3: () => (/* binding */ parseEpochTimestamp),
-/* harmony export */   t_: () => (/* binding */ parseRfc3339DateTimeWithOffset),
-/* harmony export */   xE: () => (/* binding */ parseRfc7231DateTime)
+/* harmony export */   U: () => (/* binding */ ProtocolLib)
 /* harmony export */ });
-/* harmony import */ var _parse_utils__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(4998);
+/* harmony import */ var _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(3680);
+/* harmony import */ var _smithy_core_schema__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(4420);
+/* harmony import */ var _smithy_smithy_client__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(7842);
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-function dateToUtcString(date) {
-    const year = date.getUTCFullYear();
-    const month = date.getUTCMonth();
-    const dayOfWeek = date.getUTCDay();
-    const dayOfMonthInt = date.getUTCDate();
-    const hoursInt = date.getUTCHours();
-    const minutesInt = date.getUTCMinutes();
-    const secondsInt = date.getUTCSeconds();
-    const dayOfMonthString = dayOfMonthInt < 10 ? `0${dayOfMonthInt}` : `${dayOfMonthInt}`;
-    const hoursString = hoursInt < 10 ? `0${hoursInt}` : `${hoursInt}`;
-    const minutesString = minutesInt < 10 ? `0${minutesInt}` : `${minutesInt}`;
-    const secondsString = secondsInt < 10 ? `0${secondsInt}` : `${secondsInt}`;
-    return `${DAYS[dayOfWeek]}, ${dayOfMonthString} ${MONTHS[month]} ${year} ${hoursString}:${minutesString}:${secondsString} GMT`;
+
+class ProtocolLib {
+    queryCompat;
+    constructor(queryCompat = false) {
+        this.queryCompat = queryCompat;
+    }
+    resolveRestContentType(defaultContentType, inputSchema) {
+        const members = inputSchema.getMemberSchemas();
+        const httpPayloadMember = Object.values(members).find((m) => {
+            return !!m.getMergedTraits().httpPayload;
+        });
+        if (httpPayloadMember) {
+            const mediaType = httpPayloadMember.getMergedTraits().mediaType;
+            if (mediaType) {
+                return mediaType;
+            }
+            else if (httpPayloadMember.isStringSchema()) {
+                return "text/plain";
+            }
+            else if (httpPayloadMember.isBlobSchema()) {
+                return "application/octet-stream";
+            }
+            else {
+                return defaultContentType;
+            }
+        }
+        else if (!inputSchema.isUnitSchema()) {
+            const hasBody = Object.values(members).find((m) => {
+                const { httpQuery, httpQueryParams, httpHeader, httpLabel, httpPrefixHeaders } = m.getMergedTraits();
+                const noPrefixHeaders = httpPrefixHeaders === void 0;
+                return !httpQuery && !httpQueryParams && !httpHeader && !httpLabel && noPrefixHeaders;
+            });
+            if (hasBody) {
+                return defaultContentType;
+            }
+        }
+    }
+    async getErrorSchemaOrThrowBaseException(errorIdentifier, defaultNamespace, response, dataObject, metadata, getErrorSchema) {
+        let namespace = defaultNamespace;
+        let errorName = errorIdentifier;
+        if (errorIdentifier.includes("#")) {
+            [namespace, errorName] = errorIdentifier.split("#");
+        }
+        const errorMetadata = {
+            $metadata: metadata,
+            $fault: response.statusCode < 500 ? "client" : "server",
+        };
+        const registry = _smithy_core_schema__WEBPACK_IMPORTED_MODULE_1__/* .TypeRegistry */ .O.for(namespace);
+        try {
+            const errorSchema = getErrorSchema?.(registry, errorName) ?? registry.getSchema(errorIdentifier);
+            return { errorSchema, errorMetadata };
+        }
+        catch (e) {
+            dataObject.message = dataObject.message ?? dataObject.Message ?? "UnknownError";
+            const synthetic = _smithy_core_schema__WEBPACK_IMPORTED_MODULE_1__/* .TypeRegistry */ .O.for("smithy.ts.sdk.synthetic." + namespace);
+            const baseExceptionSchema = synthetic.getBaseException();
+            if (baseExceptionSchema) {
+                const ErrorCtor = synthetic.getErrorCtor(baseExceptionSchema) ?? Error;
+                throw this.decorateServiceException(Object.assign(new ErrorCtor({ name: errorName }), errorMetadata), dataObject);
+            }
+            throw this.decorateServiceException(Object.assign(new Error(errorName), errorMetadata), dataObject);
+        }
+    }
+    decorateServiceException(exception, additions = {}) {
+        if (this.queryCompat) {
+            const msg = exception.Message ?? additions.Message;
+            const error = (0,_smithy_smithy_client__WEBPACK_IMPORTED_MODULE_2__/* .decorateServiceException */ .M)(exception, additions);
+            if (msg) {
+                error.message = msg;
+            }
+            error.Error = {
+                ...error.Error,
+                Type: error.Error.Type,
+                Code: error.Error.Code,
+                Message: error.Error.message ?? error.Error.Message ?? msg,
+            };
+            const reqId = error.$metadata.requestId;
+            if (reqId) {
+                error.RequestId = reqId;
+            }
+            return error;
+        }
+        return (0,_smithy_smithy_client__WEBPACK_IMPORTED_MODULE_2__/* .decorateServiceException */ .M)(exception, additions);
+    }
+    setQueryCompatError(output, response) {
+        const queryErrorHeader = response.headers?.["x-amzn-query-error"];
+        if (output !== undefined && queryErrorHeader != null) {
+            const [Code, Type] = queryErrorHeader.split(";");
+            const entries = Object.entries(output);
+            const Error = {
+                Code,
+                Type,
+            };
+            Object.assign(output, Error);
+            for (const [k, v] of entries) {
+                Error[k === "message" ? "Message" : k] = v;
+            }
+            delete Error.__type;
+            output.Error = Error;
+        }
+    }
+    queryCompatOutput(queryCompatErrorData, errorData) {
+        if (queryCompatErrorData.Error) {
+            errorData.Error = queryCompatErrorData.Error;
+        }
+        if (queryCompatErrorData.Type) {
+            errorData.Type = queryCompatErrorData.Type;
+        }
+        if (queryCompatErrorData.Code) {
+            errorData.Code = queryCompatErrorData.Code;
+        }
+    }
+    findQueryCompatibleError(registry, errorName) {
+        try {
+            return registry.getSchema(errorName);
+        }
+        catch (e) {
+            return registry.find((schema) => _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__/* .NormalizedSchema */ .l.of(schema).getMergedTraits().awsQueryError?.[0] === errorName);
+        }
+    }
 }
-const RFC3339 = new RegExp(/^(\d{4})-(\d{2})-(\d{2})[tT](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?[zZ]$/);
-const parseRfc3339DateTime = (value) => {
-    if (value === null || value === undefined) {
-        return undefined;
-    }
-    if (typeof value !== "string") {
-        throw new TypeError("RFC-3339 date-times must be expressed as strings");
-    }
-    const match = RFC3339.exec(value);
-    if (!match) {
-        throw new TypeError("Invalid RFC-3339 date-time value");
-    }
-    const [_, yearStr, monthStr, dayStr, hours, minutes, seconds, fractionalMilliseconds] = match;
-    const year = (0,_parse_utils__WEBPACK_IMPORTED_MODULE_0__/* .strictParseShort */ .zi)(stripLeadingZeroes(yearStr));
-    const month = parseDateValue(monthStr, "month", 1, 12);
-    const day = parseDateValue(dayStr, "day", 1, 31);
-    return buildDate(year, month, day, { hours, minutes, seconds, fractionalMilliseconds });
-};
-const RFC3339_WITH_OFFSET = new RegExp(/^(\d{4})-(\d{2})-(\d{2})[tT](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(([-+]\d{2}\:\d{2})|[zZ])$/);
-const parseRfc3339DateTimeWithOffset = (value) => {
-    if (value === null || value === undefined) {
-        return undefined;
-    }
-    if (typeof value !== "string") {
-        throw new TypeError("RFC-3339 date-times must be expressed as strings");
-    }
-    const match = RFC3339_WITH_OFFSET.exec(value);
-    if (!match) {
-        throw new TypeError("Invalid RFC-3339 date-time value");
-    }
-    const [_, yearStr, monthStr, dayStr, hours, minutes, seconds, fractionalMilliseconds, offsetStr] = match;
-    const year = (0,_parse_utils__WEBPACK_IMPORTED_MODULE_0__/* .strictParseShort */ .zi)(stripLeadingZeroes(yearStr));
-    const month = parseDateValue(monthStr, "month", 1, 12);
-    const day = parseDateValue(dayStr, "day", 1, 31);
-    const date = buildDate(year, month, day, { hours, minutes, seconds, fractionalMilliseconds });
-    if (offsetStr.toUpperCase() != "Z") {
-        date.setTime(date.getTime() - parseOffsetToMilliseconds(offsetStr));
-    }
-    return date;
-};
-const IMF_FIXDATE = new RegExp(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\d{2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4}) (\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))? GMT$/);
-const RFC_850_DATE = new RegExp(/^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\d{2}) (\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))? GMT$/);
-const ASC_TIME = new RegExp(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ( [1-9]|\d{2}) (\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))? (\d{4})$/);
-const parseRfc7231DateTime = (value) => {
-    if (value === null || value === undefined) {
-        return undefined;
-    }
-    if (typeof value !== "string") {
-        throw new TypeError("RFC-7231 date-times must be expressed as strings");
-    }
-    let match = IMF_FIXDATE.exec(value);
-    if (match) {
-        const [_, dayStr, monthStr, yearStr, hours, minutes, seconds, fractionalMilliseconds] = match;
-        return buildDate((0,_parse_utils__WEBPACK_IMPORTED_MODULE_0__/* .strictParseShort */ .zi)(stripLeadingZeroes(yearStr)), parseMonthByShortName(monthStr), parseDateValue(dayStr, "day", 1, 31), { hours, minutes, seconds, fractionalMilliseconds });
-    }
-    match = RFC_850_DATE.exec(value);
-    if (match) {
-        const [_, dayStr, monthStr, yearStr, hours, minutes, seconds, fractionalMilliseconds] = match;
-        return adjustRfc850Year(buildDate(parseTwoDigitYear(yearStr), parseMonthByShortName(monthStr), parseDateValue(dayStr, "day", 1, 31), {
-            hours,
-            minutes,
-            seconds,
-            fractionalMilliseconds,
-        }));
-    }
-    match = ASC_TIME.exec(value);
-    if (match) {
-        const [_, monthStr, dayStr, hours, minutes, seconds, fractionalMilliseconds, yearStr] = match;
-        return buildDate((0,_parse_utils__WEBPACK_IMPORTED_MODULE_0__/* .strictParseShort */ .zi)(stripLeadingZeroes(yearStr)), parseMonthByShortName(monthStr), parseDateValue(dayStr.trimLeft(), "day", 1, 31), { hours, minutes, seconds, fractionalMilliseconds });
-    }
-    throw new TypeError("Invalid RFC-7231 date-time value");
-};
-const parseEpochTimestamp = (value) => {
-    if (value === null || value === undefined) {
-        return undefined;
-    }
-    let valueAsDouble;
-    if (typeof value === "number") {
-        valueAsDouble = value;
-    }
-    else if (typeof value === "string") {
-        valueAsDouble = (0,_parse_utils__WEBPACK_IMPORTED_MODULE_0__/* .strictParseDouble */ .OZ)(value);
-    }
-    else if (typeof value === "object" && value.tag === 1) {
-        valueAsDouble = value.value;
-    }
-    else {
-        throw new TypeError("Epoch timestamps must be expressed as floating point numbers or their string representation");
-    }
-    if (Number.isNaN(valueAsDouble) || valueAsDouble === Infinity || valueAsDouble === -Infinity) {
-        throw new TypeError("Epoch timestamps must be valid, non-Infinite, non-NaN numerics");
-    }
-    return new Date(Math.round(valueAsDouble * 1000));
-};
-const buildDate = (year, month, day, time) => {
-    const adjustedMonth = month - 1;
-    validateDayOfMonth(year, adjustedMonth, day);
-    return new Date(Date.UTC(year, adjustedMonth, day, parseDateValue(time.hours, "hour", 0, 23), parseDateValue(time.minutes, "minute", 0, 59), parseDateValue(time.seconds, "seconds", 0, 60), parseMilliseconds(time.fractionalMilliseconds)));
-};
-const parseTwoDigitYear = (value) => {
-    const thisYear = new Date().getUTCFullYear();
-    const valueInThisCentury = Math.floor(thisYear / 100) * 100 + (0,_parse_utils__WEBPACK_IMPORTED_MODULE_0__/* .strictParseShort */ .zi)(stripLeadingZeroes(value));
-    if (valueInThisCentury < thisYear) {
-        return valueInThisCentury + 100;
-    }
-    return valueInThisCentury;
-};
-const FIFTY_YEARS_IN_MILLIS = 50 * 365 * 24 * 60 * 60 * 1000;
-const adjustRfc850Year = (input) => {
-    if (input.getTime() - new Date().getTime() > FIFTY_YEARS_IN_MILLIS) {
-        return new Date(Date.UTC(input.getUTCFullYear() - 100, input.getUTCMonth(), input.getUTCDate(), input.getUTCHours(), input.getUTCMinutes(), input.getUTCSeconds(), input.getUTCMilliseconds()));
-    }
-    return input;
-};
-const parseMonthByShortName = (value) => {
-    const monthIdx = MONTHS.indexOf(value);
-    if (monthIdx < 0) {
-        throw new TypeError(`Invalid month: ${value}`);
-    }
-    return monthIdx + 1;
-};
-const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-const validateDayOfMonth = (year, month, day) => {
-    let maxDays = DAYS_IN_MONTH[month];
-    if (month === 1 && isLeapYear(year)) {
-        maxDays = 29;
-    }
-    if (day > maxDays) {
-        throw new TypeError(`Invalid day for ${MONTHS[month]} in ${year}: ${day}`);
-    }
-};
-const isLeapYear = (year) => {
-    return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-};
-const parseDateValue = (value, type, lower, upper) => {
-    const dateVal = (0,_parse_utils__WEBPACK_IMPORTED_MODULE_0__/* .strictParseByte */ .tW)(stripLeadingZeroes(value));
-    if (dateVal < lower || dateVal > upper) {
-        throw new TypeError(`${type} must be between ${lower} and ${upper}, inclusive`);
-    }
-    return dateVal;
-};
-const parseMilliseconds = (value) => {
-    if (value === null || value === undefined) {
-        return 0;
-    }
-    return (0,_parse_utils__WEBPACK_IMPORTED_MODULE_0__/* .strictParseFloat32 */ .UO)("0." + value) * 1000;
-};
-const parseOffsetToMilliseconds = (value) => {
-    const directionStr = value[0];
-    let direction = 1;
-    if (directionStr == "+") {
-        direction = 1;
-    }
-    else if (directionStr == "-") {
-        direction = -1;
-    }
-    else {
-        throw new TypeError(`Offset direction, ${directionStr}, must be "+" or "-"`);
-    }
-    const hour = Number(value.substring(1, 3));
-    const minute = Number(value.substring(4, 6));
-    return direction * (hour * 60 + minute) * 60 * 1000;
-};
-const stripLeadingZeroes = (value) => {
-    let idx = 0;
-    while (idx < value.length - 1 && value.charAt(idx) === "0") {
-        idx++;
-    }
-    if (idx === 0) {
-        return value;
-    }
-    return value.slice(idx);
-};
 
 
-/***/ }),
+/***/ },
 
-/***/ 1486:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 1486
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -3342,10 +3857,4284 @@ const getHttpAuthSchemeEndpointRuleSetPlugin = (config, { httpAuthSchemeParamete
 });
 
 
-/***/ }),
+/***/ },
 
-/***/ 1873:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 1564
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+// ESM COMPAT FLAG
+__webpack_require__.r(__webpack_exports__);
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  $Command: () => (/* reexport */ command/* Command */.u),
+  ActionsSuppressedBy: () => (/* reexport */ ActionsSuppressedBy),
+  AlarmContributor$: () => (/* reexport */ AlarmContributor$),
+  AlarmHistoryItem$: () => (/* reexport */ AlarmHistoryItem$),
+  AlarmType: () => (/* reexport */ AlarmType),
+  AnomalyDetector$: () => (/* reexport */ AnomalyDetector$),
+  AnomalyDetectorConfiguration$: () => (/* reexport */ AnomalyDetectorConfiguration$),
+  AnomalyDetectorStateValue: () => (/* reexport */ AnomalyDetectorStateValue),
+  AnomalyDetectorType: () => (/* reexport */ AnomalyDetectorType),
+  CloudWatch: () => (/* reexport */ CloudWatch),
+  CloudWatchClient: () => (/* reexport */ CloudWatchClient),
+  CloudWatchServiceException: () => (/* reexport */ CloudWatchServiceException),
+  CloudWatchServiceException$: () => (/* reexport */ CloudWatchServiceException$),
+  ComparisonOperator: () => (/* reexport */ ComparisonOperator),
+  CompositeAlarm$: () => (/* reexport */ CompositeAlarm$),
+  ConcurrentModificationException: () => (/* reexport */ ConcurrentModificationException),
+  ConcurrentModificationException$: () => (/* reexport */ ConcurrentModificationException$),
+  ConflictException: () => (/* reexport */ ConflictException),
+  ConflictException$: () => (/* reexport */ ConflictException$),
+  DashboardEntry$: () => (/* reexport */ DashboardEntry$),
+  DashboardInvalidInputError: () => (/* reexport */ DashboardInvalidInputError),
+  DashboardInvalidInputError$: () => (/* reexport */ DashboardInvalidInputError$),
+  DashboardNotFoundError: () => (/* reexport */ DashboardNotFoundError),
+  DashboardNotFoundError$: () => (/* reexport */ DashboardNotFoundError$),
+  DashboardValidationMessage$: () => (/* reexport */ DashboardValidationMessage$),
+  Datapoint$: () => (/* reexport */ Datapoint$),
+  DeleteAlarms$: () => (/* reexport */ DeleteAlarms$),
+  DeleteAlarmsCommand: () => (/* reexport */ DeleteAlarmsCommand),
+  DeleteAlarmsInput$: () => (/* reexport */ DeleteAlarmsInput$),
+  DeleteAnomalyDetector$: () => (/* reexport */ DeleteAnomalyDetector$),
+  DeleteAnomalyDetectorCommand: () => (/* reexport */ DeleteAnomalyDetectorCommand),
+  DeleteAnomalyDetectorInput$: () => (/* reexport */ DeleteAnomalyDetectorInput$),
+  DeleteAnomalyDetectorOutput$: () => (/* reexport */ DeleteAnomalyDetectorOutput$),
+  DeleteDashboards$: () => (/* reexport */ DeleteDashboards$),
+  DeleteDashboardsCommand: () => (/* reexport */ DeleteDashboardsCommand),
+  DeleteDashboardsInput$: () => (/* reexport */ DeleteDashboardsInput$),
+  DeleteDashboardsOutput$: () => (/* reexport */ DeleteDashboardsOutput$),
+  DeleteInsightRules$: () => (/* reexport */ DeleteInsightRules$),
+  DeleteInsightRulesCommand: () => (/* reexport */ DeleteInsightRulesCommand),
+  DeleteInsightRulesInput$: () => (/* reexport */ DeleteInsightRulesInput$),
+  DeleteInsightRulesOutput$: () => (/* reexport */ DeleteInsightRulesOutput$),
+  DeleteMetricStream$: () => (/* reexport */ DeleteMetricStream$),
+  DeleteMetricStreamCommand: () => (/* reexport */ DeleteMetricStreamCommand),
+  DeleteMetricStreamInput$: () => (/* reexport */ DeleteMetricStreamInput$),
+  DeleteMetricStreamOutput$: () => (/* reexport */ DeleteMetricStreamOutput$),
+  DescribeAlarmContributors$: () => (/* reexport */ DescribeAlarmContributors$),
+  DescribeAlarmContributorsCommand: () => (/* reexport */ DescribeAlarmContributorsCommand),
+  DescribeAlarmContributorsInput$: () => (/* reexport */ DescribeAlarmContributorsInput$),
+  DescribeAlarmContributorsOutput$: () => (/* reexport */ DescribeAlarmContributorsOutput$),
+  DescribeAlarmHistory$: () => (/* reexport */ DescribeAlarmHistory$),
+  DescribeAlarmHistoryCommand: () => (/* reexport */ DescribeAlarmHistoryCommand),
+  DescribeAlarmHistoryInput$: () => (/* reexport */ DescribeAlarmHistoryInput$),
+  DescribeAlarmHistoryOutput$: () => (/* reexport */ DescribeAlarmHistoryOutput$),
+  DescribeAlarms$: () => (/* reexport */ DescribeAlarms$),
+  DescribeAlarmsCommand: () => (/* reexport */ DescribeAlarmsCommand),
+  DescribeAlarmsForMetric$: () => (/* reexport */ DescribeAlarmsForMetric$),
+  DescribeAlarmsForMetricCommand: () => (/* reexport */ DescribeAlarmsForMetricCommand),
+  DescribeAlarmsForMetricInput$: () => (/* reexport */ DescribeAlarmsForMetricInput$),
+  DescribeAlarmsForMetricOutput$: () => (/* reexport */ DescribeAlarmsForMetricOutput$),
+  DescribeAlarmsInput$: () => (/* reexport */ DescribeAlarmsInput$),
+  DescribeAlarmsOutput$: () => (/* reexport */ DescribeAlarmsOutput$),
+  DescribeAnomalyDetectors$: () => (/* reexport */ DescribeAnomalyDetectors$),
+  DescribeAnomalyDetectorsCommand: () => (/* reexport */ DescribeAnomalyDetectorsCommand),
+  DescribeAnomalyDetectorsInput$: () => (/* reexport */ DescribeAnomalyDetectorsInput$),
+  DescribeAnomalyDetectorsOutput$: () => (/* reexport */ DescribeAnomalyDetectorsOutput$),
+  DescribeInsightRules$: () => (/* reexport */ DescribeInsightRules$),
+  DescribeInsightRulesCommand: () => (/* reexport */ DescribeInsightRulesCommand),
+  DescribeInsightRulesInput$: () => (/* reexport */ DescribeInsightRulesInput$),
+  DescribeInsightRulesOutput$: () => (/* reexport */ DescribeInsightRulesOutput$),
+  Dimension$: () => (/* reexport */ Dimension$),
+  DimensionFilter$: () => (/* reexport */ DimensionFilter$),
+  DisableAlarmActions$: () => (/* reexport */ DisableAlarmActions$),
+  DisableAlarmActionsCommand: () => (/* reexport */ DisableAlarmActionsCommand),
+  DisableAlarmActionsInput$: () => (/* reexport */ DisableAlarmActionsInput$),
+  DisableInsightRules$: () => (/* reexport */ DisableInsightRules$),
+  DisableInsightRulesCommand: () => (/* reexport */ DisableInsightRulesCommand),
+  DisableInsightRulesInput$: () => (/* reexport */ DisableInsightRulesInput$),
+  DisableInsightRulesOutput$: () => (/* reexport */ DisableInsightRulesOutput$),
+  EnableAlarmActions$: () => (/* reexport */ EnableAlarmActions$),
+  EnableAlarmActionsCommand: () => (/* reexport */ EnableAlarmActionsCommand),
+  EnableAlarmActionsInput$: () => (/* reexport */ EnableAlarmActionsInput$),
+  EnableInsightRules$: () => (/* reexport */ EnableInsightRules$),
+  EnableInsightRulesCommand: () => (/* reexport */ EnableInsightRulesCommand),
+  EnableInsightRulesInput$: () => (/* reexport */ EnableInsightRulesInput$),
+  EnableInsightRulesOutput$: () => (/* reexport */ EnableInsightRulesOutput$),
+  Entity$: () => (/* reexport */ Entity$),
+  EntityMetricData$: () => (/* reexport */ EntityMetricData$),
+  EvaluationState: () => (/* reexport */ EvaluationState),
+  GetDashboard$: () => (/* reexport */ GetDashboard$),
+  GetDashboardCommand: () => (/* reexport */ GetDashboardCommand),
+  GetDashboardInput$: () => (/* reexport */ GetDashboardInput$),
+  GetDashboardOutput$: () => (/* reexport */ GetDashboardOutput$),
+  GetInsightRuleReport$: () => (/* reexport */ GetInsightRuleReport$),
+  GetInsightRuleReportCommand: () => (/* reexport */ GetInsightRuleReportCommand),
+  GetInsightRuleReportInput$: () => (/* reexport */ GetInsightRuleReportInput$),
+  GetInsightRuleReportOutput$: () => (/* reexport */ GetInsightRuleReportOutput$),
+  GetMetricData$: () => (/* reexport */ GetMetricData$),
+  GetMetricDataCommand: () => (/* reexport */ GetMetricDataCommand),
+  GetMetricDataInput$: () => (/* reexport */ GetMetricDataInput$),
+  GetMetricDataOutput$: () => (/* reexport */ GetMetricDataOutput$),
+  GetMetricStatistics$: () => (/* reexport */ GetMetricStatistics$),
+  GetMetricStatisticsCommand: () => (/* reexport */ GetMetricStatisticsCommand),
+  GetMetricStatisticsInput$: () => (/* reexport */ GetMetricStatisticsInput$),
+  GetMetricStatisticsOutput$: () => (/* reexport */ GetMetricStatisticsOutput$),
+  GetMetricStream$: () => (/* reexport */ GetMetricStream$),
+  GetMetricStreamCommand: () => (/* reexport */ GetMetricStreamCommand),
+  GetMetricStreamInput$: () => (/* reexport */ GetMetricStreamInput$),
+  GetMetricStreamOutput$: () => (/* reexport */ GetMetricStreamOutput$),
+  GetMetricWidgetImage$: () => (/* reexport */ GetMetricWidgetImage$),
+  GetMetricWidgetImageCommand: () => (/* reexport */ GetMetricWidgetImageCommand),
+  GetMetricWidgetImageInput$: () => (/* reexport */ GetMetricWidgetImageInput$),
+  GetMetricWidgetImageOutput$: () => (/* reexport */ GetMetricWidgetImageOutput$),
+  HistoryItemType: () => (/* reexport */ HistoryItemType),
+  InsightRule$: () => (/* reexport */ InsightRule$),
+  InsightRuleContributor$: () => (/* reexport */ InsightRuleContributor$),
+  InsightRuleContributorDatapoint$: () => (/* reexport */ InsightRuleContributorDatapoint$),
+  InsightRuleMetricDatapoint$: () => (/* reexport */ InsightRuleMetricDatapoint$),
+  InternalServiceFault: () => (/* reexport */ InternalServiceFault),
+  InternalServiceFault$: () => (/* reexport */ InternalServiceFault$),
+  InvalidFormatFault: () => (/* reexport */ InvalidFormatFault),
+  InvalidFormatFault$: () => (/* reexport */ InvalidFormatFault$),
+  InvalidNextToken: () => (/* reexport */ InvalidNextToken),
+  InvalidNextToken$: () => (/* reexport */ InvalidNextToken$),
+  InvalidParameterCombinationException: () => (/* reexport */ InvalidParameterCombinationException),
+  InvalidParameterCombinationException$: () => (/* reexport */ InvalidParameterCombinationException$),
+  InvalidParameterValueException: () => (/* reexport */ InvalidParameterValueException),
+  InvalidParameterValueException$: () => (/* reexport */ InvalidParameterValueException$),
+  LabelOptions$: () => (/* reexport */ LabelOptions$),
+  LimitExceededException: () => (/* reexport */ LimitExceededException),
+  LimitExceededException$: () => (/* reexport */ LimitExceededException$),
+  LimitExceededFault: () => (/* reexport */ LimitExceededFault),
+  LimitExceededFault$: () => (/* reexport */ LimitExceededFault$),
+  ListDashboards$: () => (/* reexport */ ListDashboards$),
+  ListDashboardsCommand: () => (/* reexport */ ListDashboardsCommand),
+  ListDashboardsInput$: () => (/* reexport */ ListDashboardsInput$),
+  ListDashboardsOutput$: () => (/* reexport */ ListDashboardsOutput$),
+  ListManagedInsightRules$: () => (/* reexport */ ListManagedInsightRules$),
+  ListManagedInsightRulesCommand: () => (/* reexport */ ListManagedInsightRulesCommand),
+  ListManagedInsightRulesInput$: () => (/* reexport */ ListManagedInsightRulesInput$),
+  ListManagedInsightRulesOutput$: () => (/* reexport */ ListManagedInsightRulesOutput$),
+  ListMetricStreams$: () => (/* reexport */ ListMetricStreams$),
+  ListMetricStreamsCommand: () => (/* reexport */ ListMetricStreamsCommand),
+  ListMetricStreamsInput$: () => (/* reexport */ ListMetricStreamsInput$),
+  ListMetricStreamsOutput$: () => (/* reexport */ ListMetricStreamsOutput$),
+  ListMetrics$: () => (/* reexport */ ListMetrics$),
+  ListMetricsCommand: () => (/* reexport */ ListMetricsCommand),
+  ListMetricsInput$: () => (/* reexport */ ListMetricsInput$),
+  ListMetricsOutput$: () => (/* reexport */ ListMetricsOutput$),
+  ListTagsForResource$: () => (/* reexport */ ListTagsForResource$),
+  ListTagsForResourceCommand: () => (/* reexport */ ListTagsForResourceCommand),
+  ListTagsForResourceInput$: () => (/* reexport */ ListTagsForResourceInput$),
+  ListTagsForResourceOutput$: () => (/* reexport */ ListTagsForResourceOutput$),
+  ManagedRule$: () => (/* reexport */ ManagedRule$),
+  ManagedRuleDescription$: () => (/* reexport */ ManagedRuleDescription$),
+  ManagedRuleState$: () => (/* reexport */ ManagedRuleState$),
+  MessageData$: () => (/* reexport */ MessageData$),
+  Metric$: () => (/* reexport */ Metric$),
+  MetricAlarm$: () => (/* reexport */ MetricAlarm$),
+  MetricCharacteristics$: () => (/* reexport */ MetricCharacteristics$),
+  MetricDataQuery$: () => (/* reexport */ MetricDataQuery$),
+  MetricDataResult$: () => (/* reexport */ MetricDataResult$),
+  MetricDatum$: () => (/* reexport */ MetricDatum$),
+  MetricMathAnomalyDetector$: () => (/* reexport */ MetricMathAnomalyDetector$),
+  MetricStat$: () => (/* reexport */ MetricStat$),
+  MetricStreamEntry$: () => (/* reexport */ MetricStreamEntry$),
+  MetricStreamFilter$: () => (/* reexport */ MetricStreamFilter$),
+  MetricStreamOutputFormat: () => (/* reexport */ MetricStreamOutputFormat),
+  MetricStreamStatisticsConfiguration$: () => (/* reexport */ MetricStreamStatisticsConfiguration$),
+  MetricStreamStatisticsMetric$: () => (/* reexport */ MetricStreamStatisticsMetric$),
+  MissingRequiredParameterException: () => (/* reexport */ MissingRequiredParameterException),
+  MissingRequiredParameterException$: () => (/* reexport */ MissingRequiredParameterException$),
+  PartialFailure$: () => (/* reexport */ PartialFailure$),
+  PutAnomalyDetector$: () => (/* reexport */ PutAnomalyDetector$),
+  PutAnomalyDetectorCommand: () => (/* reexport */ PutAnomalyDetectorCommand),
+  PutAnomalyDetectorInput$: () => (/* reexport */ PutAnomalyDetectorInput$),
+  PutAnomalyDetectorOutput$: () => (/* reexport */ PutAnomalyDetectorOutput$),
+  PutCompositeAlarm$: () => (/* reexport */ PutCompositeAlarm$),
+  PutCompositeAlarmCommand: () => (/* reexport */ PutCompositeAlarmCommand),
+  PutCompositeAlarmInput$: () => (/* reexport */ PutCompositeAlarmInput$),
+  PutDashboard$: () => (/* reexport */ PutDashboard$),
+  PutDashboardCommand: () => (/* reexport */ PutDashboardCommand),
+  PutDashboardInput$: () => (/* reexport */ PutDashboardInput$),
+  PutDashboardOutput$: () => (/* reexport */ PutDashboardOutput$),
+  PutInsightRule$: () => (/* reexport */ PutInsightRule$),
+  PutInsightRuleCommand: () => (/* reexport */ PutInsightRuleCommand),
+  PutInsightRuleInput$: () => (/* reexport */ PutInsightRuleInput$),
+  PutInsightRuleOutput$: () => (/* reexport */ PutInsightRuleOutput$),
+  PutManagedInsightRules$: () => (/* reexport */ PutManagedInsightRules$),
+  PutManagedInsightRulesCommand: () => (/* reexport */ PutManagedInsightRulesCommand),
+  PutManagedInsightRulesInput$: () => (/* reexport */ PutManagedInsightRulesInput$),
+  PutManagedInsightRulesOutput$: () => (/* reexport */ PutManagedInsightRulesOutput$),
+  PutMetricAlarm$: () => (/* reexport */ PutMetricAlarm$),
+  PutMetricAlarmCommand: () => (/* reexport */ PutMetricAlarmCommand),
+  PutMetricAlarmInput$: () => (/* reexport */ PutMetricAlarmInput$),
+  PutMetricData$: () => (/* reexport */ PutMetricData$),
+  PutMetricDataCommand: () => (/* reexport */ PutMetricDataCommand),
+  PutMetricDataInput$: () => (/* reexport */ PutMetricDataInput$),
+  PutMetricStream$: () => (/* reexport */ PutMetricStream$),
+  PutMetricStreamCommand: () => (/* reexport */ PutMetricStreamCommand),
+  PutMetricStreamInput$: () => (/* reexport */ PutMetricStreamInput$),
+  PutMetricStreamOutput$: () => (/* reexport */ PutMetricStreamOutput$),
+  Range$: () => (/* reexport */ Range$),
+  RecentlyActive: () => (/* reexport */ RecentlyActive),
+  ResourceNotFound: () => (/* reexport */ ResourceNotFound),
+  ResourceNotFound$: () => (/* reexport */ ResourceNotFound$),
+  ResourceNotFoundException: () => (/* reexport */ ResourceNotFoundException),
+  ResourceNotFoundException$: () => (/* reexport */ ResourceNotFoundException$),
+  ScanBy: () => (/* reexport */ ScanBy),
+  SetAlarmState$: () => (/* reexport */ SetAlarmState$),
+  SetAlarmStateCommand: () => (/* reexport */ SetAlarmStateCommand),
+  SetAlarmStateInput$: () => (/* reexport */ SetAlarmStateInput$),
+  SingleMetricAnomalyDetector$: () => (/* reexport */ SingleMetricAnomalyDetector$),
+  StandardUnit: () => (/* reexport */ StandardUnit),
+  StartMetricStreams$: () => (/* reexport */ StartMetricStreams$),
+  StartMetricStreamsCommand: () => (/* reexport */ StartMetricStreamsCommand),
+  StartMetricStreamsInput$: () => (/* reexport */ StartMetricStreamsInput$),
+  StartMetricStreamsOutput$: () => (/* reexport */ StartMetricStreamsOutput$),
+  StateValue: () => (/* reexport */ StateValue),
+  Statistic: () => (/* reexport */ Statistic),
+  StatisticSet$: () => (/* reexport */ StatisticSet$),
+  StatusCode: () => (/* reexport */ StatusCode),
+  StopMetricStreams$: () => (/* reexport */ StopMetricStreams$),
+  StopMetricStreamsCommand: () => (/* reexport */ StopMetricStreamsCommand),
+  StopMetricStreamsInput$: () => (/* reexport */ StopMetricStreamsInput$),
+  StopMetricStreamsOutput$: () => (/* reexport */ StopMetricStreamsOutput$),
+  Tag$: () => (/* reexport */ Tag$),
+  TagResource$: () => (/* reexport */ TagResource$),
+  TagResourceCommand: () => (/* reexport */ TagResourceCommand),
+  TagResourceInput$: () => (/* reexport */ TagResourceInput$),
+  TagResourceOutput$: () => (/* reexport */ TagResourceOutput$),
+  UntagResource$: () => (/* reexport */ UntagResource$),
+  UntagResourceCommand: () => (/* reexport */ UntagResourceCommand),
+  UntagResourceInput$: () => (/* reexport */ UntagResourceInput$),
+  UntagResourceOutput$: () => (/* reexport */ UntagResourceOutput$),
+  __Client: () => (/* reexport */ client/* Client */.K),
+  paginateDescribeAlarmHistory: () => (/* reexport */ paginateDescribeAlarmHistory),
+  paginateDescribeAlarms: () => (/* reexport */ paginateDescribeAlarms),
+  paginateDescribeAnomalyDetectors: () => (/* reexport */ paginateDescribeAnomalyDetectors),
+  paginateDescribeInsightRules: () => (/* reexport */ paginateDescribeInsightRules),
+  paginateGetMetricData: () => (/* reexport */ paginateGetMetricData),
+  paginateListDashboards: () => (/* reexport */ paginateListDashboards),
+  paginateListManagedInsightRules: () => (/* reexport */ paginateListManagedInsightRules),
+  paginateListMetricStreams: () => (/* reexport */ paginateListMetricStreams),
+  paginateListMetrics: () => (/* reexport */ paginateListMetrics),
+  waitForAlarmExists: () => (/* reexport */ waitForAlarmExists),
+  waitForCompositeAlarmExists: () => (/* reexport */ waitForCompositeAlarmExists),
+  waitUntilAlarmExists: () => (/* reexport */ waitUntilAlarmExists),
+  waitUntilCompositeAlarmExists: () => (/* reexport */ waitUntilCompositeAlarmExists)
+});
+
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/middleware-host-header/dist-es/index.js
+var dist_es = __webpack_require__(7781);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/middleware-logger/dist-es/loggerMiddleware.js
+var loggerMiddleware = __webpack_require__(7707);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/middleware-recursion-detection/dist-es/getRecursionDetectionPlugin.js + 3 modules
+var getRecursionDetectionPlugin = __webpack_require__(9562);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/middleware-user-agent/dist-es/configurations.js
+var configurations = __webpack_require__(4361);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/middleware-user-agent/dist-es/user-agent-middleware.js + 4 modules
+var user_agent_middleware = __webpack_require__(9405);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/config-resolver/dist-es/regionConfig/resolveRegionConfig.js + 3 modules
+var resolveRegionConfig = __webpack_require__(0);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/middleware-http-auth-scheme/getHttpAuthSchemeEndpointRuleSetPlugin.js + 2 modules
+var getHttpAuthSchemeEndpointRuleSetPlugin = __webpack_require__(1486);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/util-identity-and-auth/DefaultIdentityProviderConfig.js
+var DefaultIdentityProviderConfig = __webpack_require__(3050);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/middleware-http-signing/getHttpSigningMiddleware.js + 1 modules
+var getHttpSigningMiddleware = __webpack_require__(7434);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/schema/middleware/getSchemaSerdePlugin.js + 3 modules
+var getSchemaSerdePlugin = __webpack_require__(5630);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-middleware/dist-es/normalizeProvider.js
+var normalizeProvider = __webpack_require__(6261);
+;// ../../../node_modules/@smithy/middleware-compression/dist-es/resolveCompressionConfig.js
+
+const resolveCompressionConfig = (input) => {
+    const { disableRequestCompression, requestMinCompressionSizeBytes: _requestMinCompressionSizeBytes } = input;
+    return Object.assign(input, {
+        disableRequestCompression: (0,normalizeProvider/* normalizeProvider */.t)(disableRequestCompression),
+        requestMinCompressionSizeBytes: async () => {
+            const requestMinCompressionSizeBytes = await (0,normalizeProvider/* normalizeProvider */.t)(_requestMinCompressionSizeBytes)();
+            if (requestMinCompressionSizeBytes < 0 || requestMinCompressionSizeBytes > 10485760) {
+                throw new RangeError("The value for requestMinCompressionSizeBytes must be between 0 and 10485760 inclusive. " +
+                    `The provided value ${requestMinCompressionSizeBytes} is outside this range."`);
+            }
+            return requestMinCompressionSizeBytes;
+        },
+    });
+};
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-content-length/dist-es/index.js
+var middleware_content_length_dist_es = __webpack_require__(2447);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-endpoint/dist-es/resolveEndpointConfig.js
+var resolveEndpointConfig = __webpack_require__(2969);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-retry/dist-es/configurations.js + 5 modules
+var dist_es_configurations = __webpack_require__(1873);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-retry/dist-es/retryMiddleware.js + 2 modules
+var retryMiddleware = __webpack_require__(2524);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/client.js
+var client = __webpack_require__(3615);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/httpAuthSchemes/aws_sdk/resolveAwsSdkSigV4Config.js + 13 modules
+var resolveAwsSdkSigV4Config = __webpack_require__(2443);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-middleware/dist-es/getSmithyContext.js
+var getSmithyContext = __webpack_require__(3606);
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/auth/httpAuthSchemeProvider.js
+
+
+const defaultCloudWatchHttpAuthSchemeParametersProvider = async (config, context, input) => {
+    return {
+        operation: (0,getSmithyContext/* getSmithyContext */.u)(context).operation,
+        region: await (0,normalizeProvider/* normalizeProvider */.t)(config.region)() || (() => {
+            throw new Error("expected `region` to be configured for `aws.auth#sigv4`");
+        })(),
+    };
+};
+function createAwsAuthSigv4HttpAuthOption(authParameters) {
+    return {
+        schemeId: "aws.auth#sigv4",
+        signingProperties: {
+            name: "monitoring",
+            region: authParameters.region,
+        },
+        propertiesExtractor: (config, context) => ({
+            signingProperties: {
+                config,
+                context,
+            },
+        }),
+    };
+}
+const defaultCloudWatchHttpAuthSchemeProvider = (authParameters) => {
+    const options = [];
+    switch (authParameters.operation) {
+        default: {
+            options.push(createAwsAuthSigv4HttpAuthOption(authParameters));
+        }
+    }
+    return options;
+};
+const resolveHttpAuthSchemeConfig = (config) => {
+    const config_0 = (0,resolveAwsSdkSigV4Config/* resolveAwsSdkSigV4Config */.h)(config);
+    return Object.assign(config_0, {
+        authSchemePreference: (0,normalizeProvider/* normalizeProvider */.t)(config.authSchemePreference ?? []),
+    });
+};
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/endpoint/EndpointParameters.js
+const resolveClientEndpointParameters = (options) => {
+    return Object.assign(options, {
+        useDualstackEndpoint: options.useDualstackEndpoint ?? false,
+        useFipsEndpoint: options.useFipsEndpoint ?? false,
+        defaultSigningName: "monitoring",
+    });
+};
+const commonParams = {
+    UseFIPS: { type: "builtInParams", name: "useFipsEndpoint" },
+    Endpoint: { type: "builtInParams", name: "endpoint" },
+    Region: { type: "builtInParams", name: "region" },
+    UseDualStack: { type: "builtInParams", name: "useDualstackEndpoint" },
+};
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/package.json
+const package_namespaceObject = {"rE":"3.968.0"};
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/client/emitWarningIfUnsupportedVersion.js
+var emitWarningIfUnsupportedVersion = __webpack_require__(3008);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/httpAuthSchemes/aws_sdk/NODE_AUTH_SCHEME_PREFERENCE_OPTIONS.js + 2 modules
+var NODE_AUTH_SCHEME_PREFERENCE_OPTIONS = __webpack_require__(4682);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/credential-provider-env/dist-es/fromEnv.js
+var fromEnv = __webpack_require__(6592);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/property-provider/dist-es/CredentialsProviderError.js
+var CredentialsProviderError = __webpack_require__(6310);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/shared-ini-file-loader/dist-es/getProfileName.js
+var getProfileName = __webpack_require__(9467);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/property-provider/dist-es/chain.js
+var chain = __webpack_require__(2540);
+;// ../../../node_modules/@aws-sdk/credential-provider-node/dist-es/remoteProvider.js
+
+const ENV_IMDS_DISABLED = "AWS_EC2_METADATA_DISABLED";
+const remoteProvider = async (init) => {
+    const { ENV_CMDS_FULL_URI, ENV_CMDS_RELATIVE_URI, fromContainerMetadata, fromInstanceMetadata } = await __webpack_require__.e(/* import() */ 167).then(__webpack_require__.bind(__webpack_require__, 9167));
+    if (process.env[ENV_CMDS_RELATIVE_URI] || process.env[ENV_CMDS_FULL_URI]) {
+        init.logger?.debug("@aws-sdk/credential-provider-node - remoteProvider::fromHttp/fromContainerMetadata");
+        const { fromHttp } = await __webpack_require__.e(/* import() */ 496).then(__webpack_require__.bind(__webpack_require__, 8496));
+        return (0,chain/* chain */.c)(fromHttp(init), fromContainerMetadata(init));
+    }
+    if (process.env[ENV_IMDS_DISABLED] && process.env[ENV_IMDS_DISABLED] !== "false") {
+        return async () => {
+            throw new CredentialsProviderError/* CredentialsProviderError */.C("EC2 Instance Metadata Service access disabled", { logger: init.logger });
+        };
+    }
+    init.logger?.debug("@aws-sdk/credential-provider-node - remoteProvider::fromInstanceMetadata");
+    return fromInstanceMetadata(init);
+};
+
+;// ../../../node_modules/@aws-sdk/credential-provider-node/dist-es/runtime/memoize-chain.js
+function memoizeChain(providers, treatAsExpired) {
+    const chain = internalCreateChain(providers);
+    let activeLock;
+    let passiveLock;
+    let credentials;
+    const provider = async (options) => {
+        if (options?.forceRefresh) {
+            return await chain(options);
+        }
+        if (credentials?.expiration) {
+            if (credentials?.expiration?.getTime() < Date.now()) {
+                credentials = undefined;
+            }
+        }
+        if (activeLock) {
+            await activeLock;
+        }
+        else if (!credentials || treatAsExpired?.(credentials)) {
+            if (credentials) {
+                if (!passiveLock) {
+                    passiveLock = chain(options).then((c) => {
+                        credentials = c;
+                        passiveLock = undefined;
+                    });
+                }
+            }
+            else {
+                activeLock = chain(options).then((c) => {
+                    credentials = c;
+                    activeLock = undefined;
+                });
+                return provider(options);
+            }
+        }
+        return credentials;
+    };
+    return provider;
+}
+const internalCreateChain = (providers) => async (awsIdentityProperties) => {
+    let lastProviderError;
+    for (const provider of providers) {
+        try {
+            return await provider(awsIdentityProperties);
+        }
+        catch (err) {
+            lastProviderError = err;
+            if (err?.tryNextLink) {
+                continue;
+            }
+            throw err;
+        }
+    }
+    throw lastProviderError;
+};
+
+;// ../../../node_modules/@aws-sdk/credential-provider-node/dist-es/defaultProvider.js
+
+
+
+
+
+let multipleCredentialSourceWarningEmitted = false;
+const defaultProvider = (init = {}) => memoizeChain([
+    async () => {
+        const profile = init.profile ?? process.env[getProfileName/* ENV_PROFILE */.Ch];
+        if (profile) {
+            const envStaticCredentialsAreSet = process.env[fromEnv/* ENV_KEY */.yG] && process.env[fromEnv/* ENV_SECRET */.pi];
+            if (envStaticCredentialsAreSet) {
+                if (!multipleCredentialSourceWarningEmitted) {
+                    const warnFn = init.logger?.warn && init.logger?.constructor?.name !== "NoOpLogger"
+                        ? init.logger.warn.bind(init.logger)
+                        : console.warn;
+                    warnFn(`@aws-sdk/credential-provider-node - defaultProvider::fromEnv WARNING:
+    Multiple credential sources detected: 
+    Both AWS_PROFILE and the pair AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY static credentials are set.
+    This SDK will proceed with the AWS_PROFILE value.
+    
+    However, a future version may change this behavior to prefer the ENV static credentials.
+    Please ensure that your environment only sets either the AWS_PROFILE or the
+    AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY pair.
+`);
+                    multipleCredentialSourceWarningEmitted = true;
+                }
+            }
+            throw new CredentialsProviderError/* CredentialsProviderError */.C("AWS_PROFILE is set, skipping fromEnv provider.", {
+                logger: init.logger,
+                tryNextLink: true,
+            });
+        }
+        init.logger?.debug("@aws-sdk/credential-provider-node - defaultProvider::fromEnv");
+        return (0,fromEnv/* fromEnv */.sF)(init)();
+    },
+    async (awsIdentityProperties) => {
+        init.logger?.debug("@aws-sdk/credential-provider-node - defaultProvider::fromSSO");
+        const { ssoStartUrl, ssoAccountId, ssoRegion, ssoRoleName, ssoSession } = init;
+        if (!ssoStartUrl && !ssoAccountId && !ssoRegion && !ssoRoleName && !ssoSession) {
+            throw new CredentialsProviderError/* CredentialsProviderError */.C("Skipping SSO provider in default chain (inputs do not include SSO fields).", { logger: init.logger });
+        }
+        const { fromSSO } = await __webpack_require__.e(/* import() */ 763).then(__webpack_require__.bind(__webpack_require__, 8763));
+        return fromSSO(init)(awsIdentityProperties);
+    },
+    async (awsIdentityProperties) => {
+        init.logger?.debug("@aws-sdk/credential-provider-node - defaultProvider::fromIni");
+        const { fromIni } = await __webpack_require__.e(/* import() */ 183).then(__webpack_require__.bind(__webpack_require__, 183));
+        return fromIni(init)(awsIdentityProperties);
+    },
+    async (awsIdentityProperties) => {
+        init.logger?.debug("@aws-sdk/credential-provider-node - defaultProvider::fromProcess");
+        const { fromProcess } = await __webpack_require__.e(/* import() */ 567).then(__webpack_require__.bind(__webpack_require__, 9567));
+        return fromProcess(init)(awsIdentityProperties);
+    },
+    async (awsIdentityProperties) => {
+        init.logger?.debug("@aws-sdk/credential-provider-node - defaultProvider::fromTokenFile");
+        const { fromTokenFile } = await __webpack_require__.e(/* import() */ 337).then(__webpack_require__.bind(__webpack_require__, 5337));
+        return fromTokenFile(init)(awsIdentityProperties);
+    },
+    async () => {
+        init.logger?.debug("@aws-sdk/credential-provider-node - defaultProvider::remoteProvider");
+        return (await remoteProvider(init))();
+    },
+    async () => {
+        throw new CredentialsProviderError/* CredentialsProviderError */.C("Could not load credentials from any providers", {
+            tryNextLink: false,
+            logger: init.logger,
+        });
+    },
+], credentialsTreatedAsExpired);
+const credentialsWillNeedRefresh = (credentials) => credentials?.expiration !== undefined;
+const credentialsTreatedAsExpired = (credentials) => credentials?.expiration !== undefined && credentials.expiration.getTime() - Date.now() < 300000;
+
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/util-user-agent-node/dist-es/defaultUserAgent.js + 3 modules
+var defaultUserAgent = __webpack_require__(2228);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/util-user-agent-node/dist-es/nodeAppIdConfigOptions.js
+var nodeAppIdConfigOptions = __webpack_require__(5913);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/config-resolver/dist-es/regionConfig/config.js
+var regionConfig_config = __webpack_require__(2778);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/config-resolver/dist-es/endpointsConfig/NodeUseDualstackEndpointConfigOptions.js
+var NodeUseDualstackEndpointConfigOptions = __webpack_require__(2154);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/config-resolver/dist-es/endpointsConfig/NodeUseFipsEndpointConfigOptions.js
+var NodeUseFipsEndpointConfigOptions = __webpack_require__(8164);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/hash-node/dist-es/index.js
+var hash_node_dist_es = __webpack_require__(1071);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-config-provider/dist-es/booleanSelector.js
+var booleanSelector = __webpack_require__(2284);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-config-provider/dist-es/types.js
+var types = __webpack_require__(6088);
+;// ../../../node_modules/@smithy/middleware-compression/dist-es/NODE_DISABLE_REQUEST_COMPRESSION_CONFIG_OPTIONS.js
+
+const NODE_DISABLE_REQUEST_COMPRESSION_ENV_NAME = "AWS_DISABLE_REQUEST_COMPRESSION";
+const NODE_DISABLE_REQUEST_COMPRESSION_INI_NAME = "disable_request_compression";
+const DEFAULT_DISABLE_REQUEST_COMPRESSION = false;
+const NODE_DISABLE_REQUEST_COMPRESSION_CONFIG_OPTIONS = {
+    environmentVariableSelector: (env) => (0,booleanSelector/* booleanSelector */.Q)(env, NODE_DISABLE_REQUEST_COMPRESSION_ENV_NAME, types/* SelectorType */.c.ENV),
+    configFileSelector: (profile) => (0,booleanSelector/* booleanSelector */.Q)(profile, NODE_DISABLE_REQUEST_COMPRESSION_INI_NAME, types/* SelectorType */.c.CONFIG),
+    default: DEFAULT_DISABLE_REQUEST_COMPRESSION,
+};
+
+;// ../../../node_modules/@smithy/util-config-provider/dist-es/numberSelector.js
+const numberSelector = (obj, key, type) => {
+    if (!(key in obj))
+        return undefined;
+    const numberValue = parseInt(obj[key], 10);
+    if (Number.isNaN(numberValue)) {
+        throw new TypeError(`Cannot load ${type} '${key}'. Expected number, got '${obj[key]}'.`);
+    }
+    return numberValue;
+};
+
+;// ../../../node_modules/@smithy/middleware-compression/dist-es/NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_CONFIG_OPTIONS.js
+
+const NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_ENV_NAME = "AWS_REQUEST_MIN_COMPRESSION_SIZE_BYTES";
+const NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_INI_NAME = "request_min_compression_size_bytes";
+const DEFAULT_NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES = 10240;
+const NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_CONFIG_OPTIONS = {
+    environmentVariableSelector: (env) => numberSelector(env, NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_ENV_NAME, types/* SelectorType */.c.ENV),
+    configFileSelector: (profile) => numberSelector(profile, NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_INI_NAME, types/* SelectorType */.c.CONFIG),
+    default: DEFAULT_NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES,
+};
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/node-config-provider/dist-es/configLoader.js + 5 modules
+var configLoader = __webpack_require__(2851);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/node-http-handler.js + 10 modules
+var node_http_handler = __webpack_require__(6403);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/stream-collector/index.js + 1 modules
+var stream_collector = __webpack_require__(596);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/emitWarningIfUnsupportedVersion.js
+var dist_es_emitWarningIfUnsupportedVersion = __webpack_require__(1317);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/defaults-mode.js
+var defaults_mode = __webpack_require__(100);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-body-length-node/dist-es/calculateBodyLength.js
+var calculateBodyLength = __webpack_require__(1221);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-defaults-mode-node/dist-es/resolveDefaultsModeConfig.js + 2 modules
+var resolveDefaultsModeConfig = __webpack_require__(8902);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-retry/dist-es/config.js
+var dist_es_config = __webpack_require__(3881);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/httpAuthSchemes/aws_sdk/AwsSdkSigV4Signer.js + 4 modules
+var AwsSdkSigV4Signer = __webpack_require__(4362);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/protocols/RpcProtocol.js
+var RpcProtocol = __webpack_require__(669);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/schema/deref.js
+var deref = __webpack_require__(5123);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/schema/schemas/NormalizedSchema.js
+var NormalizedSchema = __webpack_require__(3680);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/schema/TypeRegistry.js
+var TypeRegistry = __webpack_require__(4420);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/ProtocolLib.js
+var ProtocolLib = __webpack_require__(1374);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/JsonCodec.js + 4 modules
+var JsonCodec = __webpack_require__(1652);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/parseJsonBody.js + 1 modules
+var parseJsonBody = __webpack_require__(7552);
+;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/AwsJsonRpcProtocol.js
+
+
+
+
+
+class AwsJsonRpcProtocol extends RpcProtocol/* RpcProtocol */.M {
+    serializer;
+    deserializer;
+    serviceTarget;
+    codec;
+    mixin;
+    awsQueryCompatible;
+    constructor({ defaultNamespace, serviceTarget, awsQueryCompatible, jsonCodec, }) {
+        super({
+            defaultNamespace,
+        });
+        this.serviceTarget = serviceTarget;
+        this.codec =
+            jsonCodec ??
+                new JsonCodec/* JsonCodec */.V({
+                    timestampFormat: {
+                        useTrait: true,
+                        default: 7,
+                    },
+                    jsonName: false,
+                });
+        this.serializer = this.codec.createSerializer();
+        this.deserializer = this.codec.createDeserializer();
+        this.awsQueryCompatible = !!awsQueryCompatible;
+        this.mixin = new ProtocolLib/* ProtocolLib */.U(this.awsQueryCompatible);
+    }
+    async serializeRequest(operationSchema, input, context) {
+        const request = await super.serializeRequest(operationSchema, input, context);
+        if (!request.path.endsWith("/")) {
+            request.path += "/";
+        }
+        Object.assign(request.headers, {
+            "content-type": `application/x-amz-json-${this.getJsonRpcVersion()}`,
+            "x-amz-target": `${this.serviceTarget}.${operationSchema.name}`,
+        });
+        if (this.awsQueryCompatible) {
+            request.headers["x-amzn-query-mode"] = "true";
+        }
+        if ((0,deref/* deref */.L)(operationSchema.input) === "unit" || !request.body) {
+            request.body = "{}";
+        }
+        return request;
+    }
+    getPayloadCodec() {
+        return this.codec;
+    }
+    async handleError(operationSchema, context, response, dataObject, metadata) {
+        if (this.awsQueryCompatible) {
+            this.mixin.setQueryCompatError(dataObject, response);
+        }
+        const errorIdentifier = (0,parseJsonBody/* loadRestJsonErrorCode */.cJ)(response, dataObject) ?? "Unknown";
+        const { errorSchema, errorMetadata } = await this.mixin.getErrorSchemaOrThrowBaseException(errorIdentifier, this.options.defaultNamespace, response, dataObject, metadata, this.awsQueryCompatible ? this.mixin.findQueryCompatibleError : undefined);
+        const ns = NormalizedSchema/* NormalizedSchema */.l.of(errorSchema);
+        const message = dataObject.message ?? dataObject.Message ?? "Unknown";
+        const ErrorCtor = TypeRegistry/* TypeRegistry */.O.for(errorSchema[1]).getErrorCtor(errorSchema) ?? Error;
+        const exception = new ErrorCtor(message);
+        const output = {};
+        for (const [name, member] of ns.structIterator()) {
+            if (dataObject[name] != null) {
+                output[name] = this.codec.createDeserializer().readObject(member, dataObject[name]);
+            }
+        }
+        if (this.awsQueryCompatible) {
+            this.mixin.queryCompatOutput(dataObject, output);
+        }
+        throw this.mixin.decorateServiceException(Object.assign(exception, errorMetadata, {
+            $fault: ns.getMergedTraits().error,
+            message,
+        }, output), dataObject);
+    }
+}
+
+;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/AwsJson1_0Protocol.js
+
+class AwsJson1_0Protocol extends AwsJsonRpcProtocol {
+    constructor({ defaultNamespace, serviceTarget, awsQueryCompatible, jsonCodec, }) {
+        super({
+            defaultNamespace,
+            serviceTarget,
+            awsQueryCompatible,
+            jsonCodec,
+        });
+    }
+    getShapeId() {
+        return "aws.protocols#awsJson1_0";
+    }
+    getJsonRpcVersion() {
+        return "1.0";
+    }
+    getDefaultContentType() {
+        return "application/x-amz-json-1.0";
+    }
+}
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/NoOpLogger.js
+var NoOpLogger = __webpack_require__(5424);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/url-parser/dist-es/index.js + 1 modules
+var url_parser_dist_es = __webpack_require__(4291);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-base64/dist-es/fromBase64.js
+var fromBase64 = __webpack_require__(9373);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-base64/dist-es/toBase64.js
+var toBase64 = __webpack_require__(4272);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-utf8/dist-es/fromUtf8.js
+var fromUtf8 = __webpack_require__(3661);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-utf8/dist-es/toUtf8.js
+var toUtf8 = __webpack_require__(4024);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/util-endpoints/dist-es/index.js + 15 modules
+var util_endpoints_dist_es = __webpack_require__(1881);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-endpoints/dist-es/cache/EndpointCache.js
+var EndpointCache = __webpack_require__(243);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-endpoints/dist-es/resolveEndpoint.js + 25 modules
+var resolveEndpoint = __webpack_require__(9196);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-endpoints/dist-es/utils/customEndpointFunctions.js
+var customEndpointFunctions = __webpack_require__(7506);
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/endpoint/ruleset.js
+const w = "required", x = "fn", y = "argv", z = "ref", A = "properties", B = "headers";
+const a = true, b = false, c = "isSet", d = "booleanEquals", e = "error", f = "endpoint", g = "tree", h = "PartitionResult", i = { [w]: true, "default": false, "type": "boolean" }, j = { [w]: false, "type": "string" }, k = { [z]: "Endpoint" }, l = { [x]: d, [y]: [{ [z]: "UseFIPS" }, true] }, m = { [z]: "UseFIPS" }, n = { [x]: d, [y]: [{ [z]: "UseDualStack" }, true] }, o = {}, p = { [x]: "stringEquals", [y]: [{ [x]: "getAttr", [y]: [{ [z]: h }, "name"] }, "aws-us-gov"] }, q = { [x]: d, [y]: [{ [z]: "UseDualStack" }, false] }, r = { "url": "https://monitoring.{Region}.{PartitionResult#dnsSuffix}", [A]: {}, [B]: {} }, s = { "url": "https://monitoring.{Region}.{PartitionResult#dualStackDnsSuffix}", [A]: {}, [B]: {} }, t = { [x]: "getAttr", [y]: [{ [z]: h }, "supportsFIPS"] }, u = { [x]: d, [y]: [true, { [x]: "getAttr", [y]: [{ [z]: h }, "supportsDualStack"] }] }, v = [{ [z]: "Region" }];
+const _data = { version: "1.0", parameters: { UseDualStack: i, UseFIPS: i, Endpoint: j, Region: j }, rules: [{ conditions: [{ [x]: c, [y]: [k] }], rules: [{ conditions: [l], error: "Invalid Configuration: FIPS and custom endpoint are not supported", type: e }, { rules: [{ conditions: [n], error: "Invalid Configuration: Dualstack and custom endpoint are not supported", type: e }, { endpoint: { url: k, [A]: o, [B]: o }, type: f }], type: g }], type: g }, { rules: [{ conditions: [{ [x]: c, [y]: v }], rules: [{ conditions: [{ [x]: "aws.partition", [y]: v, assign: h }], rules: [{ conditions: [p, l, q], endpoint: r, type: f }, { conditions: [p, l, n], endpoint: s, type: f }, { conditions: [l, n], rules: [{ conditions: [{ [x]: d, [y]: [a, t] }, u], rules: [{ endpoint: { url: "https://monitoring-fips.{Region}.{PartitionResult#dualStackDnsSuffix}", [A]: o, [B]: o }, type: f }], type: g }, { error: "FIPS and DualStack are enabled, but this partition does not support one or both", type: e }], type: g }, { conditions: [l, q], rules: [{ conditions: [{ [x]: d, [y]: [t, a] }], rules: [{ endpoint: { url: "https://monitoring-fips.{Region}.{PartitionResult#dnsSuffix}", [A]: o, [B]: o }, type: f }], type: g }, { error: "FIPS is enabled but this partition does not support FIPS", type: e }], type: g }, { conditions: [{ [x]: d, [y]: [m, b] }, n], rules: [{ conditions: [u], rules: [{ endpoint: s, type: f }], type: g }, { error: "DualStack is enabled but this partition does not support DualStack", type: e }], type: g }, { endpoint: r, type: f }], type: g }], type: g }, { error: "Invalid Configuration: Missing Region", type: e }], type: g }] };
+const ruleSet = _data;
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/endpoint/endpointResolver.js
+
+
+
+const cache = new EndpointCache/* EndpointCache */.k({
+    size: 50,
+    params: ["Endpoint", "Region", "UseDualStack", "UseFIPS"],
+});
+const defaultEndpointResolver = (endpointParams, context = {}) => {
+    return cache.get(endpointParams, () => (0,resolveEndpoint/* resolveEndpoint */.s)(ruleSet, {
+        endpointParams: endpointParams,
+        logger: context.logger,
+    }));
+};
+customEndpointFunctions/* customEndpointFunctions */.m.aws = util_endpoints_dist_es/* awsEndpointFunctions */.UF;
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/runtimeConfig.shared.js
+
+
+
+
+
+
+
+
+const getRuntimeConfig = (config) => {
+    return {
+        apiVersion: "2010-08-01",
+        base64Decoder: config?.base64Decoder ?? fromBase64/* fromBase64 */.E,
+        base64Encoder: config?.base64Encoder ?? toBase64/* toBase64 */.n,
+        disableHostPrefix: config?.disableHostPrefix ?? false,
+        endpointProvider: config?.endpointProvider ?? defaultEndpointResolver,
+        extensions: config?.extensions ?? [],
+        httpAuthSchemeProvider: config?.httpAuthSchemeProvider ?? defaultCloudWatchHttpAuthSchemeProvider,
+        httpAuthSchemes: config?.httpAuthSchemes ?? [
+            {
+                schemeId: "aws.auth#sigv4",
+                identityProvider: (ipc) => ipc.getIdentityProvider("aws.auth#sigv4"),
+                signer: new AwsSdkSigV4Signer/* AwsSdkSigV4Signer */.f2(),
+            },
+        ],
+        logger: config?.logger ?? new NoOpLogger/* NoOpLogger */.N(),
+        protocol: config?.protocol ?? AwsJson1_0Protocol,
+        protocolSettings: config?.protocolSettings ?? {
+            defaultNamespace: "com.amazonaws.cloudwatch",
+            xmlNamespace: "http://monitoring.amazonaws.com/doc/2010-08-01/",
+            version: "2010-08-01",
+            serviceTarget: "GraniteServiceVersion20100801",
+            awsQueryCompatible: true,
+        },
+        serviceId: config?.serviceId ?? "CloudWatch",
+        urlParser: config?.urlParser ?? url_parser_dist_es/* parseUrl */.D,
+        utf8Decoder: config?.utf8Decoder ?? fromUtf8/* fromUtf8 */.a,
+        utf8Encoder: config?.utf8Encoder ?? toUtf8/* toUtf8 */.P,
+    };
+};
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/runtimeConfig.js
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const runtimeConfig_getRuntimeConfig = (config) => {
+    (0,dist_es_emitWarningIfUnsupportedVersion/* emitWarningIfUnsupportedVersion */.I)(process.version);
+    const defaultsMode = (0,resolveDefaultsModeConfig/* resolveDefaultsModeConfig */.I)(config);
+    const defaultConfigProvider = () => defaultsMode().then(defaults_mode/* loadConfigsForDefaultMode */.l);
+    const clientSharedValues = getRuntimeConfig(config);
+    (0,emitWarningIfUnsupportedVersion/* emitWarningIfUnsupportedVersion */.I)(process.version);
+    const loaderConfig = {
+        profile: config?.profile,
+        logger: clientSharedValues.logger,
+    };
+    return {
+        ...clientSharedValues,
+        ...config,
+        runtime: "node",
+        defaultsMode,
+        authSchemePreference: config?.authSchemePreference ?? (0,configLoader/* loadConfig */.Z)(NODE_AUTH_SCHEME_PREFERENCE_OPTIONS/* NODE_AUTH_SCHEME_PREFERENCE_OPTIONS */.$, loaderConfig),
+        bodyLengthChecker: config?.bodyLengthChecker ?? calculateBodyLength/* calculateBodyLength */.n,
+        credentialDefaultProvider: config?.credentialDefaultProvider ?? defaultProvider,
+        defaultUserAgentProvider: config?.defaultUserAgentProvider ?? (0,defaultUserAgent/* createDefaultUserAgentProvider */.pf)({ serviceId: clientSharedValues.serviceId, clientVersion: package_namespaceObject.rE }),
+        disableRequestCompression: config?.disableRequestCompression ?? (0,configLoader/* loadConfig */.Z)(NODE_DISABLE_REQUEST_COMPRESSION_CONFIG_OPTIONS, config),
+        maxAttempts: config?.maxAttempts ?? (0,configLoader/* loadConfig */.Z)(dist_es_configurations/* NODE_MAX_ATTEMPT_CONFIG_OPTIONS */.qs, config),
+        region: config?.region ?? (0,configLoader/* loadConfig */.Z)(regionConfig_config/* NODE_REGION_CONFIG_OPTIONS */.GG, { ...regionConfig_config/* NODE_REGION_CONFIG_FILE_OPTIONS */.zH, ...loaderConfig }),
+        requestHandler: node_http_handler/* NodeHttpHandler */.$.create(config?.requestHandler ?? defaultConfigProvider),
+        requestMinCompressionSizeBytes: config?.requestMinCompressionSizeBytes ?? (0,configLoader/* loadConfig */.Z)(NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_CONFIG_OPTIONS, config),
+        retryMode: config?.retryMode ??
+            (0,configLoader/* loadConfig */.Z)({
+                ...dist_es_configurations/* NODE_RETRY_MODE_CONFIG_OPTIONS */.kN,
+                default: async () => (await defaultConfigProvider()).retryMode || dist_es_config/* DEFAULT_RETRY_MODE */.L0,
+            }, config),
+        sha256: config?.sha256 ?? hash_node_dist_es/* Hash */.V.bind(null, "sha256"),
+        streamCollector: config?.streamCollector ?? stream_collector/* streamCollector */.k,
+        useDualstackEndpoint: config?.useDualstackEndpoint ?? (0,configLoader/* loadConfig */.Z)(NodeUseDualstackEndpointConfigOptions/* NODE_USE_DUALSTACK_ENDPOINT_CONFIG_OPTIONS */.e$, loaderConfig),
+        useFipsEndpoint: config?.useFipsEndpoint ?? (0,configLoader/* loadConfig */.Z)(NodeUseFipsEndpointConfigOptions/* NODE_USE_FIPS_ENDPOINT_CONFIG_OPTIONS */.Ko, loaderConfig),
+        userAgentAppId: config?.userAgentAppId ?? (0,configLoader/* loadConfig */.Z)(nodeAppIdConfigOptions/* NODE_APP_ID_CONFIG_OPTIONS */.hV, loaderConfig),
+    };
+};
+
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/region-config-resolver/dist-es/extensions/index.js
+var dist_es_extensions = __webpack_require__(9825);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/extensions/httpExtensionConfiguration.js
+var httpExtensionConfiguration = __webpack_require__(4765);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/extensions/defaultExtensionConfiguration.js + 3 modules
+var defaultExtensionConfiguration = __webpack_require__(8382);
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/auth/httpAuthExtensionConfiguration.js
+const getHttpAuthExtensionConfiguration = (runtimeConfig) => {
+    const _httpAuthSchemes = runtimeConfig.httpAuthSchemes;
+    let _httpAuthSchemeProvider = runtimeConfig.httpAuthSchemeProvider;
+    let _credentials = runtimeConfig.credentials;
+    return {
+        setHttpAuthScheme(httpAuthScheme) {
+            const index = _httpAuthSchemes.findIndex((scheme) => scheme.schemeId === httpAuthScheme.schemeId);
+            if (index === -1) {
+                _httpAuthSchemes.push(httpAuthScheme);
+            }
+            else {
+                _httpAuthSchemes.splice(index, 1, httpAuthScheme);
+            }
+        },
+        httpAuthSchemes() {
+            return _httpAuthSchemes;
+        },
+        setHttpAuthSchemeProvider(httpAuthSchemeProvider) {
+            _httpAuthSchemeProvider = httpAuthSchemeProvider;
+        },
+        httpAuthSchemeProvider() {
+            return _httpAuthSchemeProvider;
+        },
+        setCredentials(credentials) {
+            _credentials = credentials;
+        },
+        credentials() {
+            return _credentials;
+        },
+    };
+};
+const resolveHttpAuthRuntimeConfig = (config) => {
+    return {
+        httpAuthSchemes: config.httpAuthSchemes(),
+        httpAuthSchemeProvider: config.httpAuthSchemeProvider(),
+        credentials: config.credentials(),
+    };
+};
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/runtimeExtensions.js
+
+
+
+
+const resolveRuntimeExtensions = (runtimeConfig, extensions) => {
+    const extensionConfiguration = Object.assign((0,dist_es_extensions/* getAwsRegionExtensionConfiguration */.R)(runtimeConfig), (0,defaultExtensionConfiguration/* getDefaultExtensionConfiguration */.xA)(runtimeConfig), (0,httpExtensionConfiguration/* getHttpHandlerExtensionConfiguration */.e)(runtimeConfig), getHttpAuthExtensionConfiguration(runtimeConfig));
+    extensions.forEach((extension) => extension.configure(extensionConfiguration));
+    return Object.assign(runtimeConfig, (0,dist_es_extensions/* resolveAwsRegionExtensionConfiguration */.$)(extensionConfiguration), (0,defaultExtensionConfiguration/* resolveDefaultRuntimeConfig */.uv)(extensionConfiguration), (0,httpExtensionConfiguration/* resolveHttpHandlerRuntimeConfig */.j)(extensionConfiguration), resolveHttpAuthRuntimeConfig(extensionConfiguration));
+};
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/CloudWatchClient.js
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+class CloudWatchClient extends client/* Client */.K {
+    config;
+    constructor(...[configuration]) {
+        const _config_0 = runtimeConfig_getRuntimeConfig(configuration || {});
+        super(_config_0);
+        this.initConfig = _config_0;
+        const _config_1 = resolveClientEndpointParameters(_config_0);
+        const _config_2 = (0,configurations/* resolveUserAgentConfig */.D)(_config_1);
+        const _config_3 = (0,dist_es_configurations/* resolveRetryConfig */.$z)(_config_2);
+        const _config_4 = (0,resolveRegionConfig/* resolveRegionConfig */.T)(_config_3);
+        const _config_5 = (0,dist_es/* resolveHostHeaderConfig */.OV)(_config_4);
+        const _config_6 = (0,resolveEndpointConfig/* resolveEndpointConfig */.C)(_config_5);
+        const _config_7 = resolveHttpAuthSchemeConfig(_config_6);
+        const _config_8 = resolveCompressionConfig(_config_7);
+        const _config_9 = resolveRuntimeExtensions(_config_8, configuration?.extensions || []);
+        this.config = _config_9;
+        this.middlewareStack.use((0,getSchemaSerdePlugin/* getSchemaSerdePlugin */.wq)(this.config));
+        this.middlewareStack.use((0,user_agent_middleware/* getUserAgentPlugin */.sM)(this.config));
+        this.middlewareStack.use((0,retryMiddleware/* getRetryPlugin */.ey)(this.config));
+        this.middlewareStack.use((0,middleware_content_length_dist_es/* getContentLengthPlugin */.vK)(this.config));
+        this.middlewareStack.use((0,dist_es/* getHostHeaderPlugin */.TC)(this.config));
+        this.middlewareStack.use((0,loggerMiddleware/* getLoggerPlugin */.Y7)(this.config));
+        this.middlewareStack.use((0,getRecursionDetectionPlugin/* getRecursionDetectionPlugin */.n)(this.config));
+        this.middlewareStack.use((0,getHttpAuthSchemeEndpointRuleSetPlugin/* getHttpAuthSchemeEndpointRuleSetPlugin */.w)(this.config, {
+            httpAuthSchemeParametersProvider: defaultCloudWatchHttpAuthSchemeParametersProvider,
+            identityProviderConfigProvider: async (config) => new DefaultIdentityProviderConfig/* DefaultIdentityProviderConfig */.h({
+                "aws.auth#sigv4": config.credentials,
+            }),
+        }));
+        this.middlewareStack.use((0,getHttpSigningMiddleware/* getHttpSigningPlugin */.l)(this.config));
+    }
+    destroy() {
+        super.destroy();
+    }
+}
+
+;// ../../../node_modules/@smithy/smithy-client/dist-es/create-aggregated-client.js
+const createAggregatedClient = (commands, Client) => {
+    for (const command of Object.keys(commands)) {
+        const CommandCtor = commands[command];
+        const methodImpl = async function (args, optionsOrCb, cb) {
+            const command = new CommandCtor(args);
+            if (typeof optionsOrCb === "function") {
+                this.send(command, optionsOrCb);
+            }
+            else if (typeof cb === "function") {
+                if (typeof optionsOrCb !== "object")
+                    throw new Error(`Expected http options but got ${typeof optionsOrCb}`);
+                this.send(command, optionsOrCb || {}, cb);
+            }
+            else {
+                return this.send(command, optionsOrCb);
+            }
+        };
+        const methodName = (command[0].toLowerCase() + command.slice(1)).replace(/Command$/, "");
+        Client.prototype[methodName] = methodImpl;
+    }
+};
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-endpoint/dist-es/getEndpointPlugin.js + 5 modules
+var getEndpointPlugin = __webpack_require__(837);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/command.js + 1 modules
+var command = __webpack_require__(4244);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/exceptions.js
+var exceptions = __webpack_require__(7842);
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/models/CloudWatchServiceException.js
+
+
+class CloudWatchServiceException extends exceptions/* ServiceException */.T {
+    constructor(options) {
+        super(options);
+        Object.setPrototypeOf(this, CloudWatchServiceException.prototype);
+    }
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/models/errors.js
+
+class ConcurrentModificationException extends CloudWatchServiceException {
+    name = "ConcurrentModificationException";
+    $fault = "client";
+    Message;
+    constructor(opts) {
+        super({
+            name: "ConcurrentModificationException",
+            $fault: "client",
+            ...opts,
+        });
+        Object.setPrototypeOf(this, ConcurrentModificationException.prototype);
+        this.Message = opts.Message;
+    }
+}
+class ConflictException extends CloudWatchServiceException {
+    name = "ConflictException";
+    $fault = "client";
+    Message;
+    constructor(opts) {
+        super({
+            name: "ConflictException",
+            $fault: "client",
+            ...opts,
+        });
+        Object.setPrototypeOf(this, ConflictException.prototype);
+        this.Message = opts.Message;
+    }
+}
+class DashboardInvalidInputError extends CloudWatchServiceException {
+    name = "DashboardInvalidInputError";
+    $fault = "client";
+    dashboardValidationMessages;
+    constructor(opts) {
+        super({
+            name: "DashboardInvalidInputError",
+            $fault: "client",
+            ...opts,
+        });
+        Object.setPrototypeOf(this, DashboardInvalidInputError.prototype);
+        this.dashboardValidationMessages = opts.dashboardValidationMessages;
+    }
+}
+class DashboardNotFoundError extends CloudWatchServiceException {
+    name = "DashboardNotFoundError";
+    $fault = "client";
+    constructor(opts) {
+        super({
+            name: "DashboardNotFoundError",
+            $fault: "client",
+            ...opts,
+        });
+        Object.setPrototypeOf(this, DashboardNotFoundError.prototype);
+    }
+}
+class ResourceNotFound extends CloudWatchServiceException {
+    name = "ResourceNotFound";
+    $fault = "client";
+    constructor(opts) {
+        super({
+            name: "ResourceNotFound",
+            $fault: "client",
+            ...opts,
+        });
+        Object.setPrototypeOf(this, ResourceNotFound.prototype);
+    }
+}
+class InternalServiceFault extends CloudWatchServiceException {
+    name = "InternalServiceFault";
+    $fault = "server";
+    Message;
+    constructor(opts) {
+        super({
+            name: "InternalServiceFault",
+            $fault: "server",
+            ...opts,
+        });
+        Object.setPrototypeOf(this, InternalServiceFault.prototype);
+        this.Message = opts.Message;
+    }
+}
+class InvalidParameterCombinationException extends CloudWatchServiceException {
+    name = "InvalidParameterCombinationException";
+    $fault = "client";
+    constructor(opts) {
+        super({
+            name: "InvalidParameterCombinationException",
+            $fault: "client",
+            ...opts,
+        });
+        Object.setPrototypeOf(this, InvalidParameterCombinationException.prototype);
+    }
+}
+class InvalidParameterValueException extends CloudWatchServiceException {
+    name = "InvalidParameterValueException";
+    $fault = "client";
+    constructor(opts) {
+        super({
+            name: "InvalidParameterValueException",
+            $fault: "client",
+            ...opts,
+        });
+        Object.setPrototypeOf(this, InvalidParameterValueException.prototype);
+    }
+}
+class MissingRequiredParameterException extends CloudWatchServiceException {
+    name = "MissingRequiredParameterException";
+    $fault = "client";
+    constructor(opts) {
+        super({
+            name: "MissingRequiredParameterException",
+            $fault: "client",
+            ...opts,
+        });
+        Object.setPrototypeOf(this, MissingRequiredParameterException.prototype);
+    }
+}
+class ResourceNotFoundException extends CloudWatchServiceException {
+    name = "ResourceNotFoundException";
+    $fault = "client";
+    ResourceType;
+    ResourceId;
+    Message;
+    constructor(opts) {
+        super({
+            name: "ResourceNotFoundException",
+            $fault: "client",
+            ...opts,
+        });
+        Object.setPrototypeOf(this, ResourceNotFoundException.prototype);
+        this.ResourceType = opts.ResourceType;
+        this.ResourceId = opts.ResourceId;
+        this.Message = opts.Message;
+    }
+}
+class InvalidNextToken extends CloudWatchServiceException {
+    name = "InvalidNextToken";
+    $fault = "client";
+    constructor(opts) {
+        super({
+            name: "InvalidNextToken",
+            $fault: "client",
+            ...opts,
+        });
+        Object.setPrototypeOf(this, InvalidNextToken.prototype);
+    }
+}
+class LimitExceededException extends CloudWatchServiceException {
+    name = "LimitExceededException";
+    $fault = "client";
+    Message;
+    constructor(opts) {
+        super({
+            name: "LimitExceededException",
+            $fault: "client",
+            ...opts,
+        });
+        Object.setPrototypeOf(this, LimitExceededException.prototype);
+        this.Message = opts.Message;
+    }
+}
+class LimitExceededFault extends CloudWatchServiceException {
+    name = "LimitExceededFault";
+    $fault = "client";
+    constructor(opts) {
+        super({
+            name: "LimitExceededFault",
+            $fault: "client",
+            ...opts,
+        });
+        Object.setPrototypeOf(this, LimitExceededFault.prototype);
+    }
+}
+class InvalidFormatFault extends CloudWatchServiceException {
+    name = "InvalidFormatFault";
+    $fault = "client";
+    constructor(opts) {
+        super({
+            name: "InvalidFormatFault",
+            $fault: "client",
+            ...opts,
+        });
+        Object.setPrototypeOf(this, InvalidFormatFault.prototype);
+    }
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/schemas/schemas_0.js
+const _A = "Average";
+const _AA = "AlarmActions";
+const _AAV = "ApproximateAggregateValue";
+const _AAl = "AlarmArn";
+const _AC = "AlarmContributor";
+const _ACA = "AlarmContributorAttributes";
+const _ACI = "AlarmContributorId";
+const _ACUT = "AlarmConfigurationUpdatedTimestamp";
+const _ACl = "AlarmContributors";
+const _AD = "AnomalyDetector";
+const _ADC = "AnomalyDetectorConfiguration";
+const _ADETR = "AnomalyDetectorExcludedTimeRanges";
+const _ADT = "AnomalyDetectorTypes";
+const _ADl = "AlarmDescription";
+const _ADn = "AnomalyDetectors";
+const _AE = "ActionsEnabled";
+const _AHI = "AlarmHistoryItem";
+const _AHIl = "AlarmHistoryItems";
+const _AI = "AccountId";
+const _AN = "AlarmName";
+const _ANP = "AlarmNamePrefix";
+const _ANl = "AlarmNames";
+const _AOTL = "ApplyOnTransformedLogs";
+const _AP = "ActionPrefix";
+const _AR = "AlarmRule";
+const _AS = "ActionsSuppressor";
+const _ASB = "ActionsSuppressedBy";
+const _ASEP = "ActionsSuppressorExtensionPeriod";
+const _ASR = "ActionsSuppressedReason";
+const _ASWP = "ActionsSuppressorWaitPeriod";
+const _ASd = "AdditionalStatistics";
+const _ASg = "AggregationStatistic";
+const _AT = "AlarmType";
+const _ATl = "AlarmTypes";
+const _AUC = "ApproximateUniqueCount";
+const _AV = "AggregateValue";
+const _AVp = "ApproximateValue";
+const _Ar = "Arn";
+const _At = "Attributes";
+const _BF = "BatchFailures";
+const _C = "Configuration";
+const _CA = "ContributorAttributes";
+const _CAo = "CompositeAlarm";
+const _CAom = "CompositeAlarms";
+const _CD = "CreationDate";
+const _CE = "ConflictException";
+const _CI = "ContributorId";
+const _CME = "ConcurrentModificationException";
+const _CO = "ComparisonOperator";
+const _COAN = "ChildrenOfAlarmName";
+const _Co = "Contributors";
+const _Cod = "Code";
+const _Cou = "Counts";
+const _D = "Dimensions";
+const _DA = "DashboardArn";
+const _DAA = "DisableAlarmActions";
+const _DAAI = "DisableAlarmActionsInput";
+const _DAC = "DescribeAlarmContributors";
+const _DACI = "DescribeAlarmContributorsInput";
+const _DACO = "DescribeAlarmContributorsOutput";
+const _DAD = "DeleteAnomalyDetector";
+const _DADI = "DeleteAnomalyDetectorInput";
+const _DADIe = "DescribeAnomalyDetectorsInput";
+const _DADO = "DeleteAnomalyDetectorOutput";
+const _DADOe = "DescribeAnomalyDetectorsOutput";
+const _DADe = "DescribeAnomalyDetectors";
+const _DAFM = "DescribeAlarmsForMetric";
+const _DAFMI = "DescribeAlarmsForMetricInput";
+const _DAFMO = "DescribeAlarmsForMetricOutput";
+const _DAH = "DescribeAlarmHistory";
+const _DAHI = "DescribeAlarmHistoryInput";
+const _DAHO = "DescribeAlarmHistoryOutput";
+const _DAI = "DeleteAlarmsInput";
+const _DAIe = "DescribeAlarmsInput";
+const _DAO = "DescribeAlarmsOutput";
+const _DAe = "DeleteAlarms";
+const _DAes = "DescribeAlarms";
+const _DB = "DashboardBody";
+const _DD = "DeleteDashboards";
+const _DDI = "DeleteDashboardsInput";
+const _DDO = "DeleteDashboardsOutput";
+const _DE = "DashboardEntry";
+const _DEa = "DashboardEntries";
+const _DF = "DimensionFilter";
+const _DFi = "DimensionFilters";
+const _DIIE = "DashboardInvalidInputError";
+const _DIR = "DeleteInsightRules";
+const _DIRI = "DeleteInsightRulesInput";
+const _DIRIe = "DescribeInsightRulesInput";
+const _DIRIi = "DisableInsightRulesInput";
+const _DIRO = "DeleteInsightRulesOutput";
+const _DIROe = "DescribeInsightRulesOutput";
+const _DIROi = "DisableInsightRulesOutput";
+const _DIRe = "DescribeInsightRules";
+const _DIRi = "DisableInsightRules";
+const _DMS = "DeleteMetricStream";
+const _DMSI = "DeleteMetricStreamInput";
+const _DMSO = "DeleteMetricStreamOutput";
+const _DN = "DashboardName";
+const _DNFE = "DashboardNotFoundError";
+const _DNP = "DashboardNamePrefix";
+const _DNa = "DashboardNames";
+const _DP = "DataPath";
+const _DTA = "DatapointsToAlarm";
+const _DVM = "DashboardValidationMessage";
+const _DVMa = "DashboardValidationMessages";
+const _Da = "Datapoint";
+const _Dat = "Datapoints";
+const _De = "Definition";
+const _Di = "Dimension";
+const _E = "Entity";
+const _EAA = "EnableAlarmActions";
+const _EAAI = "EnableAlarmActionsInput";
+const _ED = "EndDate";
+const _EF = "ExcludeFilters";
+const _EIR = "EnableInsightRules";
+const _EIRI = "EnableInsightRulesInput";
+const _EIRO = "EnableInsightRulesOutput";
+const _ELSCP = "EvaluateLowSampleCountPercentile";
+const _EMD = "EntityMetricData";
+const _EMDL = "EntityMetricDataList";
+const _EP = "EvaluationPeriods";
+const _ES = "ExtendedStatistics";
+const _ESv = "EvaluationState";
+const _ESx = "ExtendedStatistic";
+const _ET = "EndTime";
+const _ETR = "ExcludedTimeRanges";
+const _ETx = "ExceptionType";
+const _En = "Entries";
+const _Ex = "Expression";
+const _F = "Failures";
+const _FA = "FirehoseArn";
+const _FC = "FailureCode";
+const _FD = "FailureDescription";
+const _FR = "FailureResource";
+const _GD = "GetDashboard";
+const _GDI = "GetDashboardInput";
+const _GDO = "GetDashboardOutput";
+const _GIRR = "GetInsightRuleReport";
+const _GIRRI = "GetInsightRuleReportInput";
+const _GIRRO = "GetInsightRuleReportOutput";
+const _GMD = "GetMetricData";
+const _GMDI = "GetMetricDataInput";
+const _GMDO = "GetMetricDataOutput";
+const _GMS = "GetMetricStatistics";
+const _GMSI = "GetMetricStatisticsInput";
+const _GMSIe = "GetMetricStreamInput";
+const _GMSO = "GetMetricStatisticsOutput";
+const _GMSOe = "GetMetricStreamOutput";
+const _GMSe = "GetMetricStream";
+const _GMWI = "GetMetricWidgetImage";
+const _GMWII = "GetMetricWidgetImageInput";
+const _GMWIO = "GetMetricWidgetImageOutput";
+const _HD = "HistoryData";
+const _HIT = "HistoryItemType";
+const _HS = "HistorySummary";
+const _I = "Id";
+const _IDA = "InsufficientDataActions";
+const _IF = "IncludeFilters";
+const _IFF = "InvalidFormatFault";
+const _ILA = "IncludeLinkedAccounts";
+const _ILAM = "IncludeLinkedAccountsMetrics";
+const _IM = "IncludeMetrics";
+const _INT = "InvalidNextToken";
+const _IPCE = "InvalidParameterCombinationException";
+const _IPVE = "InvalidParameterValueException";
+const _IR = "InsightRules";
+const _IRC = "InsightRuleContributor";
+const _IRCD = "InsightRuleContributorDatapoint";
+const _IRCDn = "InsightRuleContributorDatapoints";
+const _IRCn = "InsightRuleContributors";
+const _IRMD = "InsightRuleMetricDatapoint";
+const _IRMDn = "InsightRuleMetricDatapoints";
+const _IRn = "InsightRule";
+const _ISF = "InternalServiceFault";
+const _K = "Keys";
+const _KA = "KeyAttributes";
+const _KL = "KeyLabels";
+const _Ke = "Key";
+const _L = "Label";
+const _LD = "ListDashboards";
+const _LDI = "ListDashboardsInput";
+const _LDO = "ListDashboardsOutput";
+const _LEE = "LimitExceededException";
+const _LEF = "LimitExceededFault";
+const _LM = "LastModified";
+const _LMI = "ListMetricsInput";
+const _LMIR = "ListManagedInsightRules";
+const _LMIRI = "ListManagedInsightRulesInput";
+const _LMIRO = "ListManagedInsightRulesOutput";
+const _LMO = "ListMetricsOutput";
+const _LMS = "ListMetricStreams";
+const _LMSI = "ListMetricStreamsInput";
+const _LMSO = "ListMetricStreamsOutput";
+const _LMi = "ListMetrics";
+const _LO = "LabelOptions";
+const _LTFR = "ListTagsForResource";
+const _LTFRI = "ListTagsForResourceInput";
+const _LTFRO = "ListTagsForResourceOutput";
+const _LUD = "LastUpdateDate";
+const _M = "Message";
+const _MA = "MetricAlarms";
+const _MAe = "MetricAlarm";
+const _MC = "MetricCharacteristics";
+const _MCC = "MaxContributorCount";
+const _MCV = "MaxContributorValue";
+const _MD = "MetricData";
+const _MDQ = "MetricDataQueries";
+const _MDQe = "MetricDataQuery";
+const _MDR = "MetricDataResults";
+const _MDRM = "MetricDataResultMessages";
+const _MDRe = "MetricDataResult";
+const _MDa = "MaxDatapoints";
+const _MDe = "MetricDatapoints";
+const _MDes = "MessageData";
+const _MDet = "MetricDatum";
+const _MMAD = "MetricMathAnomalyDetector";
+const _MN = "MetricName";
+const _MNe = "MetricNames";
+const _MR = "MaxRecords";
+const _MRD = "ManagedRuleDescription";
+const _MRDa = "ManagedRuleDescriptions";
+const _MRPE = "MissingRequiredParameterException";
+const _MRS = "ManagedRuleState";
+const _MRa = "MaxResults";
+const _MRan = "ManagedRule";
+const _MRana = "ManagedRules";
+const _MS = "MetricStat";
+const _MSE = "MetricStreamEntry";
+const _MSEe = "MetricStreamEntries";
+const _MSF = "MetricStreamFilter";
+const _MSFe = "MetricStreamFilters";
+const _MSSC = "MetricStreamStatisticsConfiguration";
+const _MSSCe = "MetricStreamStatisticsConfigurations";
+const _MSSIM = "MetricStreamStatisticsIncludeMetrics";
+const _MSSM = "MetricStreamStatisticsMetric";
+const _MT = "MetricTimezone";
+const _MW = "MetricWidget";
+const _MWI = "MetricWidgetImage";
+const _Ma = "Maximum";
+const _Me = "Metrics";
+const _Mes = "Messages";
+const _Met = "Metric";
+const _Mi = "Minimum";
+const _N = "Namespace";
+const _NT = "NextToken";
+const _Na = "Name";
+const _Nam = "Names";
+const _OA = "OwningAccount";
+const _OAw = "OwningAccounts";
+const _OB = "OrderBy";
+const _OF = "OutputFormat";
+const _OKA = "OKActions";
+const _P = "Period";
+const _PAD = "PutAnomalyDetector";
+const _PADI = "PutAnomalyDetectorInput";
+const _PADO = "PutAnomalyDetectorOutput";
+const _PCA = "PutCompositeAlarm";
+const _PCAI = "PutCompositeAlarmInput";
+const _PD = "PutDashboard";
+const _PDI = "PutDashboardInput";
+const _PDO = "PutDashboardOutput";
+const _PF = "PartialFailure";
+const _PIR = "PutInsightRule";
+const _PIRI = "PutInsightRuleInput";
+const _PIRO = "PutInsightRuleOutput";
+const _PMA = "PutMetricAlarm";
+const _PMAI = "PutMetricAlarmInput";
+const _PMD = "PutMetricData";
+const _PMDI = "PutMetricDataInput";
+const _PMIR = "PutManagedInsightRules";
+const _PMIRI = "PutManagedInsightRulesInput";
+const _PMIRO = "PutManagedInsightRulesOutput";
+const _PMS = "PutMetricStream";
+const _PMSI = "PutMetricStreamInput";
+const _PMSO = "PutMetricStreamOutput";
+const _POAN = "ParentsOfAlarmName";
+const _PS = "PeriodicSpikes";
+const _R = "Range";
+const _RA = "RoleArn";
+const _RARN = "ResourceARN";
+const _RAe = "RecentlyActive";
+const _RD = "ReturnData";
+const _RDu = "RuleDefinition";
+const _RI = "ResourceId";
+const _RN = "RuleNames";
+const _RNF = "ResourceNotFound";
+const _RNFE = "ResourceNotFoundException";
+const _RNu = "RuleName";
+const _RS = "RuleState";
+const _RT = "ResourceType";
+const _S = "Stat";
+const _SAS = "SetAlarmState";
+const _SASI = "SetAlarmStateInput";
+const _SB = "ScanBy";
+const _SC = "SampleCount";
+const _SCt = "StatisticsConfigurations";
+const _SCta = "StatusCode";
+const _SD = "StartDate";
+const _SEV = "StrictEntityValidation";
+const _SMAD = "SingleMetricAnomalyDetector";
+const _SMS = "StartMetricStreams";
+const _SMSI = "StartMetricStreamsInput";
+const _SMSIt = "StopMetricStreamsInput";
+const _SMSO = "StartMetricStreamsOutput";
+const _SMSOt = "StopMetricStreamsOutput";
+const _SMSt = "StopMetricStreams";
+const _SR = "StateReason";
+const _SRD = "StateReasonData";
+const _SRt = "StorageResolution";
+const _SS = "StatisticSet";
+const _ST = "StartTime";
+const _STT = "StateTransitionedTimestamp";
+const _SUT = "StateUpdatedTimestamp";
+const _SV = "StateValue";
+const _SVt = "StatisticValues";
+const _Sc = "Schema";
+const _Si = "Size";
+const _St = "Statistic";
+const _Sta = "Statistics";
+const _Stat = "State";
+const _Su = "Sum";
+const _T = "Timestamp";
+const _TK = "TagKeys";
+const _TL = "TagList";
+const _TMD = "TreatMissingData";
+const _TMI = "ThresholdMetricId";
+const _TN = "TemplateName";
+const _TR = "TagResource";
+const _TRI = "TagResourceInput";
+const _TRO = "TagResourceOutput";
+const _Ta = "Tags";
+const _Tag = "Tag";
+const _Th = "Threshold";
+const _Ti = "Timezone";
+const _Tim = "Timestamps";
+const _U = "Unit";
+const _UC = "UniqueContributors";
+const _UR = "UntagResource";
+const _URI = "UntagResourceInput";
+const _URO = "UntagResourceOutput";
+const _V = "Value";
+const _Va = "Values";
+const _aQE = "awsQueryError";
+const _c = "client";
+const _dVM = "dashboardValidationMessages";
+const _e = "error";
+const _hE = "httpError";
+const _m = "message";
+const _s = "server";
+const _sm = "smithy.ts.sdk.synthetic.com.amazonaws.cloudwatch";
+const n0 = "com.amazonaws.cloudwatch";
+
+
+
+var AlarmContributor$ = [3, n0, _AC,
+    0,
+    [_CI, _CA, _SR, _STT],
+    [0, 128 | 0, 0, 4]
+];
+var AlarmHistoryItem$ = [3, n0, _AHI,
+    0,
+    [_AN, _ACI, _AT, _T, _HIT, _HS, _HD, _ACA],
+    [0, 0, 0, 4, 0, 0, 0, 128 | 0]
+];
+var AnomalyDetector$ = [3, n0, _AD,
+    0,
+    [_N, _MN, _D, _S, _C, _SV, _MC, _SMAD, _MMAD],
+    [0, 0, () => Dimensions, 0, () => AnomalyDetectorConfiguration$, 0, () => MetricCharacteristics$, () => SingleMetricAnomalyDetector$, () => MetricMathAnomalyDetector$]
+];
+var AnomalyDetectorConfiguration$ = [3, n0, _ADC,
+    0,
+    [_ETR, _MT],
+    [() => AnomalyDetectorExcludedTimeRanges, 0]
+];
+var CompositeAlarm$ = [3, n0, _CAo,
+    0,
+    [_AE, _AA, _AAl, _ACUT, _ADl, _AN, _AR, _IDA, _OKA, _SR, _SRD, _SUT, _SV, _STT, _ASB, _ASR, _AS, _ASWP, _ASEP],
+    [2, 64 | 0, 0, 4, 0, 0, 0, 64 | 0, 64 | 0, 0, 0, 4, 0, 4, 0, 0, 0, 1, 1]
+];
+var ConcurrentModificationException$ = [-3, n0, _CME,
+    { [_aQE]: [`ConcurrentModificationException`, 429], [_e]: _c, [_hE]: 429 },
+    [_M],
+    [0]
+];
+TypeRegistry/* TypeRegistry */.O.for(n0).registerError(ConcurrentModificationException$, ConcurrentModificationException);
+var ConflictException$ = [-3, n0, _CE,
+    { [_e]: _c, [_hE]: 409 },
+    [_M],
+    [0]
+];
+TypeRegistry/* TypeRegistry */.O.for(n0).registerError(ConflictException$, ConflictException);
+var DashboardEntry$ = [3, n0, _DE,
+    0,
+    [_DN, _DA, _LM, _Si],
+    [0, 0, 4, 1]
+];
+var DashboardInvalidInputError$ = [-3, n0, _DIIE,
+    { [_aQE]: [`InvalidParameterInput`, 400], [_e]: _c, [_hE]: 400 },
+    [_m, _dVM],
+    [0, () => DashboardValidationMessages]
+];
+TypeRegistry/* TypeRegistry */.O.for(n0).registerError(DashboardInvalidInputError$, DashboardInvalidInputError);
+var DashboardNotFoundError$ = [-3, n0, _DNFE,
+    { [_aQE]: [`ResourceNotFound`, 404], [_e]: _c, [_hE]: 404 },
+    [_m],
+    [0]
+];
+TypeRegistry/* TypeRegistry */.O.for(n0).registerError(DashboardNotFoundError$, DashboardNotFoundError);
+var DashboardValidationMessage$ = [3, n0, _DVM,
+    0,
+    [_DP, _M],
+    [0, 0]
+];
+var Datapoint$ = [3, n0, _Da,
+    0,
+    [_T, _SC, _A, _Su, _Mi, _Ma, _U, _ES],
+    [4, 1, 1, 1, 1, 1, 0, 128 | 1]
+];
+var DeleteAlarmsInput$ = [3, n0, _DAI,
+    0,
+    [_ANl],
+    [64 | 0]
+];
+var DeleteAnomalyDetectorInput$ = [3, n0, _DADI,
+    0,
+    [_N, _MN, _D, _S, _SMAD, _MMAD],
+    [0, 0, () => Dimensions, 0, () => SingleMetricAnomalyDetector$, () => MetricMathAnomalyDetector$]
+];
+var DeleteAnomalyDetectorOutput$ = [3, n0, _DADO,
+    0,
+    [],
+    []
+];
+var DeleteDashboardsInput$ = [3, n0, _DDI,
+    0,
+    [_DNa],
+    [64 | 0]
+];
+var DeleteDashboardsOutput$ = [3, n0, _DDO,
+    0,
+    [],
+    []
+];
+var DeleteInsightRulesInput$ = [3, n0, _DIRI,
+    0,
+    [_RN],
+    [64 | 0]
+];
+var DeleteInsightRulesOutput$ = [3, n0, _DIRO,
+    0,
+    [_F],
+    [() => BatchFailures]
+];
+var DeleteMetricStreamInput$ = [3, n0, _DMSI,
+    0,
+    [_Na],
+    [0]
+];
+var DeleteMetricStreamOutput$ = [3, n0, _DMSO,
+    0,
+    [],
+    []
+];
+var DescribeAlarmContributorsInput$ = [3, n0, _DACI,
+    0,
+    [_AN, _NT],
+    [0, 0]
+];
+var DescribeAlarmContributorsOutput$ = [3, n0, _DACO,
+    0,
+    [_ACl, _NT],
+    [() => AlarmContributors, 0]
+];
+var DescribeAlarmHistoryInput$ = [3, n0, _DAHI,
+    0,
+    [_AN, _ACI, _ATl, _HIT, _SD, _ED, _MR, _NT, _SB],
+    [0, 0, 64 | 0, 0, 4, 4, 1, 0, 0]
+];
+var DescribeAlarmHistoryOutput$ = [3, n0, _DAHO,
+    0,
+    [_AHIl, _NT],
+    [() => AlarmHistoryItems, 0]
+];
+var DescribeAlarmsForMetricInput$ = [3, n0, _DAFMI,
+    0,
+    [_MN, _N, _St, _ESx, _D, _P, _U],
+    [0, 0, 0, 0, () => Dimensions, 1, 0]
+];
+var DescribeAlarmsForMetricOutput$ = [3, n0, _DAFMO,
+    0,
+    [_MA],
+    [() => MetricAlarms]
+];
+var DescribeAlarmsInput$ = [3, n0, _DAIe,
+    0,
+    [_ANl, _ANP, _ATl, _COAN, _POAN, _SV, _AP, _MR, _NT],
+    [64 | 0, 0, 64 | 0, 0, 0, 0, 0, 1, 0]
+];
+var DescribeAlarmsOutput$ = [3, n0, _DAO,
+    0,
+    [_CAom, _MA, _NT],
+    [() => CompositeAlarms, () => MetricAlarms, 0]
+];
+var DescribeAnomalyDetectorsInput$ = [3, n0, _DADIe,
+    0,
+    [_NT, _MRa, _N, _MN, _D, _ADT],
+    [0, 1, 0, 0, () => Dimensions, 64 | 0]
+];
+var DescribeAnomalyDetectorsOutput$ = [3, n0, _DADOe,
+    0,
+    [_ADn, _NT],
+    [() => AnomalyDetectors, 0]
+];
+var DescribeInsightRulesInput$ = [3, n0, _DIRIe,
+    0,
+    [_NT, _MRa],
+    [0, 1]
+];
+var DescribeInsightRulesOutput$ = [3, n0, _DIROe,
+    0,
+    [_NT, _IR],
+    [0, () => InsightRules]
+];
+var Dimension$ = [3, n0, _Di,
+    0,
+    [_Na, _V],
+    [0, 0]
+];
+var DimensionFilter$ = [3, n0, _DF,
+    0,
+    [_Na, _V],
+    [0, 0]
+];
+var DisableAlarmActionsInput$ = [3, n0, _DAAI,
+    0,
+    [_ANl],
+    [64 | 0]
+];
+var DisableInsightRulesInput$ = [3, n0, _DIRIi,
+    0,
+    [_RN],
+    [64 | 0]
+];
+var DisableInsightRulesOutput$ = [3, n0, _DIROi,
+    0,
+    [_F],
+    [() => BatchFailures]
+];
+var EnableAlarmActionsInput$ = [3, n0, _EAAI,
+    0,
+    [_ANl],
+    [64 | 0]
+];
+var EnableInsightRulesInput$ = [3, n0, _EIRI,
+    0,
+    [_RN],
+    [64 | 0]
+];
+var EnableInsightRulesOutput$ = [3, n0, _EIRO,
+    0,
+    [_F],
+    [() => BatchFailures]
+];
+var Entity$ = [3, n0, _E,
+    0,
+    [_KA, _At],
+    [128 | 0, 128 | 0]
+];
+var EntityMetricData$ = [3, n0, _EMD,
+    0,
+    [_E, _MD],
+    [() => Entity$, () => MetricData]
+];
+var GetDashboardInput$ = [3, n0, _GDI,
+    0,
+    [_DN],
+    [0]
+];
+var GetDashboardOutput$ = [3, n0, _GDO,
+    0,
+    [_DA, _DB, _DN],
+    [0, 0, 0]
+];
+var GetInsightRuleReportInput$ = [3, n0, _GIRRI,
+    0,
+    [_RNu, _ST, _ET, _P, _MCC, _Me, _OB],
+    [0, 4, 4, 1, 1, 64 | 0, 0]
+];
+var GetInsightRuleReportOutput$ = [3, n0, _GIRRO,
+    0,
+    [_KL, _ASg, _AV, _AUC, _Co, _MDe],
+    [64 | 0, 0, 1, 1, () => InsightRuleContributors, () => InsightRuleMetricDatapoints]
+];
+var GetMetricDataInput$ = [3, n0, _GMDI,
+    0,
+    [_MDQ, _ST, _ET, _NT, _SB, _MDa, _LO],
+    [() => MetricDataQueries, 4, 4, 0, 0, 1, () => LabelOptions$]
+];
+var GetMetricDataOutput$ = [3, n0, _GMDO,
+    0,
+    [_MDR, _NT, _Mes],
+    [() => MetricDataResults, 0, () => MetricDataResultMessages]
+];
+var GetMetricStatisticsInput$ = [3, n0, _GMSI,
+    0,
+    [_N, _MN, _D, _ST, _ET, _P, _Sta, _ES, _U],
+    [0, 0, () => Dimensions, 4, 4, 1, 64 | 0, 64 | 0, 0]
+];
+var GetMetricStatisticsOutput$ = [3, n0, _GMSO,
+    0,
+    [_L, _Dat],
+    [0, () => Datapoints]
+];
+var GetMetricStreamInput$ = [3, n0, _GMSIe,
+    0,
+    [_Na],
+    [0]
+];
+var GetMetricStreamOutput$ = [3, n0, _GMSOe,
+    0,
+    [_Ar, _Na, _IF, _EF, _FA, _RA, _Stat, _CD, _LUD, _OF, _SCt, _ILAM],
+    [0, 0, () => MetricStreamFilters, () => MetricStreamFilters, 0, 0, 0, 4, 4, 0, () => MetricStreamStatisticsConfigurations, 2]
+];
+var GetMetricWidgetImageInput$ = [3, n0, _GMWII,
+    0,
+    [_MW, _OF],
+    [0, 0]
+];
+var GetMetricWidgetImageOutput$ = [3, n0, _GMWIO,
+    0,
+    [_MWI],
+    [21]
+];
+var InsightRule$ = [3, n0, _IRn,
+    0,
+    [_Na, _Stat, _Sc, _De, _MRan, _AOTL],
+    [0, 0, 0, 0, 2, 2]
+];
+var InsightRuleContributor$ = [3, n0, _IRC,
+    0,
+    [_K, _AAV, _Dat],
+    [64 | 0, 1, () => InsightRuleContributorDatapoints]
+];
+var InsightRuleContributorDatapoint$ = [3, n0, _IRCD,
+    0,
+    [_T, _AVp],
+    [4, 1]
+];
+var InsightRuleMetricDatapoint$ = [3, n0, _IRMD,
+    0,
+    [_T, _UC, _MCV, _SC, _A, _Su, _Mi, _Ma],
+    [4, 1, 1, 1, 1, 1, 1, 1]
+];
+var InternalServiceFault$ = [-3, n0, _ISF,
+    { [_aQE]: [`InternalServiceError`, 500], [_e]: _s, [_hE]: 500 },
+    [_M],
+    [0]
+];
+TypeRegistry/* TypeRegistry */.O.for(n0).registerError(InternalServiceFault$, InternalServiceFault);
+var InvalidFormatFault$ = [-3, n0, _IFF,
+    { [_aQE]: [`InvalidFormat`, 400], [_e]: _c, [_hE]: 400 },
+    [_m],
+    [0]
+];
+TypeRegistry/* TypeRegistry */.O.for(n0).registerError(InvalidFormatFault$, InvalidFormatFault);
+var InvalidNextToken$ = [-3, n0, _INT,
+    { [_aQE]: [`InvalidNextToken`, 400], [_e]: _c, [_hE]: 400 },
+    [_m],
+    [0]
+];
+TypeRegistry/* TypeRegistry */.O.for(n0).registerError(InvalidNextToken$, InvalidNextToken);
+var InvalidParameterCombinationException$ = [-3, n0, _IPCE,
+    { [_aQE]: [`InvalidParameterCombination`, 400], [_e]: _c, [_hE]: 400 },
+    [_m],
+    [0]
+];
+TypeRegistry/* TypeRegistry */.O.for(n0).registerError(InvalidParameterCombinationException$, InvalidParameterCombinationException);
+var InvalidParameterValueException$ = [-3, n0, _IPVE,
+    { [_aQE]: [`InvalidParameterValue`, 400], [_e]: _c, [_hE]: 400 },
+    [_m],
+    [0]
+];
+TypeRegistry/* TypeRegistry */.O.for(n0).registerError(InvalidParameterValueException$, InvalidParameterValueException);
+var LabelOptions$ = [3, n0, _LO,
+    0,
+    [_Ti],
+    [0]
+];
+var LimitExceededException$ = [-3, n0, _LEE,
+    { [_aQE]: [`LimitExceededException`, 400], [_e]: _c, [_hE]: 400 },
+    [_M],
+    [0]
+];
+TypeRegistry/* TypeRegistry */.O.for(n0).registerError(LimitExceededException$, LimitExceededException);
+var LimitExceededFault$ = [-3, n0, _LEF,
+    { [_aQE]: [`LimitExceeded`, 400], [_e]: _c, [_hE]: 400 },
+    [_m],
+    [0]
+];
+TypeRegistry/* TypeRegistry */.O.for(n0).registerError(LimitExceededFault$, LimitExceededFault);
+var ListDashboardsInput$ = [3, n0, _LDI,
+    0,
+    [_DNP, _NT],
+    [0, 0]
+];
+var ListDashboardsOutput$ = [3, n0, _LDO,
+    0,
+    [_DEa, _NT],
+    [() => DashboardEntries, 0]
+];
+var ListManagedInsightRulesInput$ = [3, n0, _LMIRI,
+    0,
+    [_RARN, _NT, _MRa],
+    [0, 0, 1]
+];
+var ListManagedInsightRulesOutput$ = [3, n0, _LMIRO,
+    0,
+    [_MRana, _NT],
+    [() => ManagedRuleDescriptions, 0]
+];
+var ListMetricsInput$ = [3, n0, _LMI,
+    0,
+    [_N, _MN, _D, _NT, _RAe, _ILA, _OA],
+    [0, 0, () => DimensionFilters, 0, 0, 2, 0]
+];
+var ListMetricsOutput$ = [3, n0, _LMO,
+    0,
+    [_Me, _NT, _OAw],
+    [() => Metrics, 0, 64 | 0]
+];
+var ListMetricStreamsInput$ = [3, n0, _LMSI,
+    0,
+    [_NT, _MRa],
+    [0, 1]
+];
+var ListMetricStreamsOutput$ = [3, n0, _LMSO,
+    0,
+    [_NT, _En],
+    [0, () => MetricStreamEntries]
+];
+var ListTagsForResourceInput$ = [3, n0, _LTFRI,
+    0,
+    [_RARN],
+    [0]
+];
+var ListTagsForResourceOutput$ = [3, n0, _LTFRO,
+    0,
+    [_Ta],
+    [() => TagList]
+];
+var ManagedRule$ = [3, n0, _MRan,
+    0,
+    [_TN, _RARN, _Ta],
+    [0, 0, () => TagList]
+];
+var ManagedRuleDescription$ = [3, n0, _MRD,
+    0,
+    [_TN, _RARN, _RS],
+    [0, 0, () => ManagedRuleState$]
+];
+var ManagedRuleState$ = [3, n0, _MRS,
+    0,
+    [_RNu, _Stat],
+    [0, 0]
+];
+var MessageData$ = [3, n0, _MDes,
+    0,
+    [_Cod, _V],
+    [0, 0]
+];
+var Metric$ = [3, n0, _Met,
+    0,
+    [_N, _MN, _D],
+    [0, 0, () => Dimensions]
+];
+var MetricAlarm$ = [3, n0, _MAe,
+    0,
+    [_AN, _AAl, _ADl, _ACUT, _AE, _OKA, _AA, _IDA, _SV, _SR, _SRD, _SUT, _MN, _N, _St, _ESx, _D, _P, _U, _EP, _DTA, _Th, _CO, _TMD, _ELSCP, _Me, _TMI, _ESv, _STT],
+    [0, 0, 0, 4, 2, 64 | 0, 64 | 0, 64 | 0, 0, 0, 0, 4, 0, 0, 0, 0, () => Dimensions, 1, 0, 1, 1, 1, 0, 0, 0, () => MetricDataQueries, 0, 0, 4]
+];
+var MetricCharacteristics$ = [3, n0, _MC,
+    0,
+    [_PS],
+    [2]
+];
+var MetricDataQuery$ = [3, n0, _MDQe,
+    0,
+    [_I, _MS, _Ex, _L, _RD, _P, _AI],
+    [0, () => MetricStat$, 0, 0, 2, 1, 0]
+];
+var MetricDataResult$ = [3, n0, _MDRe,
+    0,
+    [_I, _L, _Tim, _Va, _SCta, _Mes],
+    [0, 0, 64 | 4, 64 | 1, 0, () => MetricDataResultMessages]
+];
+var MetricDatum$ = [3, n0, _MDet,
+    0,
+    [_MN, _D, _T, _V, _SVt, _Va, _Cou, _U, _SRt],
+    [0, () => Dimensions, 4, 1, () => StatisticSet$, 64 | 1, 64 | 1, 0, 1]
+];
+var MetricMathAnomalyDetector$ = [3, n0, _MMAD,
+    0,
+    [_MDQ],
+    [() => MetricDataQueries]
+];
+var MetricStat$ = [3, n0, _MS,
+    0,
+    [_Met, _P, _S, _U],
+    [() => Metric$, 1, 0, 0]
+];
+var MetricStreamEntry$ = [3, n0, _MSE,
+    0,
+    [_Ar, _CD, _LUD, _Na, _FA, _Stat, _OF],
+    [0, 4, 4, 0, 0, 0, 0]
+];
+var MetricStreamFilter$ = [3, n0, _MSF,
+    0,
+    [_N, _MNe],
+    [0, 64 | 0]
+];
+var MetricStreamStatisticsConfiguration$ = [3, n0, _MSSC,
+    0,
+    [_IM, _ASd],
+    [() => MetricStreamStatisticsIncludeMetrics, 64 | 0]
+];
+var MetricStreamStatisticsMetric$ = [3, n0, _MSSM,
+    0,
+    [_N, _MN],
+    [0, 0]
+];
+var MissingRequiredParameterException$ = [-3, n0, _MRPE,
+    { [_aQE]: [`MissingParameter`, 400], [_e]: _c, [_hE]: 400 },
+    [_m],
+    [0]
+];
+TypeRegistry/* TypeRegistry */.O.for(n0).registerError(MissingRequiredParameterException$, MissingRequiredParameterException);
+var PartialFailure$ = [3, n0, _PF,
+    0,
+    [_FR, _ETx, _FC, _FD],
+    [0, 0, 0, 0]
+];
+var PutAnomalyDetectorInput$ = [3, n0, _PADI,
+    0,
+    [_N, _MN, _D, _S, _C, _MC, _SMAD, _MMAD],
+    [0, 0, () => Dimensions, 0, () => AnomalyDetectorConfiguration$, () => MetricCharacteristics$, () => SingleMetricAnomalyDetector$, () => MetricMathAnomalyDetector$]
+];
+var PutAnomalyDetectorOutput$ = [3, n0, _PADO,
+    0,
+    [],
+    []
+];
+var PutCompositeAlarmInput$ = [3, n0, _PCAI,
+    0,
+    [_AE, _AA, _ADl, _AN, _AR, _IDA, _OKA, _Ta, _AS, _ASWP, _ASEP],
+    [2, 64 | 0, 0, 0, 0, 64 | 0, 64 | 0, () => TagList, 0, 1, 1]
+];
+var PutDashboardInput$ = [3, n0, _PDI,
+    0,
+    [_DN, _DB],
+    [0, 0]
+];
+var PutDashboardOutput$ = [3, n0, _PDO,
+    0,
+    [_DVMa],
+    [() => DashboardValidationMessages]
+];
+var PutInsightRuleInput$ = [3, n0, _PIRI,
+    0,
+    [_RNu, _RS, _RDu, _Ta, _AOTL],
+    [0, 0, 0, () => TagList, 2]
+];
+var PutInsightRuleOutput$ = [3, n0, _PIRO,
+    0,
+    [],
+    []
+];
+var PutManagedInsightRulesInput$ = [3, n0, _PMIRI,
+    0,
+    [_MRana],
+    [() => ManagedRules]
+];
+var PutManagedInsightRulesOutput$ = [3, n0, _PMIRO,
+    0,
+    [_F],
+    [() => BatchFailures]
+];
+var PutMetricAlarmInput$ = [3, n0, _PMAI,
+    0,
+    [_AN, _ADl, _AE, _OKA, _AA, _IDA, _MN, _N, _St, _ESx, _D, _P, _U, _EP, _DTA, _Th, _CO, _TMD, _ELSCP, _Me, _Ta, _TMI],
+    [0, 0, 2, 64 | 0, 64 | 0, 64 | 0, 0, 0, 0, 0, () => Dimensions, 1, 0, 1, 1, 1, 0, 0, 0, () => MetricDataQueries, () => TagList, 0]
+];
+var PutMetricDataInput$ = [3, n0, _PMDI,
+    0,
+    [_N, _MD, _EMD, _SEV],
+    [0, () => MetricData, () => EntityMetricDataList, 2]
+];
+var PutMetricStreamInput$ = [3, n0, _PMSI,
+    0,
+    [_Na, _IF, _EF, _FA, _RA, _OF, _Ta, _SCt, _ILAM],
+    [0, () => MetricStreamFilters, () => MetricStreamFilters, 0, 0, 0, () => TagList, () => MetricStreamStatisticsConfigurations, 2]
+];
+var PutMetricStreamOutput$ = [3, n0, _PMSO,
+    0,
+    [_Ar],
+    [0]
+];
+var Range$ = [3, n0, _R,
+    0,
+    [_ST, _ET],
+    [4, 4]
+];
+var ResourceNotFound$ = [-3, n0, _RNF,
+    { [_aQE]: [`ResourceNotFound`, 404], [_e]: _c, [_hE]: 404 },
+    [_m],
+    [0]
+];
+TypeRegistry/* TypeRegistry */.O.for(n0).registerError(ResourceNotFound$, ResourceNotFound);
+var ResourceNotFoundException$ = [-3, n0, _RNFE,
+    { [_aQE]: [`ResourceNotFoundException`, 404], [_e]: _c, [_hE]: 404 },
+    [_RT, _RI, _M],
+    [0, 0, 0]
+];
+TypeRegistry/* TypeRegistry */.O.for(n0).registerError(ResourceNotFoundException$, ResourceNotFoundException);
+var SetAlarmStateInput$ = [3, n0, _SASI,
+    0,
+    [_AN, _SV, _SR, _SRD],
+    [0, 0, 0, 0]
+];
+var SingleMetricAnomalyDetector$ = [3, n0, _SMAD,
+    0,
+    [_AI, _N, _MN, _D, _S],
+    [0, 0, 0, () => Dimensions, 0]
+];
+var StartMetricStreamsInput$ = [3, n0, _SMSI,
+    0,
+    [_Nam],
+    [64 | 0]
+];
+var StartMetricStreamsOutput$ = [3, n0, _SMSO,
+    0,
+    [],
+    []
+];
+var StatisticSet$ = [3, n0, _SS,
+    0,
+    [_SC, _Su, _Mi, _Ma],
+    [1, 1, 1, 1]
+];
+var StopMetricStreamsInput$ = [3, n0, _SMSIt,
+    0,
+    [_Nam],
+    [64 | 0]
+];
+var StopMetricStreamsOutput$ = [3, n0, _SMSOt,
+    0,
+    [],
+    []
+];
+var Tag$ = [3, n0, _Tag,
+    0,
+    [_Ke, _V],
+    [0, 0]
+];
+var TagResourceInput$ = [3, n0, _TRI,
+    0,
+    [_RARN, _Ta],
+    [0, () => TagList]
+];
+var TagResourceOutput$ = [3, n0, _TRO,
+    0,
+    [],
+    []
+];
+var UntagResourceInput$ = [3, n0, _URI,
+    0,
+    [_RARN, _TK],
+    [0, 64 | 0]
+];
+var UntagResourceOutput$ = [3, n0, _URO,
+    0,
+    [],
+    []
+];
+var __Unit = "unit";
+var CloudWatchServiceException$ = [-3, _sm, "CloudWatchServiceException", 0, [], []];
+TypeRegistry/* TypeRegistry */.O.for(_sm).registerError(CloudWatchServiceException$, CloudWatchServiceException);
+var AlarmContributors = [1, n0, _ACl,
+    0, () => AlarmContributor$
+];
+var AlarmHistoryItems = [1, n0, _AHIl,
+    0, () => AlarmHistoryItem$
+];
+var AlarmNames = (/* unused pure expression or super */ null && (64 | 0));
+var AlarmTypes = (/* unused pure expression or super */ null && (64 | 0));
+var AnomalyDetectorExcludedTimeRanges = [1, n0, _ADETR,
+    0, () => Range$
+];
+var AnomalyDetectors = [1, n0, _ADn,
+    0, () => AnomalyDetector$
+];
+var AnomalyDetectorTypes = (/* unused pure expression or super */ null && (64 | 0));
+var BatchFailures = [1, n0, _BF,
+    0, () => PartialFailure$
+];
+var CompositeAlarms = [1, n0, _CAom,
+    0, () => CompositeAlarm$
+];
+var Counts = (/* unused pure expression or super */ null && (64 | 1));
+var DashboardEntries = [1, n0, _DEa,
+    0, () => DashboardEntry$
+];
+var DashboardNames = (/* unused pure expression or super */ null && (64 | 0));
+var DashboardValidationMessages = [1, n0, _DVMa,
+    0, () => DashboardValidationMessage$
+];
+var Datapoints = [1, n0, _Dat,
+    0, () => Datapoint$
+];
+var DatapointValues = (/* unused pure expression or super */ null && (64 | 1));
+var DimensionFilters = [1, n0, _DFi,
+    0, () => DimensionFilter$
+];
+var Dimensions = [1, n0, _D,
+    0, () => Dimension$
+];
+var EntityMetricDataList = [1, n0, _EMDL,
+    0, () => EntityMetricData$
+];
+var ExtendedStatistics = (/* unused pure expression or super */ null && (64 | 0));
+var InsightRuleContributorDatapoints = [1, n0, _IRCDn,
+    0, () => InsightRuleContributorDatapoint$
+];
+var InsightRuleContributorKeyLabels = (/* unused pure expression or super */ null && (64 | 0));
+var InsightRuleContributorKeys = (/* unused pure expression or super */ null && (64 | 0));
+var InsightRuleContributors = [1, n0, _IRCn,
+    0, () => InsightRuleContributor$
+];
+var InsightRuleMetricDatapoints = [1, n0, _IRMDn,
+    0, () => InsightRuleMetricDatapoint$
+];
+var InsightRuleMetricList = (/* unused pure expression or super */ null && (64 | 0));
+var InsightRuleNames = (/* unused pure expression or super */ null && (64 | 0));
+var InsightRules = [1, n0, _IR,
+    0, () => InsightRule$
+];
+var ManagedRuleDescriptions = [1, n0, _MRDa,
+    0, () => ManagedRuleDescription$
+];
+var ManagedRules = [1, n0, _MRana,
+    0, () => ManagedRule$
+];
+var MetricAlarms = [1, n0, _MA,
+    0, () => MetricAlarm$
+];
+var MetricData = [1, n0, _MD,
+    0, () => MetricDatum$
+];
+var MetricDataQueries = [1, n0, _MDQ,
+    0, () => MetricDataQuery$
+];
+var MetricDataResultMessages = [1, n0, _MDRM,
+    0, () => MessageData$
+];
+var MetricDataResults = [1, n0, _MDR,
+    0, () => MetricDataResult$
+];
+var Metrics = [1, n0, _Me,
+    0, () => Metric$
+];
+var MetricStreamEntries = [1, n0, _MSEe,
+    0, () => MetricStreamEntry$
+];
+var MetricStreamFilterMetricNames = (/* unused pure expression or super */ null && (64 | 0));
+var MetricStreamFilters = [1, n0, _MSFe,
+    0, () => MetricStreamFilter$
+];
+var MetricStreamNames = (/* unused pure expression or super */ null && (64 | 0));
+var MetricStreamStatisticsAdditionalStatistics = (/* unused pure expression or super */ null && (64 | 0));
+var MetricStreamStatisticsConfigurations = [1, n0, _MSSCe,
+    0, () => MetricStreamStatisticsConfiguration$
+];
+var MetricStreamStatisticsIncludeMetrics = [1, n0, _MSSIM,
+    0, () => MetricStreamStatisticsMetric$
+];
+var OwningAccounts = (/* unused pure expression or super */ null && (64 | 0));
+var ResourceList = (/* unused pure expression or super */ null && (64 | 0));
+var Statistics = (/* unused pure expression or super */ null && (64 | 0));
+var TagKeyList = (/* unused pure expression or super */ null && (64 | 0));
+var TagList = [1, n0, _TL,
+    0, () => Tag$
+];
+var Timestamps = (/* unused pure expression or super */ null && (64 | 4));
+var Values = (/* unused pure expression or super */ null && (64 | 1));
+var ContributorAttributes = (/* unused pure expression or super */ null && (128 | 0));
+var DatapointValueMap = (/* unused pure expression or super */ null && (128 | 1));
+var EntityAttributesMap = (/* unused pure expression or super */ null && (128 | 0));
+var EntityKeyAttributesMap = (/* unused pure expression or super */ null && (128 | 0));
+var DeleteAlarms$ = [9, n0, _DAe,
+    0, () => DeleteAlarmsInput$, () => __Unit
+];
+var DeleteAnomalyDetector$ = [9, n0, _DAD,
+    0, () => DeleteAnomalyDetectorInput$, () => DeleteAnomalyDetectorOutput$
+];
+var DeleteDashboards$ = [9, n0, _DD,
+    0, () => DeleteDashboardsInput$, () => DeleteDashboardsOutput$
+];
+var DeleteInsightRules$ = [9, n0, _DIR,
+    0, () => DeleteInsightRulesInput$, () => DeleteInsightRulesOutput$
+];
+var DeleteMetricStream$ = [9, n0, _DMS,
+    0, () => DeleteMetricStreamInput$, () => DeleteMetricStreamOutput$
+];
+var DescribeAlarmContributors$ = [9, n0, _DAC,
+    0, () => DescribeAlarmContributorsInput$, () => DescribeAlarmContributorsOutput$
+];
+var DescribeAlarmHistory$ = [9, n0, _DAH,
+    0, () => DescribeAlarmHistoryInput$, () => DescribeAlarmHistoryOutput$
+];
+var DescribeAlarms$ = [9, n0, _DAes,
+    0, () => DescribeAlarmsInput$, () => DescribeAlarmsOutput$
+];
+var DescribeAlarmsForMetric$ = [9, n0, _DAFM,
+    0, () => DescribeAlarmsForMetricInput$, () => DescribeAlarmsForMetricOutput$
+];
+var DescribeAnomalyDetectors$ = [9, n0, _DADe,
+    0, () => DescribeAnomalyDetectorsInput$, () => DescribeAnomalyDetectorsOutput$
+];
+var DescribeInsightRules$ = [9, n0, _DIRe,
+    0, () => DescribeInsightRulesInput$, () => DescribeInsightRulesOutput$
+];
+var DisableAlarmActions$ = [9, n0, _DAA,
+    0, () => DisableAlarmActionsInput$, () => __Unit
+];
+var DisableInsightRules$ = [9, n0, _DIRi,
+    0, () => DisableInsightRulesInput$, () => DisableInsightRulesOutput$
+];
+var EnableAlarmActions$ = [9, n0, _EAA,
+    0, () => EnableAlarmActionsInput$, () => __Unit
+];
+var EnableInsightRules$ = [9, n0, _EIR,
+    0, () => EnableInsightRulesInput$, () => EnableInsightRulesOutput$
+];
+var GetDashboard$ = [9, n0, _GD,
+    0, () => GetDashboardInput$, () => GetDashboardOutput$
+];
+var GetInsightRuleReport$ = [9, n0, _GIRR,
+    0, () => GetInsightRuleReportInput$, () => GetInsightRuleReportOutput$
+];
+var GetMetricData$ = [9, n0, _GMD,
+    0, () => GetMetricDataInput$, () => GetMetricDataOutput$
+];
+var GetMetricStatistics$ = [9, n0, _GMS,
+    0, () => GetMetricStatisticsInput$, () => GetMetricStatisticsOutput$
+];
+var GetMetricStream$ = [9, n0, _GMSe,
+    0, () => GetMetricStreamInput$, () => GetMetricStreamOutput$
+];
+var GetMetricWidgetImage$ = [9, n0, _GMWI,
+    0, () => GetMetricWidgetImageInput$, () => GetMetricWidgetImageOutput$
+];
+var ListDashboards$ = [9, n0, _LD,
+    0, () => ListDashboardsInput$, () => ListDashboardsOutput$
+];
+var ListManagedInsightRules$ = [9, n0, _LMIR,
+    0, () => ListManagedInsightRulesInput$, () => ListManagedInsightRulesOutput$
+];
+var ListMetrics$ = [9, n0, _LMi,
+    0, () => ListMetricsInput$, () => ListMetricsOutput$
+];
+var ListMetricStreams$ = [9, n0, _LMS,
+    0, () => ListMetricStreamsInput$, () => ListMetricStreamsOutput$
+];
+var ListTagsForResource$ = [9, n0, _LTFR,
+    0, () => ListTagsForResourceInput$, () => ListTagsForResourceOutput$
+];
+var PutAnomalyDetector$ = [9, n0, _PAD,
+    0, () => PutAnomalyDetectorInput$, () => PutAnomalyDetectorOutput$
+];
+var PutCompositeAlarm$ = [9, n0, _PCA,
+    0, () => PutCompositeAlarmInput$, () => __Unit
+];
+var PutDashboard$ = [9, n0, _PD,
+    0, () => PutDashboardInput$, () => PutDashboardOutput$
+];
+var PutInsightRule$ = [9, n0, _PIR,
+    0, () => PutInsightRuleInput$, () => PutInsightRuleOutput$
+];
+var PutManagedInsightRules$ = [9, n0, _PMIR,
+    0, () => PutManagedInsightRulesInput$, () => PutManagedInsightRulesOutput$
+];
+var PutMetricAlarm$ = [9, n0, _PMA,
+    0, () => PutMetricAlarmInput$, () => __Unit
+];
+var PutMetricData$ = [9, n0, _PMD,
+    0, () => PutMetricDataInput$, () => __Unit
+];
+var PutMetricStream$ = [9, n0, _PMS,
+    0, () => PutMetricStreamInput$, () => PutMetricStreamOutput$
+];
+var SetAlarmState$ = [9, n0, _SAS,
+    0, () => SetAlarmStateInput$, () => __Unit
+];
+var StartMetricStreams$ = [9, n0, _SMS,
+    0, () => StartMetricStreamsInput$, () => StartMetricStreamsOutput$
+];
+var StopMetricStreams$ = [9, n0, _SMSt,
+    0, () => StopMetricStreamsInput$, () => StopMetricStreamsOutput$
+];
+var TagResource$ = [9, n0, _TR,
+    0, () => TagResourceInput$, () => TagResourceOutput$
+];
+var UntagResource$ = [9, n0, _UR,
+    0, () => UntagResourceInput$, () => UntagResourceOutput$
+];
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DeleteAlarmsCommand.js
+
+
+
+
+
+class DeleteAlarmsCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "DeleteAlarms", {})
+    .n("CloudWatchClient", "DeleteAlarmsCommand")
+    .sc(DeleteAlarms$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DeleteAnomalyDetectorCommand.js
+
+
+
+
+
+class DeleteAnomalyDetectorCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "DeleteAnomalyDetector", {})
+    .n("CloudWatchClient", "DeleteAnomalyDetectorCommand")
+    .sc(DeleteAnomalyDetector$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DeleteDashboardsCommand.js
+
+
+
+
+
+class DeleteDashboardsCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "DeleteDashboards", {})
+    .n("CloudWatchClient", "DeleteDashboardsCommand")
+    .sc(DeleteDashboards$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DeleteInsightRulesCommand.js
+
+
+
+
+
+class DeleteInsightRulesCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "DeleteInsightRules", {})
+    .n("CloudWatchClient", "DeleteInsightRulesCommand")
+    .sc(DeleteInsightRules$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DeleteMetricStreamCommand.js
+
+
+
+
+
+class DeleteMetricStreamCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "DeleteMetricStream", {})
+    .n("CloudWatchClient", "DeleteMetricStreamCommand")
+    .sc(DeleteMetricStream$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DescribeAlarmContributorsCommand.js
+
+
+
+
+
+class DescribeAlarmContributorsCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "DescribeAlarmContributors", {})
+    .n("CloudWatchClient", "DescribeAlarmContributorsCommand")
+    .sc(DescribeAlarmContributors$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DescribeAlarmHistoryCommand.js
+
+
+
+
+
+class DescribeAlarmHistoryCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "DescribeAlarmHistory", {})
+    .n("CloudWatchClient", "DescribeAlarmHistoryCommand")
+    .sc(DescribeAlarmHistory$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DescribeAlarmsCommand.js
+
+
+
+
+
+class DescribeAlarmsCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "DescribeAlarms", {})
+    .n("CloudWatchClient", "DescribeAlarmsCommand")
+    .sc(DescribeAlarms$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DescribeAlarmsForMetricCommand.js
+
+
+
+
+
+class DescribeAlarmsForMetricCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "DescribeAlarmsForMetric", {})
+    .n("CloudWatchClient", "DescribeAlarmsForMetricCommand")
+    .sc(DescribeAlarmsForMetric$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DescribeAnomalyDetectorsCommand.js
+
+
+
+
+
+class DescribeAnomalyDetectorsCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "DescribeAnomalyDetectors", {})
+    .n("CloudWatchClient", "DescribeAnomalyDetectorsCommand")
+    .sc(DescribeAnomalyDetectors$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DescribeInsightRulesCommand.js
+
+
+
+
+
+class DescribeInsightRulesCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "DescribeInsightRules", {})
+    .n("CloudWatchClient", "DescribeInsightRulesCommand")
+    .sc(DescribeInsightRules$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DisableAlarmActionsCommand.js
+
+
+
+
+
+class DisableAlarmActionsCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "DisableAlarmActions", {})
+    .n("CloudWatchClient", "DisableAlarmActionsCommand")
+    .sc(DisableAlarmActions$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DisableInsightRulesCommand.js
+
+
+
+
+
+class DisableInsightRulesCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "DisableInsightRules", {})
+    .n("CloudWatchClient", "DisableInsightRulesCommand")
+    .sc(DisableInsightRules$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/EnableAlarmActionsCommand.js
+
+
+
+
+
+class EnableAlarmActionsCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "EnableAlarmActions", {})
+    .n("CloudWatchClient", "EnableAlarmActionsCommand")
+    .sc(EnableAlarmActions$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/EnableInsightRulesCommand.js
+
+
+
+
+
+class EnableInsightRulesCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "EnableInsightRules", {})
+    .n("CloudWatchClient", "EnableInsightRulesCommand")
+    .sc(EnableInsightRules$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/GetDashboardCommand.js
+
+
+
+
+
+class GetDashboardCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "GetDashboard", {})
+    .n("CloudWatchClient", "GetDashboardCommand")
+    .sc(GetDashboard$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/GetInsightRuleReportCommand.js
+
+
+
+
+
+class GetInsightRuleReportCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "GetInsightRuleReport", {})
+    .n("CloudWatchClient", "GetInsightRuleReportCommand")
+    .sc(GetInsightRuleReport$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/GetMetricDataCommand.js
+
+
+
+
+
+class GetMetricDataCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "GetMetricData", {})
+    .n("CloudWatchClient", "GetMetricDataCommand")
+    .sc(GetMetricData$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/GetMetricStatisticsCommand.js
+
+
+
+
+
+class GetMetricStatisticsCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "GetMetricStatistics", {})
+    .n("CloudWatchClient", "GetMetricStatisticsCommand")
+    .sc(GetMetricStatistics$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/GetMetricStreamCommand.js
+
+
+
+
+
+class GetMetricStreamCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "GetMetricStream", {})
+    .n("CloudWatchClient", "GetMetricStreamCommand")
+    .sc(GetMetricStream$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/GetMetricWidgetImageCommand.js
+
+
+
+
+
+class GetMetricWidgetImageCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "GetMetricWidgetImage", {})
+    .n("CloudWatchClient", "GetMetricWidgetImageCommand")
+    .sc(GetMetricWidgetImage$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/ListDashboardsCommand.js
+
+
+
+
+
+class ListDashboardsCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "ListDashboards", {})
+    .n("CloudWatchClient", "ListDashboardsCommand")
+    .sc(ListDashboards$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/ListManagedInsightRulesCommand.js
+
+
+
+
+
+class ListManagedInsightRulesCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "ListManagedInsightRules", {})
+    .n("CloudWatchClient", "ListManagedInsightRulesCommand")
+    .sc(ListManagedInsightRules$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/ListMetricsCommand.js
+
+
+
+
+
+class ListMetricsCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "ListMetrics", {})
+    .n("CloudWatchClient", "ListMetricsCommand")
+    .sc(ListMetrics$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/ListMetricStreamsCommand.js
+
+
+
+
+
+class ListMetricStreamsCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "ListMetricStreams", {})
+    .n("CloudWatchClient", "ListMetricStreamsCommand")
+    .sc(ListMetricStreams$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/ListTagsForResourceCommand.js
+
+
+
+
+
+class ListTagsForResourceCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "ListTagsForResource", {})
+    .n("CloudWatchClient", "ListTagsForResourceCommand")
+    .sc(ListTagsForResource$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutAnomalyDetectorCommand.js
+
+
+
+
+
+class PutAnomalyDetectorCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "PutAnomalyDetector", {})
+    .n("CloudWatchClient", "PutAnomalyDetectorCommand")
+    .sc(PutAnomalyDetector$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutCompositeAlarmCommand.js
+
+
+
+
+
+class PutCompositeAlarmCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "PutCompositeAlarm", {})
+    .n("CloudWatchClient", "PutCompositeAlarmCommand")
+    .sc(PutCompositeAlarm$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutDashboardCommand.js
+
+
+
+
+
+class PutDashboardCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "PutDashboard", {})
+    .n("CloudWatchClient", "PutDashboardCommand")
+    .sc(PutDashboard$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutInsightRuleCommand.js
+
+
+
+
+
+class PutInsightRuleCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "PutInsightRule", {})
+    .n("CloudWatchClient", "PutInsightRuleCommand")
+    .sc(PutInsightRule$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutManagedInsightRulesCommand.js
+
+
+
+
+
+class PutManagedInsightRulesCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "PutManagedInsightRules", {})
+    .n("CloudWatchClient", "PutManagedInsightRulesCommand")
+    .sc(PutManagedInsightRules$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutMetricAlarmCommand.js
+
+
+
+
+
+class PutMetricAlarmCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "PutMetricAlarm", {})
+    .n("CloudWatchClient", "PutMetricAlarmCommand")
+    .sc(PutMetricAlarm$)
+    .build() {
+}
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/setFeature.js
+var setFeature = __webpack_require__(2269);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/httpRequest.js
+var httpRequest = __webpack_require__(4274);
+;// external "zlib"
+const external_zlib_namespaceObject = require("zlib");
+;// ../../../node_modules/@smithy/middleware-compression/dist-es/compressStream.js
+
+const compressStream = async (body) => body.pipe((0,external_zlib_namespaceObject.createGzip)());
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-utf8/dist-es/toUint8Array.js
+var toUint8Array = __webpack_require__(858);
+// EXTERNAL MODULE: external "util"
+var external_util_ = __webpack_require__(9023);
+;// ../../../node_modules/@smithy/middleware-compression/dist-es/compressString.js
+
+
+
+const gzipAsync = (0,external_util_.promisify)(external_zlib_namespaceObject.gzip);
+const compressString = async (body) => {
+    try {
+        const compressedBuffer = await gzipAsync((0,toUint8Array/* toUint8Array */.F)(body || ""));
+        return (0,toUint8Array/* toUint8Array */.F)(compressedBuffer);
+    }
+    catch (err) {
+        throw new Error("Failure during compression: " + err.message);
+    }
+};
+
+;// ../../../node_modules/@smithy/middleware-compression/dist-es/constants.js
+var CompressionAlgorithm;
+(function (CompressionAlgorithm) {
+    CompressionAlgorithm["GZIP"] = "gzip";
+})(CompressionAlgorithm || (CompressionAlgorithm = {}));
+const CLIENT_SUPPORTED_ALGORITHMS = [CompressionAlgorithm.GZIP];
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/is-array-buffer/dist-es/index.js
+var is_array_buffer_dist_es = __webpack_require__(6497);
+;// ../../../node_modules/@smithy/middleware-compression/dist-es/isStreaming.js
+
+const isStreaming = (body) => body !== undefined && typeof body !== "string" && !ArrayBuffer.isView(body) && !(0,is_array_buffer_dist_es/* isArrayBuffer */.m)(body);
+
+;// ../../../node_modules/@smithy/middleware-compression/dist-es/compressionMiddleware.js
+
+
+
+
+
+
+const compressionMiddleware = (config, middlewareConfig) => (next, context) => async (args) => {
+    if (!httpRequest/* HttpRequest */.K.isInstance(args.request)) {
+        return next(args);
+    }
+    const disableRequestCompression = await config.disableRequestCompression();
+    if (disableRequestCompression) {
+        return next(args);
+    }
+    const { request } = args;
+    const { body, headers } = request;
+    const { encodings, streamRequiresLength } = middlewareConfig;
+    let updatedBody = body;
+    let updatedHeaders = headers;
+    for (const algorithm of encodings) {
+        if (CLIENT_SUPPORTED_ALGORITHMS.includes(algorithm)) {
+            let isRequestCompressed = false;
+            if (isStreaming(body)) {
+                if (!streamRequiresLength) {
+                    updatedBody = await compressStream(body);
+                    isRequestCompressed = true;
+                }
+                else {
+                    throw new Error("Compression is not supported for streaming blobs that require a length.");
+                }
+            }
+            else {
+                const bodyLength = config.bodyLengthChecker(body);
+                const requestMinCompressionSizeBytes = await config.requestMinCompressionSizeBytes();
+                if (bodyLength && bodyLength >= requestMinCompressionSizeBytes) {
+                    updatedBody = await compressString(body);
+                    isRequestCompressed = true;
+                }
+            }
+            if (isRequestCompressed) {
+                if (headers["content-encoding"]) {
+                    updatedHeaders = {
+                        ...headers,
+                        "content-encoding": `${headers["content-encoding"]}, ${algorithm}`,
+                    };
+                }
+                else {
+                    updatedHeaders = { ...headers, "content-encoding": algorithm };
+                }
+                if (updatedHeaders["content-encoding"].includes("gzip")) {
+                    (0,setFeature/* setFeature */.J)(context, "GZIP_REQUEST_COMPRESSION", "L");
+                }
+                break;
+            }
+        }
+    }
+    return next({
+        ...args,
+        request: {
+            ...request,
+            body: updatedBody,
+            headers: updatedHeaders,
+        },
+    });
+};
+const compressionMiddlewareOptions = {
+    name: "compressionMiddleware",
+    step: "build",
+    tags: ["REQUEST_BODY_COMPRESSION", "GZIP"],
+    override: true,
+    priority: "high",
+};
+
+;// ../../../node_modules/@smithy/middleware-compression/dist-es/getCompressionPlugin.js
+
+const getCompressionPlugin = (config, middlewareConfig) => ({
+    applyToStack: (clientStack) => {
+        clientStack.add(compressionMiddleware(config, middlewareConfig), compressionMiddlewareOptions);
+    },
+});
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutMetricDataCommand.js
+
+
+
+
+
+
+class PutMetricDataCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [
+        (0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions()),
+        getCompressionPlugin(config, {
+            'encodings': ['gzip'],
+        }),
+    ];
+})
+    .s("GraniteServiceVersion20100801", "PutMetricData", {})
+    .n("CloudWatchClient", "PutMetricDataCommand")
+    .sc(PutMetricData$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutMetricStreamCommand.js
+
+
+
+
+
+class PutMetricStreamCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "PutMetricStream", {})
+    .n("CloudWatchClient", "PutMetricStreamCommand")
+    .sc(PutMetricStream$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/SetAlarmStateCommand.js
+
+
+
+
+
+class SetAlarmStateCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "SetAlarmState", {})
+    .n("CloudWatchClient", "SetAlarmStateCommand")
+    .sc(SetAlarmState$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/StartMetricStreamsCommand.js
+
+
+
+
+
+class StartMetricStreamsCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "StartMetricStreams", {})
+    .n("CloudWatchClient", "StartMetricStreamsCommand")
+    .sc(StartMetricStreams$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/StopMetricStreamsCommand.js
+
+
+
+
+
+class StopMetricStreamsCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "StopMetricStreams", {})
+    .n("CloudWatchClient", "StopMetricStreamsCommand")
+    .sc(StopMetricStreams$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/TagResourceCommand.js
+
+
+
+
+
+class TagResourceCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "TagResource", {})
+    .n("CloudWatchClient", "TagResourceCommand")
+    .sc(TagResource$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/UntagResourceCommand.js
+
+
+
+
+
+class UntagResourceCommand extends command/* Command */.u
+    .classBuilder()
+    .ep(commonParams)
+    .m(function (Command, cs, config, o) {
+    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
+})
+    .s("GraniteServiceVersion20100801", "UntagResource", {})
+    .n("CloudWatchClient", "UntagResourceCommand")
+    .sc(UntagResource$)
+    .build() {
+}
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/CloudWatch.js
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const commands = {
+    DeleteAlarmsCommand: DeleteAlarmsCommand,
+    DeleteAnomalyDetectorCommand: DeleteAnomalyDetectorCommand,
+    DeleteDashboardsCommand: DeleteDashboardsCommand,
+    DeleteInsightRulesCommand: DeleteInsightRulesCommand,
+    DeleteMetricStreamCommand: DeleteMetricStreamCommand,
+    DescribeAlarmContributorsCommand: DescribeAlarmContributorsCommand,
+    DescribeAlarmHistoryCommand: DescribeAlarmHistoryCommand,
+    DescribeAlarmsCommand: DescribeAlarmsCommand,
+    DescribeAlarmsForMetricCommand: DescribeAlarmsForMetricCommand,
+    DescribeAnomalyDetectorsCommand: DescribeAnomalyDetectorsCommand,
+    DescribeInsightRulesCommand: DescribeInsightRulesCommand,
+    DisableAlarmActionsCommand: DisableAlarmActionsCommand,
+    DisableInsightRulesCommand: DisableInsightRulesCommand,
+    EnableAlarmActionsCommand: EnableAlarmActionsCommand,
+    EnableInsightRulesCommand: EnableInsightRulesCommand,
+    GetDashboardCommand: GetDashboardCommand,
+    GetInsightRuleReportCommand: GetInsightRuleReportCommand,
+    GetMetricDataCommand: GetMetricDataCommand,
+    GetMetricStatisticsCommand: GetMetricStatisticsCommand,
+    GetMetricStreamCommand: GetMetricStreamCommand,
+    GetMetricWidgetImageCommand: GetMetricWidgetImageCommand,
+    ListDashboardsCommand: ListDashboardsCommand,
+    ListManagedInsightRulesCommand: ListManagedInsightRulesCommand,
+    ListMetricsCommand: ListMetricsCommand,
+    ListMetricStreamsCommand: ListMetricStreamsCommand,
+    ListTagsForResourceCommand: ListTagsForResourceCommand,
+    PutAnomalyDetectorCommand: PutAnomalyDetectorCommand,
+    PutCompositeAlarmCommand: PutCompositeAlarmCommand,
+    PutDashboardCommand: PutDashboardCommand,
+    PutInsightRuleCommand: PutInsightRuleCommand,
+    PutManagedInsightRulesCommand: PutManagedInsightRulesCommand,
+    PutMetricAlarmCommand: PutMetricAlarmCommand,
+    PutMetricDataCommand: PutMetricDataCommand,
+    PutMetricStreamCommand: PutMetricStreamCommand,
+    SetAlarmStateCommand: SetAlarmStateCommand,
+    StartMetricStreamsCommand: StartMetricStreamsCommand,
+    StopMetricStreamsCommand: StopMetricStreamsCommand,
+    TagResourceCommand: TagResourceCommand,
+    UntagResourceCommand: UntagResourceCommand,
+};
+class CloudWatch extends CloudWatchClient {
+}
+createAggregatedClient(commands, CloudWatch);
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/index.js
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+;// ../../../node_modules/@smithy/core/dist-es/pagination/createPaginator.js
+const makePagedClientRequest = async (CommandCtor, client, input, withCommand = (_) => _, ...args) => {
+    let command = new CommandCtor(input);
+    command = withCommand(command) ?? command;
+    return await client.send(command, ...args);
+};
+function createPaginator(ClientCtor, CommandCtor, inputTokenName, outputTokenName, pageSizeTokenName) {
+    return async function* paginateOperation(config, input, ...additionalArguments) {
+        const _input = input;
+        let token = config.startingToken ?? _input[inputTokenName];
+        let hasNext = true;
+        let page;
+        while (hasNext) {
+            _input[inputTokenName] = token;
+            if (pageSizeTokenName) {
+                _input[pageSizeTokenName] = _input[pageSizeTokenName] ?? config.pageSize;
+            }
+            if (config.client instanceof ClientCtor) {
+                page = await makePagedClientRequest(CommandCtor, config.client, input, config.withCommand, ...additionalArguments);
+            }
+            else {
+                throw new Error(`Invalid client, expected instance of ${ClientCtor.name}`);
+            }
+            yield page;
+            const prevToken = token;
+            token = get(page, outputTokenName);
+            hasNext = !!(token && (!config.stopOnSameToken || token !== prevToken));
+        }
+        return undefined;
+    };
+}
+const get = (fromObject, path) => {
+    let cursor = fromObject;
+    const pathComponents = path.split(".");
+    for (const step of pathComponents) {
+        if (!cursor || typeof cursor !== "object") {
+            return undefined;
+        }
+        cursor = cursor[step];
+    }
+    return cursor;
+};
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/DescribeAlarmHistoryPaginator.js
+
+
+
+const paginateDescribeAlarmHistory = createPaginator(CloudWatchClient, DescribeAlarmHistoryCommand, "NextToken", "NextToken", "MaxRecords");
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/DescribeAlarmsPaginator.js
+
+
+
+const paginateDescribeAlarms = createPaginator(CloudWatchClient, DescribeAlarmsCommand, "NextToken", "NextToken", "MaxRecords");
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/DescribeAnomalyDetectorsPaginator.js
+
+
+
+const paginateDescribeAnomalyDetectors = createPaginator(CloudWatchClient, DescribeAnomalyDetectorsCommand, "NextToken", "NextToken", "MaxResults");
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/DescribeInsightRulesPaginator.js
+
+
+
+const paginateDescribeInsightRules = createPaginator(CloudWatchClient, DescribeInsightRulesCommand, "NextToken", "NextToken", "MaxResults");
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/GetMetricDataPaginator.js
+
+
+
+const paginateGetMetricData = createPaginator(CloudWatchClient, GetMetricDataCommand, "NextToken", "NextToken", "MaxDatapoints");
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/ListDashboardsPaginator.js
+
+
+
+const paginateListDashboards = createPaginator(CloudWatchClient, ListDashboardsCommand, "NextToken", "NextToken", "");
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/ListManagedInsightRulesPaginator.js
+
+
+
+const paginateListManagedInsightRules = createPaginator(CloudWatchClient, ListManagedInsightRulesCommand, "NextToken", "NextToken", "MaxResults");
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/ListMetricsPaginator.js
+
+
+
+const paginateListMetrics = createPaginator(CloudWatchClient, ListMetricsCommand, "NextToken", "NextToken", "");
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/ListMetricStreamsPaginator.js
+
+
+
+const paginateListMetricStreams = createPaginator(CloudWatchClient, ListMetricStreamsCommand, "NextToken", "NextToken", "MaxResults");
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/index.js
+
+
+
+
+
+
+
+
+
+
+
+;// ../../../node_modules/@smithy/util-waiter/dist-es/circularReplacer.js
+const getCircularReplacer = () => {
+    const seen = new WeakSet();
+    return (key, value) => {
+        if (typeof value === "object" && value !== null) {
+            if (seen.has(value)) {
+                return "[Circular]";
+            }
+            seen.add(value);
+        }
+        return value;
+    };
+};
+
+;// ../../../node_modules/@smithy/util-waiter/dist-es/waiter.js
+
+const waiterServiceDefaults = {
+    minDelay: 2,
+    maxDelay: 120,
+};
+var WaiterState;
+(function (WaiterState) {
+    WaiterState["ABORTED"] = "ABORTED";
+    WaiterState["FAILURE"] = "FAILURE";
+    WaiterState["SUCCESS"] = "SUCCESS";
+    WaiterState["RETRY"] = "RETRY";
+    WaiterState["TIMEOUT"] = "TIMEOUT";
+})(WaiterState || (WaiterState = {}));
+const checkExceptions = (result) => {
+    if (result.state === WaiterState.ABORTED) {
+        const abortError = new Error(`${JSON.stringify({
+            ...result,
+            reason: "Request was aborted",
+        }, getCircularReplacer())}`);
+        abortError.name = "AbortError";
+        throw abortError;
+    }
+    else if (result.state === WaiterState.TIMEOUT) {
+        const timeoutError = new Error(`${JSON.stringify({
+            ...result,
+            reason: "Waiter has timed out",
+        }, getCircularReplacer())}`);
+        timeoutError.name = "TimeoutError";
+        throw timeoutError;
+    }
+    else if (result.state !== WaiterState.SUCCESS) {
+        throw new Error(`${JSON.stringify(result, getCircularReplacer())}`);
+    }
+    return result;
+};
+
+;// ../../../node_modules/@smithy/util-waiter/dist-es/utils/sleep.js
+const sleep = (seconds) => {
+    return new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+};
+
+;// ../../../node_modules/@smithy/util-waiter/dist-es/poller.js
+
+
+
+const exponentialBackoffWithJitter = (minDelay, maxDelay, attemptCeiling, attempt) => {
+    if (attempt > attemptCeiling)
+        return maxDelay;
+    const delay = minDelay * 2 ** (attempt - 1);
+    return randomInRange(minDelay, delay);
+};
+const randomInRange = (min, max) => min + Math.random() * (max - min);
+const runPolling = async ({ minDelay, maxDelay, maxWaitTime, abortController, client, abortSignal }, input, acceptorChecks) => {
+    const observedResponses = {};
+    const { state, reason } = await acceptorChecks(client, input);
+    if (reason) {
+        const message = createMessageFromResponse(reason);
+        observedResponses[message] |= 0;
+        observedResponses[message] += 1;
+    }
+    if (state !== WaiterState.RETRY) {
+        return { state, reason, observedResponses };
+    }
+    let currentAttempt = 1;
+    const waitUntil = Date.now() + maxWaitTime * 1000;
+    const attemptCeiling = Math.log(maxDelay / minDelay) / Math.log(2) + 1;
+    while (true) {
+        if (abortController?.signal?.aborted || abortSignal?.aborted) {
+            const message = "AbortController signal aborted.";
+            observedResponses[message] |= 0;
+            observedResponses[message] += 1;
+            return { state: WaiterState.ABORTED, observedResponses };
+        }
+        const delay = exponentialBackoffWithJitter(minDelay, maxDelay, attemptCeiling, currentAttempt);
+        if (Date.now() + delay * 1000 > waitUntil) {
+            return { state: WaiterState.TIMEOUT, observedResponses };
+        }
+        await sleep(delay);
+        const { state, reason } = await acceptorChecks(client, input);
+        if (reason) {
+            const message = createMessageFromResponse(reason);
+            observedResponses[message] |= 0;
+            observedResponses[message] += 1;
+        }
+        if (state !== WaiterState.RETRY) {
+            return { state, reason, observedResponses };
+        }
+        currentAttempt += 1;
+    }
+};
+const createMessageFromResponse = (reason) => {
+    if (reason?.$responseBodyText) {
+        return `Deserialization error for body: ${reason.$responseBodyText}`;
+    }
+    if (reason?.$metadata?.httpStatusCode) {
+        if (reason.$response || reason.message) {
+            return `${reason.$response.statusCode ?? reason.$metadata.httpStatusCode ?? "Unknown"}: ${reason.message}`;
+        }
+        return `${reason.$metadata.httpStatusCode}: OK`;
+    }
+    return String(reason?.message ?? JSON.stringify(reason, getCircularReplacer()) ?? "Unknown");
+};
+
+;// ../../../node_modules/@smithy/util-waiter/dist-es/utils/validate.js
+const validateWaiterOptions = (options) => {
+    if (options.maxWaitTime <= 0) {
+        throw new Error(`WaiterConfiguration.maxWaitTime must be greater than 0`);
+    }
+    else if (options.minDelay <= 0) {
+        throw new Error(`WaiterConfiguration.minDelay must be greater than 0`);
+    }
+    else if (options.maxDelay <= 0) {
+        throw new Error(`WaiterConfiguration.maxDelay must be greater than 0`);
+    }
+    else if (options.maxWaitTime <= options.minDelay) {
+        throw new Error(`WaiterConfiguration.maxWaitTime [${options.maxWaitTime}] must be greater than WaiterConfiguration.minDelay [${options.minDelay}] for this waiter`);
+    }
+    else if (options.maxDelay < options.minDelay) {
+        throw new Error(`WaiterConfiguration.maxDelay [${options.maxDelay}] must be greater than WaiterConfiguration.minDelay [${options.minDelay}] for this waiter`);
+    }
+};
+
+;// ../../../node_modules/@smithy/util-waiter/dist-es/createWaiter.js
+
+
+
+const abortTimeout = (abortSignal) => {
+    let onAbort;
+    const promise = new Promise((resolve) => {
+        onAbort = () => resolve({ state: WaiterState.ABORTED });
+        if (typeof abortSignal.addEventListener === "function") {
+            abortSignal.addEventListener("abort", onAbort);
+        }
+        else {
+            abortSignal.onabort = onAbort;
+        }
+    });
+    return {
+        clearListener() {
+            if (typeof abortSignal.removeEventListener === "function") {
+                abortSignal.removeEventListener("abort", onAbort);
+            }
+        },
+        aborted: promise,
+    };
+};
+const createWaiter = async (options, input, acceptorChecks) => {
+    const params = {
+        ...waiterServiceDefaults,
+        ...options,
+    };
+    validateWaiterOptions(params);
+    const exitConditions = [runPolling(params, input, acceptorChecks)];
+    const finalize = [];
+    if (options.abortSignal) {
+        const { aborted, clearListener } = abortTimeout(options.abortSignal);
+        finalize.push(clearListener);
+        exitConditions.push(aborted);
+    }
+    if (options.abortController?.signal) {
+        const { aborted, clearListener } = abortTimeout(options.abortController.signal);
+        finalize.push(clearListener);
+        exitConditions.push(aborted);
+    }
+    return Promise.race(exitConditions).then((result) => {
+        for (const fn of finalize) {
+            fn();
+        }
+        return result;
+    });
+};
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/waiters/waitForAlarmExists.js
+
+
+const checkState = async (client, input) => {
+    let reason;
+    try {
+        let result = await client.send(new DescribeAlarmsCommand(input));
+        reason = result;
+        try {
+            const returnComparator = () => {
+                let flat_1 = [].concat(...result.MetricAlarms);
+                return (flat_1.length > 0.0);
+            };
+            if (returnComparator() == true) {
+                return { state: WaiterState.SUCCESS, reason };
+            }
+        }
+        catch (e) { }
+    }
+    catch (exception) {
+        reason = exception;
+    }
+    return { state: WaiterState.RETRY, reason };
+};
+const waitForAlarmExists = async (params, input) => {
+    const serviceDefaults = { minDelay: 5, maxDelay: 120 };
+    return createWaiter({ ...serviceDefaults, ...params }, input, checkState);
+};
+const waitUntilAlarmExists = async (params, input) => {
+    const serviceDefaults = { minDelay: 5, maxDelay: 120 };
+    const result = await createWaiter({ ...serviceDefaults, ...params }, input, checkState);
+    return checkExceptions(result);
+};
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/waiters/waitForCompositeAlarmExists.js
+
+
+const waitForCompositeAlarmExists_checkState = async (client, input) => {
+    let reason;
+    try {
+        let result = await client.send(new DescribeAlarmsCommand(input));
+        reason = result;
+        try {
+            const returnComparator = () => {
+                let flat_1 = [].concat(...result.CompositeAlarms);
+                return (flat_1.length > 0.0);
+            };
+            if (returnComparator() == true) {
+                return { state: WaiterState.SUCCESS, reason };
+            }
+        }
+        catch (e) { }
+    }
+    catch (exception) {
+        reason = exception;
+    }
+    return { state: WaiterState.RETRY, reason };
+};
+const waitForCompositeAlarmExists = async (params, input) => {
+    const serviceDefaults = { minDelay: 5, maxDelay: 120 };
+    return createWaiter({ ...serviceDefaults, ...params }, input, waitForCompositeAlarmExists_checkState);
+};
+const waitUntilCompositeAlarmExists = async (params, input) => {
+    const serviceDefaults = { minDelay: 5, maxDelay: 120 };
+    const result = await createWaiter({ ...serviceDefaults, ...params }, input, waitForCompositeAlarmExists_checkState);
+    return checkExceptions(result);
+};
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/waiters/index.js
+
+
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/models/enums.js
+const ActionsSuppressedBy = {
+    Alarm: "Alarm",
+    ExtensionPeriod: "ExtensionPeriod",
+    WaitPeriod: "WaitPeriod",
+};
+const AlarmType = {
+    CompositeAlarm: "CompositeAlarm",
+    MetricAlarm: "MetricAlarm",
+};
+const HistoryItemType = {
+    Action: "Action",
+    AlarmContributorAction: "AlarmContributorAction",
+    AlarmContributorStateUpdate: "AlarmContributorStateUpdate",
+    ConfigurationUpdate: "ConfigurationUpdate",
+    StateUpdate: "StateUpdate",
+};
+const StandardUnit = {
+    Bits: "Bits",
+    Bits_Second: "Bits/Second",
+    Bytes: "Bytes",
+    Bytes_Second: "Bytes/Second",
+    Count: "Count",
+    Count_Second: "Count/Second",
+    Gigabits: "Gigabits",
+    Gigabits_Second: "Gigabits/Second",
+    Gigabytes: "Gigabytes",
+    Gigabytes_Second: "Gigabytes/Second",
+    Kilobits: "Kilobits",
+    Kilobits_Second: "Kilobits/Second",
+    Kilobytes: "Kilobytes",
+    Kilobytes_Second: "Kilobytes/Second",
+    Megabits: "Megabits",
+    Megabits_Second: "Megabits/Second",
+    Megabytes: "Megabytes",
+    Megabytes_Second: "Megabytes/Second",
+    Microseconds: "Microseconds",
+    Milliseconds: "Milliseconds",
+    None: "None",
+    Percent: "Percent",
+    Seconds: "Seconds",
+    Terabits: "Terabits",
+    Terabits_Second: "Terabits/Second",
+    Terabytes: "Terabytes",
+    Terabytes_Second: "Terabytes/Second",
+};
+const AnomalyDetectorStateValue = {
+    PENDING_TRAINING: "PENDING_TRAINING",
+    TRAINED: "TRAINED",
+    TRAINED_INSUFFICIENT_DATA: "TRAINED_INSUFFICIENT_DATA",
+};
+const AnomalyDetectorType = {
+    METRIC_MATH: "METRIC_MATH",
+    SINGLE_METRIC: "SINGLE_METRIC",
+};
+const ComparisonOperator = {
+    GreaterThanOrEqualToThreshold: "GreaterThanOrEqualToThreshold",
+    GreaterThanThreshold: "GreaterThanThreshold",
+    GreaterThanUpperThreshold: "GreaterThanUpperThreshold",
+    LessThanLowerOrGreaterThanUpperThreshold: "LessThanLowerOrGreaterThanUpperThreshold",
+    LessThanLowerThreshold: "LessThanLowerThreshold",
+    LessThanOrEqualToThreshold: "LessThanOrEqualToThreshold",
+    LessThanThreshold: "LessThanThreshold",
+};
+const StateValue = {
+    ALARM: "ALARM",
+    INSUFFICIENT_DATA: "INSUFFICIENT_DATA",
+    OK: "OK",
+};
+const ScanBy = {
+    TIMESTAMP_ASCENDING: "TimestampAscending",
+    TIMESTAMP_DESCENDING: "TimestampDescending",
+};
+const EvaluationState = {
+    PARTIAL_DATA: "PARTIAL_DATA",
+};
+const Statistic = {
+    Average: "Average",
+    Maximum: "Maximum",
+    Minimum: "Minimum",
+    SampleCount: "SampleCount",
+    Sum: "Sum",
+};
+const StatusCode = {
+    COMPLETE: "Complete",
+    FORBIDDEN: "Forbidden",
+    INTERNAL_ERROR: "InternalError",
+    PARTIAL_DATA: "PartialData",
+};
+const MetricStreamOutputFormat = {
+    JSON: "json",
+    OPEN_TELEMETRY_0_7: "opentelemetry0.7",
+    OPEN_TELEMETRY_1_0: "opentelemetry1.0",
+};
+const RecentlyActive = {
+    PT3H: "PT3H",
+};
+
+;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/index.js
+
+
+
+
+
+
+
+
+
+
+
+
+/***/ },
+
+/***/ 1652
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  V: () => (/* binding */ JsonCodec)
+});
+
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/ConfigurableSerdeContext.js
+var ConfigurableSerdeContext = __webpack_require__(3396);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/protocols/serde/determineTimestampFormat.js
+var determineTimestampFormat = __webpack_require__(671);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/schema/schemas/NormalizedSchema.js
+var NormalizedSchema = __webpack_require__(3680);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/serde/lazy-json.js
+var lazy_json = __webpack_require__(150);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/serde/date-utils.js + 1 modules
+var date_utils = __webpack_require__(4978);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/serde/value/NumericValue.js
+var NumericValue = __webpack_require__(3299);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-base64/dist-es/fromBase64.js
+var fromBase64 = __webpack_require__(9373);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/structIterator.js
+var structIterator = __webpack_require__(8130);
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/UnionSerde.js
+var UnionSerde = __webpack_require__(269);
+;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/jsonReviver.js
+
+function jsonReviver(key, value, context) {
+    if (context?.source) {
+        const numericString = context.source;
+        if (typeof value === "number") {
+            if (value > Number.MAX_SAFE_INTEGER || value < Number.MIN_SAFE_INTEGER || numericString !== String(value)) {
+                const isFractional = numericString.includes(".");
+                if (isFractional) {
+                    return new NumericValue/* NumericValue */.D(numericString, "bigDecimal");
+                }
+                else {
+                    return BigInt(numericString);
+                }
+            }
+        }
+    }
+    return value;
+}
+
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/parseJsonBody.js + 1 modules
+var parseJsonBody = __webpack_require__(7552);
+;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/JsonShapeDeserializer.js
+
+
+
+
+
+
+
+
+
+class JsonShapeDeserializer extends ConfigurableSerdeContext/* SerdeContextConfig */.B {
+    settings;
+    constructor(settings) {
+        super();
+        this.settings = settings;
+    }
+    async read(schema, data) {
+        return this._read(schema, typeof data === "string" ? JSON.parse(data, jsonReviver) : await (0,parseJsonBody/* parseJsonBody */.Y2)(data, this.serdeContext));
+    }
+    readObject(schema, data) {
+        return this._read(schema, data);
+    }
+    _read(schema, value) {
+        const isObject = value !== null && typeof value === "object";
+        const ns = NormalizedSchema/* NormalizedSchema */.l.of(schema);
+        if (isObject) {
+            if (ns.isStructSchema()) {
+                const union = ns.isUnionSchema();
+                const out = {};
+                let unionSerde;
+                if (union) {
+                    unionSerde = new UnionSerde/* UnionSerde */.F(value, out);
+                }
+                for (const [memberName, memberSchema] of (0,structIterator/* deserializingStructIterator */.G)(ns, value, this.settings.jsonName ? "jsonName" : false)) {
+                    const fromKey = this.settings.jsonName ? memberSchema.getMergedTraits().jsonName ?? memberName : memberName;
+                    if (union) {
+                        unionSerde.mark(fromKey);
+                    }
+                    if (value[fromKey] != null) {
+                        out[memberName] = this._read(memberSchema, value[fromKey]);
+                    }
+                }
+                if (union) {
+                    unionSerde.writeUnknown();
+                }
+                return out;
+            }
+            if (Array.isArray(value) && ns.isListSchema()) {
+                const listMember = ns.getValueSchema();
+                const out = [];
+                const sparse = !!ns.getMergedTraits().sparse;
+                for (const item of value) {
+                    if (sparse || item != null) {
+                        out.push(this._read(listMember, item));
+                    }
+                }
+                return out;
+            }
+            if (ns.isMapSchema()) {
+                const mapMember = ns.getValueSchema();
+                const out = {};
+                const sparse = !!ns.getMergedTraits().sparse;
+                for (const [_k, _v] of Object.entries(value)) {
+                    if (sparse || _v != null) {
+                        out[_k] = this._read(mapMember, _v);
+                    }
+                }
+                return out;
+            }
+        }
+        if (ns.isBlobSchema() && typeof value === "string") {
+            return (0,fromBase64/* fromBase64 */.E)(value);
+        }
+        const mediaType = ns.getMergedTraits().mediaType;
+        if (ns.isStringSchema() && typeof value === "string" && mediaType) {
+            const isJson = mediaType === "application/json" || mediaType.endsWith("+json");
+            if (isJson) {
+                return lazy_json/* LazyJsonString */.A.from(value);
+            }
+            return value;
+        }
+        if (ns.isTimestampSchema() && value != null) {
+            const format = (0,determineTimestampFormat/* determineTimestampFormat */.V)(ns, this.settings);
+            switch (format) {
+                case 5:
+                    return (0,date_utils/* parseRfc3339DateTimeWithOffset */.t_)(value);
+                case 6:
+                    return (0,date_utils/* parseRfc7231DateTime */.xE)(value);
+                case 7:
+                    return (0,date_utils/* parseEpochTimestamp */.l3)(value);
+                default:
+                    console.warn("Missing timestamp format, parsing value with Date constructor:", value);
+                    return new Date(value);
+            }
+        }
+        if (ns.isBigIntegerSchema() && (typeof value === "number" || typeof value === "string")) {
+            return BigInt(value);
+        }
+        if (ns.isBigDecimalSchema() && value != undefined) {
+            if (value instanceof NumericValue/* NumericValue */.D) {
+                return value;
+            }
+            const untyped = value;
+            if (untyped.type === "bigDecimal" && "string" in untyped) {
+                return new NumericValue/* NumericValue */.D(untyped.string, untyped.type);
+            }
+            return new NumericValue/* NumericValue */.D(String(value), "bigDecimal");
+        }
+        if (ns.isNumericSchema() && typeof value === "string") {
+            switch (value) {
+                case "Infinity":
+                    return Infinity;
+                case "-Infinity":
+                    return -Infinity;
+                case "NaN":
+                    return NaN;
+            }
+            return value;
+        }
+        if (ns.isDocumentSchema()) {
+            if (isObject) {
+                const out = Array.isArray(value) ? [] : {};
+                for (const [k, v] of Object.entries(value)) {
+                    if (v instanceof NumericValue/* NumericValue */.D) {
+                        out[k] = v;
+                    }
+                    else {
+                        out[k] = this._read(ns, v);
+                    }
+                }
+                return out;
+            }
+            else {
+                return structuredClone(value);
+            }
+        }
+        return value;
+    }
+}
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/uuid/dist-es/v4.js + 1 modules
+var v4 = __webpack_require__(6725);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-base64/dist-es/toBase64.js
+var toBase64 = __webpack_require__(4272);
+;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/jsonReplacer.js
+
+const NUMERIC_CONTROL_CHAR = String.fromCharCode(925);
+class JsonReplacer {
+    values = new Map();
+    counter = 0;
+    stage = 0;
+    createReplacer() {
+        if (this.stage === 1) {
+            throw new Error("@aws-sdk/core/protocols - JsonReplacer already created.");
+        }
+        if (this.stage === 2) {
+            throw new Error("@aws-sdk/core/protocols - JsonReplacer exhausted.");
+        }
+        this.stage = 1;
+        return (key, value) => {
+            if (value instanceof NumericValue/* NumericValue */.D) {
+                const v = `${NUMERIC_CONTROL_CHAR + "nv" + this.counter++}_` + value.string;
+                this.values.set(`"${v}"`, value.string);
+                return v;
+            }
+            if (typeof value === "bigint") {
+                const s = value.toString();
+                const v = `${NUMERIC_CONTROL_CHAR + "b" + this.counter++}_` + s;
+                this.values.set(`"${v}"`, s);
+                return v;
+            }
+            return value;
+        };
+    }
+    replaceInJson(json) {
+        if (this.stage === 0) {
+            throw new Error("@aws-sdk/core/protocols - JsonReplacer not created yet.");
+        }
+        if (this.stage === 2) {
+            throw new Error("@aws-sdk/core/protocols - JsonReplacer exhausted.");
+        }
+        this.stage = 2;
+        if (this.counter === 0) {
+            return json;
+        }
+        for (const [key, value] of this.values) {
+            json = json.replace(key, value);
+        }
+        return json;
+    }
+}
+
+;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/JsonShapeSerializer.js
+
+
+
+
+
+
+
+class JsonShapeSerializer extends ConfigurableSerdeContext/* SerdeContextConfig */.B {
+    settings;
+    buffer;
+    useReplacer = false;
+    rootSchema;
+    constructor(settings) {
+        super();
+        this.settings = settings;
+    }
+    write(schema, value) {
+        this.rootSchema = NormalizedSchema/* NormalizedSchema */.l.of(schema);
+        this.buffer = this._write(this.rootSchema, value);
+    }
+    writeDiscriminatedDocument(schema, value) {
+        this.write(schema, value);
+        if (typeof this.buffer === "object") {
+            this.buffer.__type = NormalizedSchema/* NormalizedSchema */.l.of(schema).getName(true);
+        }
+    }
+    flush() {
+        const { rootSchema, useReplacer } = this;
+        this.rootSchema = undefined;
+        this.useReplacer = false;
+        if (rootSchema?.isStructSchema() || rootSchema?.isDocumentSchema()) {
+            if (!useReplacer) {
+                return JSON.stringify(this.buffer);
+            }
+            const replacer = new JsonReplacer();
+            return replacer.replaceInJson(JSON.stringify(this.buffer, replacer.createReplacer(), 0));
+        }
+        return this.buffer;
+    }
+    _write(schema, value, container) {
+        const isObject = value !== null && typeof value === "object";
+        const ns = NormalizedSchema/* NormalizedSchema */.l.of(schema);
+        if (isObject) {
+            if (ns.isStructSchema()) {
+                const out = {};
+                for (const [memberName, memberSchema] of (0,structIterator/* serializingStructIterator */.R)(ns, value)) {
+                    const serializableValue = this._write(memberSchema, value[memberName], ns);
+                    if (serializableValue !== undefined) {
+                        const jsonName = memberSchema.getMergedTraits().jsonName;
+                        const targetKey = this.settings.jsonName ? jsonName ?? memberName : memberName;
+                        out[targetKey] = serializableValue;
+                    }
+                }
+                if (ns.isUnionSchema() && Object.keys(out).length === 0) {
+                    const { $unknown } = value;
+                    if (Array.isArray($unknown)) {
+                        const [k, v] = $unknown;
+                        out[k] = this._write(15, v);
+                    }
+                }
+                return out;
+            }
+            if (Array.isArray(value) && ns.isListSchema()) {
+                const listMember = ns.getValueSchema();
+                const out = [];
+                const sparse = !!ns.getMergedTraits().sparse;
+                for (const item of value) {
+                    if (sparse || item != null) {
+                        out.push(this._write(listMember, item));
+                    }
+                }
+                return out;
+            }
+            if (ns.isMapSchema()) {
+                const mapMember = ns.getValueSchema();
+                const out = {};
+                const sparse = !!ns.getMergedTraits().sparse;
+                for (const [_k, _v] of Object.entries(value)) {
+                    if (sparse || _v != null) {
+                        out[_k] = this._write(mapMember, _v);
+                    }
+                }
+                return out;
+            }
+            if (value instanceof Uint8Array && (ns.isBlobSchema() || ns.isDocumentSchema())) {
+                if (ns === this.rootSchema) {
+                    return value;
+                }
+                return (this.serdeContext?.base64Encoder ?? toBase64/* toBase64 */.n)(value);
+            }
+            if (value instanceof Date && (ns.isTimestampSchema() || ns.isDocumentSchema())) {
+                const format = (0,determineTimestampFormat/* determineTimestampFormat */.V)(ns, this.settings);
+                switch (format) {
+                    case 5:
+                        return value.toISOString().replace(".000Z", "Z");
+                    case 6:
+                        return (0,date_utils/* dateToUtcString */.JV)(value);
+                    case 7:
+                        return value.getTime() / 1000;
+                    default:
+                        console.warn("Missing timestamp format, using epoch seconds", value);
+                        return value.getTime() / 1000;
+                }
+            }
+            if (value instanceof NumericValue/* NumericValue */.D) {
+                this.useReplacer = true;
+            }
+        }
+        if (value === null && container?.isStructSchema()) {
+            return void 0;
+        }
+        if (ns.isStringSchema()) {
+            if (typeof value === "undefined" && ns.isIdempotencyToken()) {
+                return (0,v4.v4)();
+            }
+            const mediaType = ns.getMergedTraits().mediaType;
+            if (value != null && mediaType) {
+                const isJson = mediaType === "application/json" || mediaType.endsWith("+json");
+                if (isJson) {
+                    return lazy_json/* LazyJsonString */.A.from(value);
+                }
+            }
+            return value;
+        }
+        if (typeof value === "number" && ns.isNumericSchema()) {
+            if (Math.abs(value) === Infinity || isNaN(value)) {
+                return String(value);
+            }
+            return value;
+        }
+        if (typeof value === "string" && ns.isBlobSchema()) {
+            if (ns === this.rootSchema) {
+                return value;
+            }
+            return (this.serdeContext?.base64Encoder ?? toBase64/* toBase64 */.n)(value);
+        }
+        if (typeof value === "bigint") {
+            this.useReplacer = true;
+        }
+        if (ns.isDocumentSchema()) {
+            if (isObject) {
+                const out = Array.isArray(value) ? [] : {};
+                for (const [k, v] of Object.entries(value)) {
+                    if (v instanceof NumericValue/* NumericValue */.D) {
+                        this.useReplacer = true;
+                        out[k] = v;
+                    }
+                    else {
+                        out[k] = this._write(ns, v);
+                    }
+                }
+                return out;
+            }
+            else {
+                return structuredClone(value);
+            }
+        }
+        return value;
+    }
+}
+
+;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/JsonCodec.js
+
+
+
+class JsonCodec extends ConfigurableSerdeContext/* SerdeContextConfig */.B {
+    settings;
+    constructor(settings) {
+        super();
+        this.settings = settings;
+    }
+    createSerializer() {
+        const serializer = new JsonShapeSerializer(this.settings);
+        serializer.setSerdeContext(this.serdeContext);
+        return serializer;
+    }
+    createDeserializer() {
+        const deserializer = new JsonShapeDeserializer(this.settings);
+        deserializer.setSerdeContext(this.serdeContext);
+        return deserializer;
+    }
+}
+
+
+/***/ },
+
+/***/ 1873
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -3658,10 +8447,10 @@ const NODE_RETRY_MODE_CONFIG_OPTIONS = {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 1881:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 1881
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -3730,7 +8519,7 @@ const parseArn = (value) => {
 };
 
 ;// ../../../node_modules/@aws-sdk/util-endpoints/dist-es/lib/aws/partitions.json
-const partitions_namespaceObject = /*#__PURE__*/JSON.parse('{"partitions":[{"id":"aws","outputs":{"dnsSuffix":"amazonaws.com","dualStackDnsSuffix":"api.aws","implicitGlobalRegion":"us-east-1","name":"aws","supportsDualStack":true,"supportsFIPS":true},"regionRegex":"^(us|eu|ap|sa|ca|me|af|il|mx)\\\\-\\\\w+\\\\-\\\\d+$","regions":{"af-south-1":{"description":"Africa (Cape Town)"},"ap-east-1":{"description":"Asia Pacific (Hong Kong)"},"ap-east-2":{"description":"Asia Pacific (Taipei)"},"ap-northeast-1":{"description":"Asia Pacific (Tokyo)"},"ap-northeast-2":{"description":"Asia Pacific (Seoul)"},"ap-northeast-3":{"description":"Asia Pacific (Osaka)"},"ap-south-1":{"description":"Asia Pacific (Mumbai)"},"ap-south-2":{"description":"Asia Pacific (Hyderabad)"},"ap-southeast-1":{"description":"Asia Pacific (Singapore)"},"ap-southeast-2":{"description":"Asia Pacific (Sydney)"},"ap-southeast-3":{"description":"Asia Pacific (Jakarta)"},"ap-southeast-4":{"description":"Asia Pacific (Melbourne)"},"ap-southeast-5":{"description":"Asia Pacific (Malaysia)"},"ap-southeast-7":{"description":"Asia Pacific (Thailand)"},"aws-global":{"description":"AWS Standard global region"},"ca-central-1":{"description":"Canada (Central)"},"ca-west-1":{"description":"Canada West (Calgary)"},"eu-central-1":{"description":"Europe (Frankfurt)"},"eu-central-2":{"description":"Europe (Zurich)"},"eu-north-1":{"description":"Europe (Stockholm)"},"eu-south-1":{"description":"Europe (Milan)"},"eu-south-2":{"description":"Europe (Spain)"},"eu-west-1":{"description":"Europe (Ireland)"},"eu-west-2":{"description":"Europe (London)"},"eu-west-3":{"description":"Europe (Paris)"},"il-central-1":{"description":"Israel (Tel Aviv)"},"me-central-1":{"description":"Middle East (UAE)"},"me-south-1":{"description":"Middle East (Bahrain)"},"mx-central-1":{"description":"Mexico (Central)"},"sa-east-1":{"description":"South America (Sao Paulo)"},"us-east-1":{"description":"US East (N. Virginia)"},"us-east-2":{"description":"US East (Ohio)"},"us-west-1":{"description":"US West (N. California)"},"us-west-2":{"description":"US West (Oregon)"}}},{"id":"aws-cn","outputs":{"dnsSuffix":"amazonaws.com.cn","dualStackDnsSuffix":"api.amazonwebservices.com.cn","implicitGlobalRegion":"cn-northwest-1","name":"aws-cn","supportsDualStack":true,"supportsFIPS":true},"regionRegex":"^cn\\\\-\\\\w+\\\\-\\\\d+$","regions":{"aws-cn-global":{"description":"AWS China global region"},"cn-north-1":{"description":"China (Beijing)"},"cn-northwest-1":{"description":"China (Ningxia)"}}},{"id":"aws-us-gov","outputs":{"dnsSuffix":"amazonaws.com","dualStackDnsSuffix":"api.aws","implicitGlobalRegion":"us-gov-west-1","name":"aws-us-gov","supportsDualStack":true,"supportsFIPS":true},"regionRegex":"^us\\\\-gov\\\\-\\\\w+\\\\-\\\\d+$","regions":{"aws-us-gov-global":{"description":"AWS GovCloud (US) global region"},"us-gov-east-1":{"description":"AWS GovCloud (US-East)"},"us-gov-west-1":{"description":"AWS GovCloud (US-West)"}}},{"id":"aws-iso","outputs":{"dnsSuffix":"c2s.ic.gov","dualStackDnsSuffix":"c2s.ic.gov","implicitGlobalRegion":"us-iso-east-1","name":"aws-iso","supportsDualStack":false,"supportsFIPS":true},"regionRegex":"^us\\\\-iso\\\\-\\\\w+\\\\-\\\\d+$","regions":{"aws-iso-global":{"description":"AWS ISO (US) global region"},"us-iso-east-1":{"description":"US ISO East"},"us-iso-west-1":{"description":"US ISO WEST"}}},{"id":"aws-iso-b","outputs":{"dnsSuffix":"sc2s.sgov.gov","dualStackDnsSuffix":"sc2s.sgov.gov","implicitGlobalRegion":"us-isob-east-1","name":"aws-iso-b","supportsDualStack":false,"supportsFIPS":true},"regionRegex":"^us\\\\-isob\\\\-\\\\w+\\\\-\\\\d+$","regions":{"aws-iso-b-global":{"description":"AWS ISOB (US) global region"},"us-isob-east-1":{"description":"US ISOB East (Ohio)"}}},{"id":"aws-iso-e","outputs":{"dnsSuffix":"cloud.adc-e.uk","dualStackDnsSuffix":"cloud.adc-e.uk","implicitGlobalRegion":"eu-isoe-west-1","name":"aws-iso-e","supportsDualStack":false,"supportsFIPS":true},"regionRegex":"^eu\\\\-isoe\\\\-\\\\w+\\\\-\\\\d+$","regions":{"aws-iso-e-global":{"description":"AWS ISOE (Europe) global region"},"eu-isoe-west-1":{"description":"EU ISOE West"}}},{"id":"aws-iso-f","outputs":{"dnsSuffix":"csp.hci.ic.gov","dualStackDnsSuffix":"csp.hci.ic.gov","implicitGlobalRegion":"us-isof-south-1","name":"aws-iso-f","supportsDualStack":false,"supportsFIPS":true},"regionRegex":"^us\\\\-isof\\\\-\\\\w+\\\\-\\\\d+$","regions":{"aws-iso-f-global":{"description":"AWS ISOF global region"},"us-isof-east-1":{"description":"US ISOF EAST"},"us-isof-south-1":{"description":"US ISOF SOUTH"}}},{"id":"aws-eusc","outputs":{"dnsSuffix":"amazonaws.eu","dualStackDnsSuffix":"amazonaws.eu","implicitGlobalRegion":"eusc-de-east-1","name":"aws-eusc","supportsDualStack":false,"supportsFIPS":true},"regionRegex":"^eusc\\\\-(de)\\\\-\\\\w+\\\\-\\\\d+$","regions":{"eusc-de-east-1":{"description":"EU (Germany)"}}}],"version":"1.1"}');
+const partitions_namespaceObject = /*#__PURE__*/JSON.parse('{"partitions":[{"id":"aws","outputs":{"dnsSuffix":"amazonaws.com","dualStackDnsSuffix":"api.aws","implicitGlobalRegion":"us-east-1","name":"aws","supportsDualStack":true,"supportsFIPS":true},"regionRegex":"^(us|eu|ap|sa|ca|me|af|il|mx)\\\\-\\\\w+\\\\-\\\\d+$","regions":{"af-south-1":{"description":"Africa (Cape Town)"},"ap-east-1":{"description":"Asia Pacific (Hong Kong)"},"ap-east-2":{"description":"Asia Pacific (Taipei)"},"ap-northeast-1":{"description":"Asia Pacific (Tokyo)"},"ap-northeast-2":{"description":"Asia Pacific (Seoul)"},"ap-northeast-3":{"description":"Asia Pacific (Osaka)"},"ap-south-1":{"description":"Asia Pacific (Mumbai)"},"ap-south-2":{"description":"Asia Pacific (Hyderabad)"},"ap-southeast-1":{"description":"Asia Pacific (Singapore)"},"ap-southeast-2":{"description":"Asia Pacific (Sydney)"},"ap-southeast-3":{"description":"Asia Pacific (Jakarta)"},"ap-southeast-4":{"description":"Asia Pacific (Melbourne)"},"ap-southeast-5":{"description":"Asia Pacific (Malaysia)"},"ap-southeast-6":{"description":"Asia Pacific (New Zealand)"},"ap-southeast-7":{"description":"Asia Pacific (Thailand)"},"aws-global":{"description":"aws global region"},"ca-central-1":{"description":"Canada (Central)"},"ca-west-1":{"description":"Canada West (Calgary)"},"eu-central-1":{"description":"Europe (Frankfurt)"},"eu-central-2":{"description":"Europe (Zurich)"},"eu-north-1":{"description":"Europe (Stockholm)"},"eu-south-1":{"description":"Europe (Milan)"},"eu-south-2":{"description":"Europe (Spain)"},"eu-west-1":{"description":"Europe (Ireland)"},"eu-west-2":{"description":"Europe (London)"},"eu-west-3":{"description":"Europe (Paris)"},"il-central-1":{"description":"Israel (Tel Aviv)"},"me-central-1":{"description":"Middle East (UAE)"},"me-south-1":{"description":"Middle East (Bahrain)"},"mx-central-1":{"description":"Mexico (Central)"},"sa-east-1":{"description":"South America (Sao Paulo)"},"us-east-1":{"description":"US East (N. Virginia)"},"us-east-2":{"description":"US East (Ohio)"},"us-west-1":{"description":"US West (N. California)"},"us-west-2":{"description":"US West (Oregon)"}}},{"id":"aws-cn","outputs":{"dnsSuffix":"amazonaws.com.cn","dualStackDnsSuffix":"api.amazonwebservices.com.cn","implicitGlobalRegion":"cn-northwest-1","name":"aws-cn","supportsDualStack":true,"supportsFIPS":true},"regionRegex":"^cn\\\\-\\\\w+\\\\-\\\\d+$","regions":{"aws-cn-global":{"description":"aws-cn global region"},"cn-north-1":{"description":"China (Beijing)"},"cn-northwest-1":{"description":"China (Ningxia)"}}},{"id":"aws-eusc","outputs":{"dnsSuffix":"amazonaws.eu","dualStackDnsSuffix":"api.amazonwebservices.eu","implicitGlobalRegion":"eusc-de-east-1","name":"aws-eusc","supportsDualStack":true,"supportsFIPS":true},"regionRegex":"^eusc\\\\-(de)\\\\-\\\\w+\\\\-\\\\d+$","regions":{"eusc-de-east-1":{"description":"EU (Germany)"}}},{"id":"aws-iso","outputs":{"dnsSuffix":"c2s.ic.gov","dualStackDnsSuffix":"api.aws.ic.gov","implicitGlobalRegion":"us-iso-east-1","name":"aws-iso","supportsDualStack":true,"supportsFIPS":true},"regionRegex":"^us\\\\-iso\\\\-\\\\w+\\\\-\\\\d+$","regions":{"aws-iso-global":{"description":"aws-iso global region"},"us-iso-east-1":{"description":"US ISO East"},"us-iso-west-1":{"description":"US ISO WEST"}}},{"id":"aws-iso-b","outputs":{"dnsSuffix":"sc2s.sgov.gov","dualStackDnsSuffix":"api.aws.scloud","implicitGlobalRegion":"us-isob-east-1","name":"aws-iso-b","supportsDualStack":true,"supportsFIPS":true},"regionRegex":"^us\\\\-isob\\\\-\\\\w+\\\\-\\\\d+$","regions":{"aws-iso-b-global":{"description":"aws-iso-b global region"},"us-isob-east-1":{"description":"US ISOB East (Ohio)"},"us-isob-west-1":{"description":"US ISOB West"}}},{"id":"aws-iso-e","outputs":{"dnsSuffix":"cloud.adc-e.uk","dualStackDnsSuffix":"api.cloud-aws.adc-e.uk","implicitGlobalRegion":"eu-isoe-west-1","name":"aws-iso-e","supportsDualStack":true,"supportsFIPS":true},"regionRegex":"^eu\\\\-isoe\\\\-\\\\w+\\\\-\\\\d+$","regions":{"aws-iso-e-global":{"description":"aws-iso-e global region"},"eu-isoe-west-1":{"description":"EU ISOE West"}}},{"id":"aws-iso-f","outputs":{"dnsSuffix":"csp.hci.ic.gov","dualStackDnsSuffix":"api.aws.hci.ic.gov","implicitGlobalRegion":"us-isof-south-1","name":"aws-iso-f","supportsDualStack":true,"supportsFIPS":true},"regionRegex":"^us\\\\-isof\\\\-\\\\w+\\\\-\\\\d+$","regions":{"aws-iso-f-global":{"description":"aws-iso-f global region"},"us-isof-east-1":{"description":"US ISOF EAST"},"us-isof-south-1":{"description":"US ISOF SOUTH"}}},{"id":"aws-us-gov","outputs":{"dnsSuffix":"amazonaws.com","dualStackDnsSuffix":"api.aws","implicitGlobalRegion":"us-gov-west-1","name":"aws-us-gov","supportsDualStack":true,"supportsFIPS":true},"regionRegex":"^us\\\\-gov\\\\-\\\\w+\\\\-\\\\d+$","regions":{"aws-us-gov-global":{"description":"aws-us-gov global region"},"us-gov-east-1":{"description":"AWS GovCloud (US-East)"},"us-gov-west-1":{"description":"AWS GovCloud (US-West)"}}}],"version":"1.1"}');
 ;// ../../../node_modules/@aws-sdk/util-endpoints/dist-es/lib/aws/partition.js
 
 let selectedPartitionsInfo = partitions_namespaceObject;
@@ -3847,26 +8636,26 @@ const toEndpointV1 = (endpoint) => parseUrl(endpoint.url);
 
 
 
-/***/ }),
+/***/ },
 
-/***/ 1943:
-/***/ ((module) => {
+/***/ 1943
+(module) {
 
 "use strict";
 module.exports = require("fs/promises");
 
-/***/ }),
+/***/ },
 
-/***/ 2018:
-/***/ ((module) => {
+/***/ 2018
+(module) {
 
 "use strict";
 module.exports = require("tty");
 
-/***/ }),
+/***/ },
 
-/***/ 2154:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 2154
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -3886,18 +8675,82 @@ const NODE_USE_DUALSTACK_ENDPOINT_CONFIG_OPTIONS = {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 2203:
-/***/ ((module) => {
+/***/ 2203
+(module) {
 
 "use strict";
 module.exports = require("stream");
 
-/***/ }),
+/***/ },
 
-/***/ 2269:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 2228
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  pf: () => (/* binding */ createDefaultUserAgentProvider)
+});
+
+// UNUSED EXPORTS: crtAvailability, defaultUserAgent
+
+// EXTERNAL MODULE: external "os"
+var external_os_ = __webpack_require__(857);
+;// external "process"
+const external_process_namespaceObject = require("process");
+;// ../../../node_modules/@aws-sdk/util-user-agent-node/dist-es/crt-availability.js
+const crtAvailability = {
+    isCrtAvailable: false,
+};
+
+;// ../../../node_modules/@aws-sdk/util-user-agent-node/dist-es/is-crt-available.js
+
+const isCrtAvailable = () => {
+    if (crtAvailability.isCrtAvailable) {
+        return ["md/crt-avail"];
+    }
+    return null;
+};
+
+;// ../../../node_modules/@aws-sdk/util-user-agent-node/dist-es/defaultUserAgent.js
+
+
+
+
+const createDefaultUserAgentProvider = ({ serviceId, clientVersion }) => {
+    return async (config) => {
+        const sections = [
+            ["aws-sdk-js", clientVersion],
+            ["ua", "2.1"],
+            [`os/${(0,external_os_.platform)()}`, (0,external_os_.release)()],
+            ["lang/js"],
+            ["md/nodejs", `${external_process_namespaceObject.versions.node}`],
+        ];
+        const crtAvailable = isCrtAvailable();
+        if (crtAvailable) {
+            sections.push(crtAvailable);
+        }
+        if (serviceId) {
+            sections.push([`api/${serviceId}`, clientVersion]);
+        }
+        if (external_process_namespaceObject.env.AWS_EXECUTION_ENV) {
+            sections.push([`exec-env/${external_process_namespaceObject.env.AWS_EXECUTION_ENV}`]);
+        }
+        const appId = await config?.userAgentAppId?.();
+        const resolvedUserAgent = appId ? [...sections, [`app/${appId}`]] : [...sections];
+        return resolvedUserAgent;
+    };
+};
+const defaultUserAgent = (/* unused pure expression or super */ null && (createDefaultUserAgentProvider));
+
+
+/***/ },
+
+/***/ 2269
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -3916,10 +8769,10 @@ function setFeature(context, feature, value) {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 2284:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 2284
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -3936,10 +8789,10 @@ const booleanSelector = (obj, key, type) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 2317:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 2317
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -4228,10 +9081,10 @@ const priorityWeights = {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 2443:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 2443
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -4915,7 +9768,15 @@ const resolveAwsSdkSigV4Config = (config) => {
             });
             const boundProvider = bindCallerConfig(config, memoizedProvider);
             if (isUserSupplied && !boundProvider.attributed) {
-                resolvedCredentials = async (options) => boundProvider(options).then((creds) => (0,setCredentialFeature/* setCredentialFeature */.g)(creds, "CREDENTIALS_CODE", "e"));
+                const isCredentialObject = typeof inputCredentials === "object" && inputCredentials !== null;
+                resolvedCredentials = async (options) => {
+                    const creds = await boundProvider(options);
+                    const attributedCreds = creds;
+                    if (isCredentialObject && (!attributedCreds.$source || Object.keys(attributedCreds.$source).length === 0)) {
+                        return (0,setCredentialFeature/* setCredentialFeature */.g)(attributedCreds, "CREDENTIALS_CODE", "e");
+                    }
+                    return attributedCreds;
+                };
                 resolvedCredentials.memoized = boundProvider.memoized;
                 resolvedCredentials.configBound = boundProvider.configBound;
                 resolvedCredentials.attributed = true;
@@ -5029,10 +9890,10 @@ function bindCallerConfig(config, credentialsProvider) {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 2447:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 2447
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -5081,10 +9942,10 @@ const getContentLengthPlugin = (options) => ({
 });
 
 
-/***/ }),
+/***/ },
 
-/***/ 2524:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 2524
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -5240,10 +10101,10 @@ const getRetryAfterHint = (response) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 2540:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 2540
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -5273,54 +10134,10 @@ const chain = (...providers) => async () => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 2608:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  n: () => (/* binding */ calculateBodyLength)
-});
-
-;// external "node:fs"
-const external_node_fs_namespaceObject = require("node:fs");
-;// ../../../node_modules/@smithy/util-body-length-node/dist-es/calculateBodyLength.js
-
-const calculateBodyLength = (body) => {
-    if (!body) {
-        return 0;
-    }
-    if (typeof body === "string") {
-        return Buffer.byteLength(body);
-    }
-    else if (typeof body.byteLength === "number") {
-        return body.byteLength;
-    }
-    else if (typeof body.size === "number") {
-        return body.size;
-    }
-    else if (typeof body.start === "number" && typeof body.end === "number") {
-        return body.end + 1 - body.start;
-    }
-    else if (body instanceof external_node_fs_namespaceObject.ReadStream) {
-        if (body.path != null) {
-            return (0,external_node_fs_namespaceObject.lstatSync)(body.path).size;
-        }
-        else if (typeof body.fd === "number") {
-            return (0,external_node_fs_namespaceObject.fstatSync)(body.fd).size;
-        }
-    }
-    throw new Error(`Body Length computation failed for ${body}`);
-};
-
-
-/***/ }),
-
-/***/ 2778:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 2778
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -5342,10 +10159,10 @@ const NODE_REGION_CONFIG_FILE_OPTIONS = {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 2792:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 2792
+(module, __unused_webpack_exports, __webpack_require__) {
 
 "use strict";
 
@@ -5537,10 +10354,10 @@ module.exports = {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 2851:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 2851
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -5634,10 +10451,10 @@ const loadConfig = ({ environmentVariableSelector, configFileSelector, default: 
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 2969:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 2969
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -5672,10 +10489,10 @@ const resolveEndpointConfig = (input) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 3008:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 3008
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -5686,23 +10503,31 @@ const state = {
     warningEmitted: false,
 };
 const emitWarningIfUnsupportedVersion = (version) => {
-    if (version && !state.warningEmitted && parseInt(version.substring(1, version.indexOf("."))) < 18) {
+    if (version && !state.warningEmitted && parseInt(version.substring(1, version.indexOf("."))) < 20) {
         state.warningEmitted = true;
         process.emitWarning(`NodeDeprecationWarning: The AWS SDK for JavaScript (v3) will
-no longer support Node.js 16.x on January 6, 2025.
+no longer support Node.js ${version} in January 2026.
 
 To continue receiving updates to AWS services, bug fixes, and security
 updates please upgrade to a supported Node.js LTS version.
 
-More information can be found at: https://a.co/74kJMmI`);
+More information can be found at: https://a.co/c895JFp`);
     }
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 3050:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 3024
+(module) {
+
+"use strict";
+module.exports = require("node:fs");
+
+/***/ },
+
+/***/ 3050
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -5723,10 +10548,10 @@ class DefaultIdentityProviderConfig {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 3070:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 3070
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -5768,10 +10593,10 @@ function toHex(bytes) {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 3207:
-/***/ (function(__unused_webpack_module, exports, __webpack_require__) {
+/***/ 3207
+(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
 
@@ -6292,10 +11117,47 @@ const handlerImpl = async (event) => {
 exports.handler = (0, logger_1.withLogging)(handlerImpl, logger);
 
 
-/***/ }),
+/***/ },
 
-/***/ 3389:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 3299
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   D: () => (/* binding */ NumericValue)
+/* harmony export */ });
+/* unused harmony export nv */
+const format = /^-?\d*(\.\d+)?$/;
+class NumericValue {
+    string;
+    type;
+    constructor(string, type) {
+        this.string = string;
+        this.type = type;
+        if (!format.test(string)) {
+            throw new Error(`@smithy/core/serde - NumericValue must only contain [0-9], at most one decimal point ".", and an optional negation prefix "-".`);
+        }
+    }
+    toString() {
+        return this.string;
+    }
+    static [Symbol.hasInstance](object) {
+        if (!object || typeof object !== "object") {
+            return false;
+        }
+        const _nv = object;
+        return NumericValue.prototype.isPrototypeOf(object) || (_nv.type === "bigDecimal" && format.test(_nv.string));
+    }
+}
+function nv(input) {
+    return new NumericValue(String(input), "bigDecimal");
+}
+
+
+/***/ },
+
+/***/ 3389
+(module, __unused_webpack_exports, __webpack_require__) {
 
 const ASYMMETRIC_KEY_DETAILS_SUPPORTED = __webpack_require__(7463);
 const RSA_PSS_KEY_DETAILS_SUPPORTED = __webpack_require__(7473);
@@ -6365,10 +11227,27 @@ module.exports = function(algorithm, key) {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 3606:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 3396
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   B: () => (/* binding */ SerdeContextConfig)
+/* harmony export */ });
+class SerdeContextConfig {
+    serdeContext;
+    setSerdeContext(serdeContext) {
+        this.serdeContext = serdeContext;
+    }
+}
+
+
+/***/ },
+
+/***/ 3606
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -6379,10 +11258,10 @@ module.exports = function(algorithm, key) {
 const getSmithyContext = (context) => context[_smithy_types__WEBPACK_IMPORTED_MODULE_0__/* .SMITHY_CONTEXT_KEY */ .V] || (context[_smithy_types__WEBPACK_IMPORTED_MODULE_0__/* .SMITHY_CONTEXT_KEY */ .V] = {});
 
 
-/***/ }),
+/***/ },
 
-/***/ 3615:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 3615
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -6442,10 +11321,10 @@ class Client {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 3661:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 3661
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -6459,10 +11338,10 @@ const fromUtf8 = (input) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 3680:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 3680
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -6731,60 +11610,10 @@ const isMemberSchema = (sc) => Array.isArray(sc) && sc.length === 2;
 const isStaticSchema = (sc) => Array.isArray(sc) && sc.length >= 5;
 
 
-/***/ }),
+/***/ },
 
-/***/ 3751:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   n4: () => (/* binding */ getRecursionDetectionPlugin)
-/* harmony export */ });
-/* unused harmony exports recursionDetectionMiddleware, addRecursionDetectionMiddlewareOptions */
-/* harmony import */ var _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(4274);
-
-const TRACE_ID_HEADER_NAME = "X-Amzn-Trace-Id";
-const ENV_LAMBDA_FUNCTION_NAME = "AWS_LAMBDA_FUNCTION_NAME";
-const ENV_TRACE_ID = "_X_AMZN_TRACE_ID";
-const recursionDetectionMiddleware = (options) => (next) => async (args) => {
-    const { request } = args;
-    if (!_smithy_protocol_http__WEBPACK_IMPORTED_MODULE_0__/* .HttpRequest */ .K.isInstance(request) || options.runtime !== "node") {
-        return next(args);
-    }
-    const traceIdHeader = Object.keys(request.headers ?? {}).find((h) => h.toLowerCase() === TRACE_ID_HEADER_NAME.toLowerCase()) ??
-        TRACE_ID_HEADER_NAME;
-    if (request.headers.hasOwnProperty(traceIdHeader)) {
-        return next(args);
-    }
-    const functionName = process.env[ENV_LAMBDA_FUNCTION_NAME];
-    const traceId = process.env[ENV_TRACE_ID];
-    const nonEmptyString = (str) => typeof str === "string" && str.length > 0;
-    if (nonEmptyString(functionName) && nonEmptyString(traceId)) {
-        request.headers[TRACE_ID_HEADER_NAME] = traceId;
-    }
-    return next({
-        ...args,
-        request,
-    });
-};
-const addRecursionDetectionMiddlewareOptions = {
-    step: "build",
-    tags: ["RECURSION_DETECTION"],
-    name: "recursionDetectionMiddleware",
-    override: true,
-    priority: "low",
-};
-const getRecursionDetectionPlugin = (options) => ({
-    applyToStack: (clientStack) => {
-        clientStack.add(recursionDetectionMiddleware(options), addRecursionDetectionMiddlewareOptions);
-    },
-});
-
-
-/***/ }),
-
-/***/ 3805:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 3805
+(module, __unused_webpack_exports, __webpack_require__) {
 
 /*global module*/
 var Buffer = (__webpack_require__(181).Buffer);
@@ -6798,10 +11627,10 @@ module.exports = function toString(obj) {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 3881:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 3881
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -6818,10 +11647,10 @@ const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_RETRY_MODE = RETRY_MODES.STANDARD;
 
 
-/***/ }),
+/***/ },
 
-/***/ 3885:
-/***/ ((module) => {
+/***/ 3885
+(module) {
 
 /**
  * lodash (Custom Build) <https://lodash.com/>
@@ -7119,65 +11948,10 @@ function toNumber(value) {
 module.exports = once;
 
 
-/***/ }),
+/***/ },
 
-/***/ 3918:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  Rq: () => (/* reexport */ getAwsRegionExtensionConfiguration),
-  $3: () => (/* reexport */ resolveAwsRegionExtensionConfiguration)
-});
-
-// UNUSED EXPORTS: NODE_REGION_CONFIG_FILE_OPTIONS, NODE_REGION_CONFIG_OPTIONS, REGION_ENV_NAME, REGION_INI_NAME, resolveRegionConfig
-
-;// ../../../node_modules/@aws-sdk/region-config-resolver/dist-es/extensions/index.js
-const getAwsRegionExtensionConfiguration = (runtimeConfig) => {
-    return {
-        setRegion(region) {
-            runtimeConfig.region = region;
-        },
-        region() {
-            return runtimeConfig.region;
-        },
-    };
-};
-const resolveAwsRegionExtensionConfiguration = (awsRegionExtensionConfiguration) => {
-    return {
-        region: awsRegionExtensionConfiguration.region(),
-    };
-};
-
-;// ../../../node_modules/@aws-sdk/region-config-resolver/dist-es/regionConfig/config.js
-const REGION_ENV_NAME = "AWS_REGION";
-const REGION_INI_NAME = "region";
-const NODE_REGION_CONFIG_OPTIONS = {
-    environmentVariableSelector: (env) => env[REGION_ENV_NAME],
-    configFileSelector: (profile) => profile[REGION_INI_NAME],
-    default: () => {
-        throw new Error("Region is missing");
-    },
-};
-const NODE_REGION_CONFIG_FILE_OPTIONS = {
-    preferredFile: "credentials",
-};
-
-;// ../../../node_modules/@aws-sdk/region-config-resolver/dist-es/regionConfig/index.js
-
-
-
-;// ../../../node_modules/@aws-sdk/region-config-resolver/dist-es/index.js
-
-
-
-
-/***/ }),
-
-/***/ 3944:
-/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+/***/ 3944
+(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
 
@@ -8300,10 +13074,10 @@ class DataTransformationService {
 exports.DataTransformationService = DataTransformationService;
 
 
-/***/ }),
+/***/ },
 
-/***/ 4024:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 4024
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8322,10 +13096,10 @@ const toUtf8 = (input) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 4042:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 4042
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8341,10 +13115,10 @@ const ENV_CONFIG_PATH = "AWS_CONFIG_FILE";
 const getConfigFilepath = () => process.env[ENV_CONFIG_PATH] || (0,path__WEBPACK_IMPORTED_MODULE_0__.join)((0,_getHomeDir__WEBPACK_IMPORTED_MODULE_1__/* .getHomeDir */ .R)(), ".aws", "config");
 
 
-/***/ }),
+/***/ },
 
-/***/ 4244:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 4244
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -8522,10 +13296,10 @@ class ClassBuilder {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 4272:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 4272
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8550,10 +13324,10 @@ const toBase64 = (_input) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 4274:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 4274
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8625,10 +13399,10 @@ function cloneQuery(query) {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 4291:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 4291
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -8683,10 +13457,10 @@ const parseUrl = (url) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 4348:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 4348
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8700,10 +13474,51 @@ var IniSectionType;
 })(IniSectionType || (IniSectionType = {}));
 
 
-/***/ }),
+/***/ },
 
-/***/ 4362:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 4361
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   D: () => (/* binding */ resolveUserAgentConfig),
+/* harmony export */   b: () => (/* binding */ DEFAULT_UA_APP_ID)
+/* harmony export */ });
+/* harmony import */ var _smithy_core__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(4929);
+
+const DEFAULT_UA_APP_ID = undefined;
+function isValidUserAgentAppId(appId) {
+    if (appId === undefined) {
+        return true;
+    }
+    return typeof appId === "string" && appId.length <= 50;
+}
+function resolveUserAgentConfig(input) {
+    const normalizedAppIdProvider = (0,_smithy_core__WEBPACK_IMPORTED_MODULE_0__/* .normalizeProvider */ .t)(input.userAgentAppId ?? DEFAULT_UA_APP_ID);
+    const { customUserAgent } = input;
+    return Object.assign(input, {
+        customUserAgent: typeof customUserAgent === "string" ? [[customUserAgent]] : customUserAgent,
+        userAgentAppId: async () => {
+            const appId = await normalizedAppIdProvider();
+            if (!isValidUserAgentAppId(appId)) {
+                const logger = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
+                if (typeof appId !== "string") {
+                    logger?.warn("userAgentAppId must be a string or undefined.");
+                }
+                else if (appId.length > 50) {
+                    logger?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
+                }
+            }
+            return appId;
+        },
+    });
+}
+
+
+/***/ },
+
+/***/ 4362
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -8814,10 +13629,86 @@ class AwsSdkSigV4Signer {
 const AWSSDKSigV4Signer = (/* unused pure expression or super */ null && (AwsSdkSigV4Signer));
 
 
-/***/ }),
+/***/ },
 
-/***/ 4421:
-/***/ ((module) => {
+/***/ 4420
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   O: () => (/* binding */ TypeRegistry)
+/* harmony export */ });
+class TypeRegistry {
+    namespace;
+    schemas;
+    exceptions;
+    static registries = new Map();
+    constructor(namespace, schemas = new Map(), exceptions = new Map()) {
+        this.namespace = namespace;
+        this.schemas = schemas;
+        this.exceptions = exceptions;
+    }
+    static for(namespace) {
+        if (!TypeRegistry.registries.has(namespace)) {
+            TypeRegistry.registries.set(namespace, new TypeRegistry(namespace));
+        }
+        return TypeRegistry.registries.get(namespace);
+    }
+    register(shapeId, schema) {
+        const qualifiedName = this.normalizeShapeId(shapeId);
+        const registry = TypeRegistry.for(qualifiedName.split("#")[0]);
+        registry.schemas.set(qualifiedName, schema);
+    }
+    getSchema(shapeId) {
+        const id = this.normalizeShapeId(shapeId);
+        if (!this.schemas.has(id)) {
+            throw new Error(`@smithy/core/schema - schema not found for ${id}`);
+        }
+        return this.schemas.get(id);
+    }
+    registerError(es, ctor) {
+        const $error = es;
+        const registry = TypeRegistry.for($error[1]);
+        registry.schemas.set($error[1] + "#" + $error[2], $error);
+        registry.exceptions.set($error, ctor);
+    }
+    getErrorCtor(es) {
+        const $error = es;
+        const registry = TypeRegistry.for($error[1]);
+        return registry.exceptions.get($error);
+    }
+    getBaseException() {
+        for (const exceptionKey of this.exceptions.keys()) {
+            if (Array.isArray(exceptionKey)) {
+                const [, ns, name] = exceptionKey;
+                const id = ns + "#" + name;
+                if (id.startsWith("smithy.ts.sdk.synthetic.") && id.endsWith("ServiceException")) {
+                    return exceptionKey;
+                }
+            }
+        }
+        return undefined;
+    }
+    find(predicate) {
+        return [...this.schemas.values()].find(predicate);
+    }
+    clear() {
+        this.schemas.clear();
+        this.exceptions.clear();
+    }
+    normalizeShapeId(shapeId) {
+        if (shapeId.includes("#")) {
+            return shapeId;
+        }
+        return this.namespace + "#" + shapeId;
+    }
+}
+
+
+/***/ },
+
+/***/ 4421
+(module) {
 
 /**
  * lodash 3.0.3 (Custom Build) <https://lodash.com/>
@@ -8900,18 +13791,18 @@ function isNumber(value) {
 module.exports = isNumber;
 
 
-/***/ }),
+/***/ },
 
-/***/ 4434:
-/***/ ((module) => {
+/***/ 4434
+(module) {
 
 "use strict";
 module.exports = require("events");
 
-/***/ }),
+/***/ },
 
-/***/ 4636:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 4636
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8920,10 +13811,10 @@ module.exports = require("events");
 const CONFIG_PREFIX_SEPARATOR = ".";
 
 
-/***/ }),
+/***/ },
 
-/***/ 4682:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 4682
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -8963,10 +13854,10 @@ const NODE_AUTH_SCHEME_PREFERENCE_OPTIONS = {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 4715:
-/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+/***/ 4715
+(__unused_webpack_module, exports, __webpack_require__) {
 
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
@@ -9245,7 +14136,8 @@ const config = {
     "sourceFilePath": "/Users/prabuv/MentalHealthProject/backend-initial/prisma/schema.prisma"
   },
   "relativeEnvPaths": {
-    "rootEnvPath": null
+    "rootEnvPath": null,
+    "schemaEnvPath": "../../../.env"
   },
   "relativePath": "../../../prisma",
   "clientVersion": "5.22.0",
@@ -9254,7 +14146,7 @@ const config = {
     "db"
   ],
   "activeProvider": "postgresql",
-  "postinstall": false,
+  "postinstall": true,
   "inlineDatasources": {
     "db": {
       "url": {
@@ -9273,8 +14165,8 @@ const fs = __webpack_require__(9896)
 config.dirname = __dirname
 if (!fs.existsSync(path.join(__dirname, 'schema.prisma'))) {
   const alternativePaths = [
-    "../node_modules/.prisma/client",
     "node_modules/.prisma/client",
+    ".prisma/client",
   ]
   
   const alternativePath = alternativePaths.find((altPath) => {
@@ -9303,24 +14195,24 @@ Object.assign(exports, Prisma)
 
 // file annotations for bundling tools to include these files
 path.join(__dirname, "libquery_engine-darwin-arm64.dylib.node");
-path.join(process.cwd(), "../node_modules/.prisma/client/libquery_engine-darwin-arm64.dylib.node")
+path.join(process.cwd(), "node_modules/.prisma/client/libquery_engine-darwin-arm64.dylib.node")
 
 // file annotations for bundling tools to include these files
 path.join(__dirname, "libquery_engine-rhel-openssl-1.0.x.so.node");
-path.join(process.cwd(), "../node_modules/.prisma/client/libquery_engine-rhel-openssl-1.0.x.so.node")
+path.join(process.cwd(), "node_modules/.prisma/client/libquery_engine-rhel-openssl-1.0.x.so.node")
 
 // file annotations for bundling tools to include these files
 path.join(__dirname, "libquery_engine-linux-musl.so.node");
-path.join(process.cwd(), "../node_modules/.prisma/client/libquery_engine-linux-musl.so.node")
+path.join(process.cwd(), "node_modules/.prisma/client/libquery_engine-linux-musl.so.node")
 // file annotations for bundling tools to include these files
 path.join(__dirname, "schema.prisma");
-path.join(process.cwd(), "../node_modules/.prisma/client/schema.prisma")
+path.join(process.cwd(), "node_modules/.prisma/client/schema.prisma")
 
 
-/***/ }),
+/***/ },
 
-/***/ 4765:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 4765
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -9350,10 +14242,10 @@ const resolveHttpHandlerRuntimeConfig = (httpHandlerExtensionConfiguration) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 4872:
-/***/ ((module) => {
+/***/ 4872
+(module) {
 
 /**
  * lodash 3.0.3 (Custom Build) <https://lodash.com/>
@@ -9427,78 +14319,10 @@ function isObjectLike(value) {
 module.exports = isBoolean;
 
 
-/***/ }),
+/***/ },
 
-/***/ 4917:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   CG: () => (/* binding */ parseJsonErrorBody),
-/* harmony export */   Y2: () => (/* binding */ parseJsonBody),
-/* harmony export */   cJ: () => (/* binding */ loadRestJsonErrorCode)
-/* harmony export */ });
-/* harmony import */ var _common__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(9492);
-
-const parseJsonBody = (streamBody, context) => (0,_common__WEBPACK_IMPORTED_MODULE_0__/* .collectBodyString */ .w)(streamBody, context).then((encoded) => {
-    if (encoded.length) {
-        try {
-            return JSON.parse(encoded);
-        }
-        catch (e) {
-            if (e?.name === "SyntaxError") {
-                Object.defineProperty(e, "$responseBodyText", {
-                    value: encoded,
-                });
-            }
-            throw e;
-        }
-    }
-    return {};
-});
-const parseJsonErrorBody = async (errorBody, context) => {
-    const value = await parseJsonBody(errorBody, context);
-    value.message = value.message ?? value.Message;
-    return value;
-};
-const loadRestJsonErrorCode = (output, data) => {
-    const findKey = (object, key) => Object.keys(object).find((k) => k.toLowerCase() === key.toLowerCase());
-    const sanitizeErrorCode = (rawValue) => {
-        let cleanValue = rawValue;
-        if (typeof cleanValue === "number") {
-            cleanValue = cleanValue.toString();
-        }
-        if (cleanValue.indexOf(",") >= 0) {
-            cleanValue = cleanValue.split(",")[0];
-        }
-        if (cleanValue.indexOf(":") >= 0) {
-            cleanValue = cleanValue.split(":")[0];
-        }
-        if (cleanValue.indexOf("#") >= 0) {
-            cleanValue = cleanValue.split("#")[1];
-        }
-        return cleanValue;
-    };
-    const headerKey = findKey(output.headers, "x-amzn-errortype");
-    if (headerKey !== undefined) {
-        return sanitizeErrorCode(output.headers[headerKey]);
-    }
-    if (data && typeof data === "object") {
-        const codeKey = findKey(data, "code");
-        if (codeKey && data[codeKey] !== undefined) {
-            return sanitizeErrorCode(data[codeKey]);
-        }
-        if (data["__type"] !== undefined) {
-            return sanitizeErrorCode(data["__type"]);
-        }
-    }
-};
-
-
-/***/ }),
-
-/***/ 4929:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 4929
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -9512,10 +14336,10 @@ const normalizeProvider = (input) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 4933:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 4933
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -9524,10 +14348,10 @@ const normalizeProvider = (input) => {
 const SMITHY_CONTEXT_KEY = "__smithy_context";
 
 
-/***/ }),
+/***/ },
 
-/***/ 4970:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 4970
+(module, __unused_webpack_exports, __webpack_require__) {
 
 var JsonWebTokenError = __webpack_require__(5199);
 
@@ -9543,24 +14367,23 @@ TokenExpiredError.prototype.constructor = TokenExpiredError;
 
 module.exports = TokenExpiredError;
 
-/***/ }),
+/***/ },
 
-/***/ 4998:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 4978
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   ET: () => (/* binding */ expectInt32),
-/* harmony export */   OZ: () => (/* binding */ strictParseDouble),
-/* harmony export */   UO: () => (/* binding */ strictParseFloat32),
-/* harmony export */   Xk: () => (/* binding */ expectObject),
-/* harmony export */   Y0: () => (/* binding */ expectNonNull),
-/* harmony export */   lK: () => (/* binding */ expectString),
-/* harmony export */   tW: () => (/* binding */ strictParseByte),
-/* harmony export */   xW: () => (/* binding */ strictParseInt32),
-/* harmony export */   zi: () => (/* binding */ strictParseShort)
-/* harmony export */ });
-/* unused harmony exports parseBoolean, expectBoolean, expectNumber, expectFloat32, expectLong, expectInt, expectShort, expectByte, expectUnion, strictParseFloat, limitedParseDouble, handleFloat, limitedParseFloat, limitedParseFloat32, strictParseLong, strictParseInt, logger */
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  JV: () => (/* binding */ dateToUtcString),
+  l3: () => (/* binding */ parseEpochTimestamp),
+  EI: () => (/* binding */ parseRfc3339DateTime),
+  t_: () => (/* binding */ parseRfc3339DateTimeWithOffset),
+  xE: () => (/* binding */ parseRfc7231DateTime)
+});
+
+;// ../../../node_modules/@smithy/core/dist-es/submodules/serde/parse-utils.js
 const parseBoolean = (value) => {
     switch (value) {
         case "true":
@@ -9792,11 +14615,203 @@ const logger = {
     warn: console.warn,
 };
 
+;// ../../../node_modules/@smithy/core/dist-es/submodules/serde/date-utils.js
 
-/***/ }),
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function dateToUtcString(date) {
+    const year = date.getUTCFullYear();
+    const month = date.getUTCMonth();
+    const dayOfWeek = date.getUTCDay();
+    const dayOfMonthInt = date.getUTCDate();
+    const hoursInt = date.getUTCHours();
+    const minutesInt = date.getUTCMinutes();
+    const secondsInt = date.getUTCSeconds();
+    const dayOfMonthString = dayOfMonthInt < 10 ? `0${dayOfMonthInt}` : `${dayOfMonthInt}`;
+    const hoursString = hoursInt < 10 ? `0${hoursInt}` : `${hoursInt}`;
+    const minutesString = minutesInt < 10 ? `0${minutesInt}` : `${minutesInt}`;
+    const secondsString = secondsInt < 10 ? `0${secondsInt}` : `${secondsInt}`;
+    return `${DAYS[dayOfWeek]}, ${dayOfMonthString} ${MONTHS[month]} ${year} ${hoursString}:${minutesString}:${secondsString} GMT`;
+}
+const RFC3339 = new RegExp(/^(\d{4})-(\d{2})-(\d{2})[tT](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?[zZ]$/);
+const parseRfc3339DateTime = (value) => {
+    if (value === null || value === undefined) {
+        return undefined;
+    }
+    if (typeof value !== "string") {
+        throw new TypeError("RFC-3339 date-times must be expressed as strings");
+    }
+    const match = RFC3339.exec(value);
+    if (!match) {
+        throw new TypeError("Invalid RFC-3339 date-time value");
+    }
+    const [_, yearStr, monthStr, dayStr, hours, minutes, seconds, fractionalMilliseconds] = match;
+    const year = strictParseShort(stripLeadingZeroes(yearStr));
+    const month = parseDateValue(monthStr, "month", 1, 12);
+    const day = parseDateValue(dayStr, "day", 1, 31);
+    return buildDate(year, month, day, { hours, minutes, seconds, fractionalMilliseconds });
+};
+const RFC3339_WITH_OFFSET = new RegExp(/^(\d{4})-(\d{2})-(\d{2})[tT](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(([-+]\d{2}\:\d{2})|[zZ])$/);
+const parseRfc3339DateTimeWithOffset = (value) => {
+    if (value === null || value === undefined) {
+        return undefined;
+    }
+    if (typeof value !== "string") {
+        throw new TypeError("RFC-3339 date-times must be expressed as strings");
+    }
+    const match = RFC3339_WITH_OFFSET.exec(value);
+    if (!match) {
+        throw new TypeError("Invalid RFC-3339 date-time value");
+    }
+    const [_, yearStr, monthStr, dayStr, hours, minutes, seconds, fractionalMilliseconds, offsetStr] = match;
+    const year = strictParseShort(stripLeadingZeroes(yearStr));
+    const month = parseDateValue(monthStr, "month", 1, 12);
+    const day = parseDateValue(dayStr, "day", 1, 31);
+    const date = buildDate(year, month, day, { hours, minutes, seconds, fractionalMilliseconds });
+    if (offsetStr.toUpperCase() != "Z") {
+        date.setTime(date.getTime() - parseOffsetToMilliseconds(offsetStr));
+    }
+    return date;
+};
+const IMF_FIXDATE = new RegExp(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\d{2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4}) (\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))? GMT$/);
+const RFC_850_DATE = new RegExp(/^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\d{2}) (\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))? GMT$/);
+const ASC_TIME = new RegExp(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ( [1-9]|\d{2}) (\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))? (\d{4})$/);
+const parseRfc7231DateTime = (value) => {
+    if (value === null || value === undefined) {
+        return undefined;
+    }
+    if (typeof value !== "string") {
+        throw new TypeError("RFC-7231 date-times must be expressed as strings");
+    }
+    let match = IMF_FIXDATE.exec(value);
+    if (match) {
+        const [_, dayStr, monthStr, yearStr, hours, minutes, seconds, fractionalMilliseconds] = match;
+        return buildDate(strictParseShort(stripLeadingZeroes(yearStr)), parseMonthByShortName(monthStr), parseDateValue(dayStr, "day", 1, 31), { hours, minutes, seconds, fractionalMilliseconds });
+    }
+    match = RFC_850_DATE.exec(value);
+    if (match) {
+        const [_, dayStr, monthStr, yearStr, hours, minutes, seconds, fractionalMilliseconds] = match;
+        return adjustRfc850Year(buildDate(parseTwoDigitYear(yearStr), parseMonthByShortName(monthStr), parseDateValue(dayStr, "day", 1, 31), {
+            hours,
+            minutes,
+            seconds,
+            fractionalMilliseconds,
+        }));
+    }
+    match = ASC_TIME.exec(value);
+    if (match) {
+        const [_, monthStr, dayStr, hours, minutes, seconds, fractionalMilliseconds, yearStr] = match;
+        return buildDate(strictParseShort(stripLeadingZeroes(yearStr)), parseMonthByShortName(monthStr), parseDateValue(dayStr.trimLeft(), "day", 1, 31), { hours, minutes, seconds, fractionalMilliseconds });
+    }
+    throw new TypeError("Invalid RFC-7231 date-time value");
+};
+const parseEpochTimestamp = (value) => {
+    if (value === null || value === undefined) {
+        return undefined;
+    }
+    let valueAsDouble;
+    if (typeof value === "number") {
+        valueAsDouble = value;
+    }
+    else if (typeof value === "string") {
+        valueAsDouble = strictParseDouble(value);
+    }
+    else if (typeof value === "object" && value.tag === 1) {
+        valueAsDouble = value.value;
+    }
+    else {
+        throw new TypeError("Epoch timestamps must be expressed as floating point numbers or their string representation");
+    }
+    if (Number.isNaN(valueAsDouble) || valueAsDouble === Infinity || valueAsDouble === -Infinity) {
+        throw new TypeError("Epoch timestamps must be valid, non-Infinite, non-NaN numerics");
+    }
+    return new Date(Math.round(valueAsDouble * 1000));
+};
+const buildDate = (year, month, day, time) => {
+    const adjustedMonth = month - 1;
+    validateDayOfMonth(year, adjustedMonth, day);
+    return new Date(Date.UTC(year, adjustedMonth, day, parseDateValue(time.hours, "hour", 0, 23), parseDateValue(time.minutes, "minute", 0, 59), parseDateValue(time.seconds, "seconds", 0, 60), parseMilliseconds(time.fractionalMilliseconds)));
+};
+const parseTwoDigitYear = (value) => {
+    const thisYear = new Date().getUTCFullYear();
+    const valueInThisCentury = Math.floor(thisYear / 100) * 100 + strictParseShort(stripLeadingZeroes(value));
+    if (valueInThisCentury < thisYear) {
+        return valueInThisCentury + 100;
+    }
+    return valueInThisCentury;
+};
+const FIFTY_YEARS_IN_MILLIS = 50 * 365 * 24 * 60 * 60 * 1000;
+const adjustRfc850Year = (input) => {
+    if (input.getTime() - new Date().getTime() > FIFTY_YEARS_IN_MILLIS) {
+        return new Date(Date.UTC(input.getUTCFullYear() - 100, input.getUTCMonth(), input.getUTCDate(), input.getUTCHours(), input.getUTCMinutes(), input.getUTCSeconds(), input.getUTCMilliseconds()));
+    }
+    return input;
+};
+const parseMonthByShortName = (value) => {
+    const monthIdx = MONTHS.indexOf(value);
+    if (monthIdx < 0) {
+        throw new TypeError(`Invalid month: ${value}`);
+    }
+    return monthIdx + 1;
+};
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const validateDayOfMonth = (year, month, day) => {
+    let maxDays = DAYS_IN_MONTH[month];
+    if (month === 1 && isLeapYear(year)) {
+        maxDays = 29;
+    }
+    if (day > maxDays) {
+        throw new TypeError(`Invalid day for ${MONTHS[month]} in ${year}: ${day}`);
+    }
+};
+const isLeapYear = (year) => {
+    return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+};
+const parseDateValue = (value, type, lower, upper) => {
+    const dateVal = strictParseByte(stripLeadingZeroes(value));
+    if (dateVal < lower || dateVal > upper) {
+        throw new TypeError(`${type} must be between ${lower} and ${upper}, inclusive`);
+    }
+    return dateVal;
+};
+const parseMilliseconds = (value) => {
+    if (value === null || value === undefined) {
+        return 0;
+    }
+    return strictParseFloat32("0." + value) * 1000;
+};
+const parseOffsetToMilliseconds = (value) => {
+    const directionStr = value[0];
+    let direction = 1;
+    if (directionStr == "+") {
+        direction = 1;
+    }
+    else if (directionStr == "-") {
+        direction = -1;
+    }
+    else {
+        throw new TypeError(`Offset direction, ${directionStr}, must be "+" or "-"`);
+    }
+    const hour = Number(value.substring(1, 3));
+    const minute = Number(value.substring(4, 6));
+    return direction * (hour * 60 + minute) * 60 * 1000;
+};
+const stripLeadingZeroes = (value) => {
+    let idx = 0;
+    while (idx < value.length - 1 && value.charAt(idx) === "0") {
+        idx++;
+    }
+    if (idx === 0) {
+        return value;
+    }
+    return value.slice(idx);
+};
 
-/***/ 5000:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+/***/ },
+
+/***/ 5000
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -9889,10 +14904,10 @@ const loadSharedConfigFiles = async (init = {}) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 5123:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 5123
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -9906,10 +14921,10 @@ const deref = (schemaRef) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 5195:
-/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+/***/ 5195
+(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
 
@@ -10022,10 +15037,10 @@ exports.FeatureFlagService = FeatureFlagService;
 exports.featureFlagService = new FeatureFlagService();
 
 
-/***/ }),
+/***/ },
 
-/***/ 5199:
-/***/ ((module) => {
+/***/ 5199
+(module) {
 
 var JsonWebTokenError = function (message, error) {
   Error.call(this, message);
@@ -10043,10 +15058,10 @@ JsonWebTokenError.prototype.constructor = JsonWebTokenError;
 module.exports = JsonWebTokenError;
 
 
-/***/ }),
+/***/ },
 
-/***/ 5264:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 5264
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -10072,18 +15087,18 @@ const fromString = (input, encoding) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 5317:
-/***/ ((module) => {
+/***/ 5317
+(module) {
 
 "use strict";
 module.exports = require("child_process");
 
-/***/ }),
+/***/ },
 
-/***/ 5379:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 5379
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -10135,10 +15150,10 @@ const getEndpointUrlConfig = (serviceId) => ({
 const getEndpointFromConfig = async (serviceId) => (0,configLoader/* loadConfig */.Z)(getEndpointUrlConfig(serviceId ?? ""))();
 
 
-/***/ }),
+/***/ },
 
-/***/ 5424:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 5424
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -10153,10 +15168,150 @@ class NoOpLogger {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 5711:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 5630
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  wq: () => (/* binding */ getSchemaSerdePlugin)
+});
+
+// UNUSED EXPORTS: deserializerMiddlewareOption, serializerMiddlewareOption
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/httpResponse.js
+var httpResponse = __webpack_require__(156);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-middleware/dist-es/getSmithyContext.js
+var getSmithyContext = __webpack_require__(3606);
+;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/schemas/operation.js
+const operation = (namespace, name, traits, input, output) => ({
+    name,
+    namespace,
+    traits,
+    input,
+    output,
+});
+
+;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/middleware/schemaDeserializationMiddleware.js
+
+
+
+const schemaDeserializationMiddleware = (config) => (next, context) => async (args) => {
+    const { response } = await next(args);
+    const { operationSchema } = (0,getSmithyContext/* getSmithyContext */.u)(context);
+    const [, ns, n, t, i, o] = operationSchema ?? [];
+    try {
+        const parsed = await config.protocol.deserializeResponse(operation(ns, n, t, i, o), {
+            ...config,
+            ...context,
+        }, response);
+        return {
+            response,
+            output: parsed,
+        };
+    }
+    catch (error) {
+        Object.defineProperty(error, "$response", {
+            value: response,
+            enumerable: false,
+            writable: false,
+            configurable: false,
+        });
+        if (!("$metadata" in error)) {
+            const hint = `Deserialization error: to see the raw response, inspect the hidden field {error}.$response on this object.`;
+            try {
+                error.message += "\n  " + hint;
+            }
+            catch (e) {
+                if (!context.logger || context.logger?.constructor?.name === "NoOpLogger") {
+                    console.warn(hint);
+                }
+                else {
+                    context.logger?.warn?.(hint);
+                }
+            }
+            if (typeof error.$responseBodyText !== "undefined") {
+                if (error.$response) {
+                    error.$response.body = error.$responseBodyText;
+                }
+            }
+            try {
+                if (httpResponse/* HttpResponse */.c.isInstance(response)) {
+                    const { headers = {} } = response;
+                    const headerEntries = Object.entries(headers);
+                    error.$metadata = {
+                        httpStatusCode: response.statusCode,
+                        requestId: findHeader(/^x-[\w-]+-request-?id$/, headerEntries),
+                        extendedRequestId: findHeader(/^x-[\w-]+-id-2$/, headerEntries),
+                        cfId: findHeader(/^x-[\w-]+-cf-id$/, headerEntries),
+                    };
+                }
+            }
+            catch (e) {
+            }
+        }
+        throw error;
+    }
+};
+const findHeader = (pattern, headers) => {
+    return (headers.find(([k]) => {
+        return k.match(pattern);
+    }) || [void 0, void 1])[1];
+};
+
+;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/middleware/schemaSerializationMiddleware.js
+
+
+const schemaSerializationMiddleware = (config) => (next, context) => async (args) => {
+    const { operationSchema } = (0,getSmithyContext/* getSmithyContext */.u)(context);
+    const [, ns, n, t, i, o] = operationSchema ?? [];
+    const endpoint = context.endpointV2?.url && config.urlParser
+        ? async () => config.urlParser(context.endpointV2.url)
+        : config.endpoint;
+    const request = await config.protocol.serializeRequest(operation(ns, n, t, i, o), args.input, {
+        ...config,
+        ...context,
+        endpoint,
+    });
+    return next({
+        ...args,
+        request,
+    });
+};
+
+;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/middleware/getSchemaSerdePlugin.js
+
+
+const deserializerMiddlewareOption = {
+    name: "deserializerMiddleware",
+    step: "deserialize",
+    tags: ["DESERIALIZER"],
+    override: true,
+};
+const serializerMiddlewareOption = {
+    name: "serializerMiddleware",
+    step: "serialize",
+    tags: ["SERIALIZER"],
+    override: true,
+};
+function getSchemaSerdePlugin(config) {
+    return {
+        applyToStack: (commandStack) => {
+            commandStack.add(schemaSerializationMiddleware(config), serializerMiddlewareOption);
+            commandStack.add(schemaDeserializationMiddleware(config), deserializerMiddlewareOption);
+            config.protocol.setSerdeContext(config);
+        },
+    };
+}
+
+
+/***/ },
+
+/***/ 5711
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -10186,10 +15341,10 @@ function translateTraits(indicator) {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 5719:
-/***/ ((module, exports, __webpack_require__) => {
+/***/ 5719
+(module, exports, __webpack_require__) {
 
 /*! safe-buffer. MIT License. Feross Aboukhadijeh <https://feross.org/opensource> */
 /* eslint-disable node/no-deprecated-api */
@@ -10258,10 +15413,10 @@ SafeBuffer.allocUnsafeSlow = function (size) {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 5747:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 5747
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -10295,241 +15450,10 @@ const getHomeDir = () => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 5809:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  r: () => (/* binding */ getEndpointPlugin)
-});
-
-// UNUSED EXPORTS: endpointMiddlewareOptions
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-serde/dist-es/serdePlugin.js + 2 modules
-var serdePlugin = __webpack_require__(9832);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/setFeature.js
-var setFeature = __webpack_require__(2269);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-middleware/dist-es/getSmithyContext.js
-var getSmithyContext = __webpack_require__(3606);
-;// ../../../node_modules/@smithy/middleware-endpoint/dist-es/service-customizations/s3.js
-const resolveParamsForS3 = async (endpointParams) => {
-    const bucket = endpointParams?.Bucket || "";
-    if (typeof endpointParams.Bucket === "string") {
-        endpointParams.Bucket = bucket.replace(/#/g, encodeURIComponent("#")).replace(/\?/g, encodeURIComponent("?"));
-    }
-    if (isArnBucketName(bucket)) {
-        if (endpointParams.ForcePathStyle === true) {
-            throw new Error("Path-style addressing cannot be used with ARN buckets");
-        }
-    }
-    else if (!isDnsCompatibleBucketName(bucket) ||
-        (bucket.indexOf(".") !== -1 && !String(endpointParams.Endpoint).startsWith("http:")) ||
-        bucket.toLowerCase() !== bucket ||
-        bucket.length < 3) {
-        endpointParams.ForcePathStyle = true;
-    }
-    if (endpointParams.DisableMultiRegionAccessPoints) {
-        endpointParams.disableMultiRegionAccessPoints = true;
-        endpointParams.DisableMRAP = true;
-    }
-    return endpointParams;
-};
-const DOMAIN_PATTERN = /^[a-z0-9][a-z0-9\.\-]{1,61}[a-z0-9]$/;
-const IP_ADDRESS_PATTERN = /(\d+\.){3}\d+/;
-const DOTS_PATTERN = /\.\./;
-const DOT_PATTERN = /\./;
-const S3_HOSTNAME_PATTERN = /^(.+\.)?s3(-fips)?(\.dualstack)?[.-]([a-z0-9-]+)\./;
-const isDnsCompatibleBucketName = (bucketName) => DOMAIN_PATTERN.test(bucketName) && !IP_ADDRESS_PATTERN.test(bucketName) && !DOTS_PATTERN.test(bucketName);
-const isArnBucketName = (bucketName) => {
-    const [arn, partition, service, , , bucket] = bucketName.split(":");
-    const isArn = arn === "arn" && bucketName.split(":").length >= 6;
-    const isValidArn = Boolean(isArn && partition && service && bucket);
-    if (isArn && !isValidArn) {
-        throw new Error(`Invalid ARN: ${bucketName} was an invalid ARN.`);
-    }
-    return isValidArn;
-};
-
-;// ../../../node_modules/@smithy/middleware-endpoint/dist-es/adaptors/createConfigValueProvider.js
-const createConfigValueProvider = (configKey, canonicalEndpointParamKey, config, isClientContextParam = false) => {
-    const configProvider = async () => {
-        let configValue;
-        if (isClientContextParam) {
-            const clientContextParams = config.clientContextParams;
-            const nestedValue = clientContextParams?.[configKey];
-            configValue = nestedValue ?? config[configKey] ?? config[canonicalEndpointParamKey];
-        }
-        else {
-            configValue = config[configKey] ?? config[canonicalEndpointParamKey];
-        }
-        if (typeof configValue === "function") {
-            return configValue();
-        }
-        return configValue;
-    };
-    if (configKey === "credentialScope" || canonicalEndpointParamKey === "CredentialScope") {
-        return async () => {
-            const credentials = typeof config.credentials === "function" ? await config.credentials() : config.credentials;
-            const configValue = credentials?.credentialScope ?? credentials?.CredentialScope;
-            return configValue;
-        };
-    }
-    if (configKey === "accountId" || canonicalEndpointParamKey === "AccountId") {
-        return async () => {
-            const credentials = typeof config.credentials === "function" ? await config.credentials() : config.credentials;
-            const configValue = credentials?.accountId ?? credentials?.AccountId;
-            return configValue;
-        };
-    }
-    if (configKey === "endpoint" || canonicalEndpointParamKey === "endpoint") {
-        return async () => {
-            if (config.isCustomEndpoint === false) {
-                return undefined;
-            }
-            const endpoint = await configProvider();
-            if (endpoint && typeof endpoint === "object") {
-                if ("url" in endpoint) {
-                    return endpoint.url.href;
-                }
-                if ("hostname" in endpoint) {
-                    const { protocol, hostname, port, path } = endpoint;
-                    return `${protocol}//${hostname}${port ? ":" + port : ""}${path}`;
-                }
-            }
-            return endpoint;
-        };
-    }
-    return configProvider;
-};
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-endpoint/dist-es/adaptors/getEndpointFromConfig.js + 1 modules
-var getEndpointFromConfig = __webpack_require__(5379);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-endpoint/dist-es/adaptors/toEndpointV1.js
-var toEndpointV1 = __webpack_require__(8200);
-;// ../../../node_modules/@smithy/middleware-endpoint/dist-es/adaptors/getEndpointFromInstructions.js
-
-
-
-
-const getEndpointFromInstructions = async (commandInput, instructionsSupplier, clientConfig, context) => {
-    if (!clientConfig.isCustomEndpoint) {
-        let endpointFromConfig;
-        if (clientConfig.serviceConfiguredEndpoint) {
-            endpointFromConfig = await clientConfig.serviceConfiguredEndpoint();
-        }
-        else {
-            endpointFromConfig = await (0,getEndpointFromConfig/* getEndpointFromConfig */.k)(clientConfig.serviceId);
-        }
-        if (endpointFromConfig) {
-            clientConfig.endpoint = () => Promise.resolve((0,toEndpointV1/* toEndpointV1 */.a)(endpointFromConfig));
-            clientConfig.isCustomEndpoint = true;
-        }
-    }
-    const endpointParams = await resolveParams(commandInput, instructionsSupplier, clientConfig);
-    if (typeof clientConfig.endpointProvider !== "function") {
-        throw new Error("config.endpointProvider is not set.");
-    }
-    const endpoint = clientConfig.endpointProvider(endpointParams, context);
-    return endpoint;
-};
-const resolveParams = async (commandInput, instructionsSupplier, clientConfig) => {
-    const endpointParams = {};
-    const instructions = instructionsSupplier?.getEndpointParameterInstructions?.() || {};
-    for (const [name, instruction] of Object.entries(instructions)) {
-        switch (instruction.type) {
-            case "staticContextParams":
-                endpointParams[name] = instruction.value;
-                break;
-            case "contextParams":
-                endpointParams[name] = commandInput[instruction.name];
-                break;
-            case "clientContextParams":
-            case "builtInParams":
-                endpointParams[name] = await createConfigValueProvider(instruction.name, name, clientConfig, instruction.type !== "builtInParams")();
-                break;
-            case "operationContextParams":
-                endpointParams[name] = instruction.get(commandInput);
-                break;
-            default:
-                throw new Error("Unrecognized endpoint parameter instruction: " + JSON.stringify(instruction));
-        }
-    }
-    if (Object.keys(instructions).length === 0) {
-        Object.assign(endpointParams, clientConfig);
-    }
-    if (String(clientConfig.serviceId).toLowerCase() === "s3") {
-        await resolveParamsForS3(endpointParams);
-    }
-    return endpointParams;
-};
-
-;// ../../../node_modules/@smithy/middleware-endpoint/dist-es/endpointMiddleware.js
-
-
-
-const endpointMiddleware = ({ config, instructions, }) => {
-    return (next, context) => async (args) => {
-        if (config.isCustomEndpoint) {
-            (0,setFeature/* setFeature */.J)(context, "ENDPOINT_OVERRIDE", "N");
-        }
-        const endpoint = await getEndpointFromInstructions(args.input, {
-            getEndpointParameterInstructions() {
-                return instructions;
-            },
-        }, { ...config }, context);
-        context.endpointV2 = endpoint;
-        context.authSchemes = endpoint.properties?.authSchemes;
-        const authScheme = context.authSchemes?.[0];
-        if (authScheme) {
-            context["signing_region"] = authScheme.signingRegion;
-            context["signing_service"] = authScheme.signingName;
-            const smithyContext = (0,getSmithyContext/* getSmithyContext */.u)(context);
-            const httpAuthOption = smithyContext?.selectedHttpAuthScheme?.httpAuthOption;
-            if (httpAuthOption) {
-                httpAuthOption.signingProperties = Object.assign(httpAuthOption.signingProperties || {}, {
-                    signing_region: authScheme.signingRegion,
-                    signingRegion: authScheme.signingRegion,
-                    signing_service: authScheme.signingName,
-                    signingName: authScheme.signingName,
-                    signingRegionSet: authScheme.signingRegionSet,
-                }, authScheme.properties);
-            }
-        }
-        return next({
-            ...args,
-        });
-    };
-};
-
-;// ../../../node_modules/@smithy/middleware-endpoint/dist-es/getEndpointPlugin.js
-
-
-const endpointMiddlewareOptions = {
-    step: "serialize",
-    tags: ["ENDPOINT_PARAMETERS", "ENDPOINT_V2", "ENDPOINT"],
-    name: "endpointV2Middleware",
-    override: true,
-    relation: "before",
-    toMiddleware: serdePlugin/* serializerMiddlewareOption */.Ou.name,
-};
-const getEndpointPlugin = (config, instructions) => ({
-    applyToStack: (clientStack) => {
-        clientStack.addRelativeTo(endpointMiddleware({
-            config,
-            instructions,
-        }), endpointMiddlewareOptions);
-    },
-});
-
-
-/***/ }),
-
-/***/ 5836:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 5836
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -10614,10 +15538,10 @@ const isServerError = (error) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 5847:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 5847
+(module, __unused_webpack_exports, __webpack_require__) {
 
 var Buffer = (__webpack_require__(5719).Buffer);
 var crypto = __webpack_require__(6982);
@@ -10874,7 +15798,7 @@ module.exports = function jwa(algorithm) {
     es: createECDSAVerifer,
     none: createNoneVerifier,
   }
-  var match = algorithm.match(/^(RS|PS|ES|HS)(256|384|512)$|^(none)$/i);
+  var match = algorithm.match(/^(RS|PS|ES|HS)(256|384|512)$|^(none)$/);
   if (!match)
     throw typeError(MSG_INVALID_ALGORITHM, algorithm);
   var algo = (match[1] || match[3]).toLowerCase();
@@ -10887,10 +15811,32 @@ module.exports = function jwa(algorithm) {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 5945:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 5913
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   hV: () => (/* binding */ NODE_APP_ID_CONFIG_OPTIONS)
+/* harmony export */ });
+/* unused harmony exports UA_APP_ID_ENV_NAME, UA_APP_ID_INI_NAME */
+/* harmony import */ var _aws_sdk_middleware_user_agent__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(4361);
+
+const UA_APP_ID_ENV_NAME = "AWS_SDK_UA_APP_ID";
+const UA_APP_ID_INI_NAME = "sdk_ua_app_id";
+const UA_APP_ID_INI_NAME_DEPRECATED = "sdk-ua-app-id";
+const NODE_APP_ID_CONFIG_OPTIONS = {
+    environmentVariableSelector: (env) => env[UA_APP_ID_ENV_NAME],
+    configFileSelector: (profile) => profile[UA_APP_ID_INI_NAME] ?? profile[UA_APP_ID_INI_NAME_DEPRECATED],
+    default: _aws_sdk_middleware_user_agent__WEBPACK_IMPORTED_MODULE_0__/* .DEFAULT_UA_APP_ID */ .b,
+};
+
+
+/***/ },
+
+/***/ 5945
+(module, __unused_webpack_exports, __webpack_require__) {
 
 /*global module*/
 var Buffer = (__webpack_require__(5719).Buffer);
@@ -10928,7 +15874,12 @@ function jwsSign(opts) {
 }
 
 function SignStream(opts) {
-  var secret = opts.secret||opts.privateKey||opts.key;
+  var secret = opts.secret;
+  secret = secret == null ? opts.privateKey : secret;
+  secret = secret == null ? opts.key : secret;
+  if (/^hs/i.test(opts.header.alg) === true && secret == null) {
+    throw new TypeError('secret must be a string or buffer or a KeyObject')
+  }
   var secretStream = new DataStream(secret);
   this.readable = true;
   this.header = opts.header;
@@ -10972,10 +15923,10 @@ SignStream.sign = jwsSign;
 module.exports = SignStream;
 
 
-/***/ }),
+/***/ },
 
-/***/ 6088:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 6088
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -10988,10 +15939,10 @@ var SelectorType;
 })(SelectorType || (SelectorType = {}));
 
 
-/***/ }),
+/***/ },
 
-/***/ 6191:
-/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+/***/ 6191
+(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
 
@@ -11450,10 +16401,10 @@ class PrismaUserDataService {
 exports.PrismaUserDataService = PrismaUserDataService;
 
 
-/***/ }),
+/***/ },
 
-/***/ 6261:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 6261
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -11467,10 +16418,10 @@ const normalizeProvider = (input) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 6310:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 6310
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -11487,10 +16438,10 @@ class CredentialsProviderError extends _ProviderError__WEBPACK_IMPORTED_MODULE_0
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 6403:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 6403
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -11949,10 +16900,10 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 6417:
-/***/ ((module) => {
+/***/ 6417
+(module) {
 
 "use strict";
 
@@ -11980,10 +16931,10 @@ function getParamBytesForAlg(alg) {
 module.exports = getParamBytesForAlg;
 
 
-/***/ }),
+/***/ },
 
-/***/ 6497:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 6497
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -11993,10 +16944,10 @@ const isArrayBuffer = (arg) => (typeof ArrayBuffer === "function" && arg instanc
     Object.prototype.toString.call(arg) === "[object ArrayBuffer]";
 
 
-/***/ }),
+/***/ },
 
-/***/ 6578:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 6578
+(module, __unused_webpack_exports, __webpack_require__) {
 
 module.exports = {
   decode: __webpack_require__(862),
@@ -12008,10 +16959,10 @@ module.exports = {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 6592:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 6592
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -12054,10 +17005,18 @@ const fromEnv = (init) => async () => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 6710:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 6698
+(module) {
+
+"use strict";
+module.exports = require("node:async_hooks");
+
+/***/ },
+
+/***/ 6710
+(module, __unused_webpack_exports, __webpack_require__) {
 
 /*global module, process*/
 var Buffer = (__webpack_require__(5719).Buffer);
@@ -12116,10 +17075,10 @@ DataStream.prototype.end = function end(data) {
 module.exports = DataStream;
 
 
-/***/ }),
+/***/ },
 
-/***/ 6725:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 6725
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -12169,10 +17128,10 @@ const v4 = () => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 6759:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 6759
+(module, __unused_webpack_exports, __webpack_require__) {
 
 "use strict";
 /*jshint node:true */
@@ -12218,10 +17177,18 @@ bufferEq.restore = function() {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 6769:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 6760
+(module) {
+
+"use strict";
+module.exports = require("node:path");
+
+/***/ },
+
+/***/ 6769
+(module, __unused_webpack_exports, __webpack_require__) {
 
 const JsonWebTokenError = __webpack_require__(5199);
 const NotBeforeError = __webpack_require__(8432);
@@ -12488,10 +17455,10 @@ module.exports = function (jwtString, secretOrPublicKey, options, callback) {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 6831:
-/***/ ((module, exports) => {
+/***/ 6831
+(module, exports) {
 
 exports = module.exports = SemVer
 
@@ -14138,19 +19105,20 @@ function coerce (version, options) {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 6891:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 6891
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
 // EXPORTS
 __webpack_require__.d(__webpack_exports__, {
+  Jj: () => (/* binding */ fileIntercept),
   TA: () => (/* binding */ readFile)
 });
 
-// UNUSED EXPORTS: fileIntercept, filePromises
+// UNUSED EXPORTS: filePromises
 
 ;// external "node:fs/promises"
 const promises_namespaceObject = require("node:fs/promises");
@@ -14169,34 +19137,34 @@ const readFile = (path, options) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 6928:
-/***/ ((module) => {
+/***/ 6928
+(module) {
 
 "use strict";
 module.exports = require("path");
 
-/***/ }),
+/***/ },
 
-/***/ 6982:
-/***/ ((module) => {
+/***/ 6982
+(module) {
 
 "use strict";
 module.exports = require("crypto");
 
-/***/ }),
+/***/ },
 
-/***/ 7016:
-/***/ ((module) => {
+/***/ 7016
+(module) {
 
 "use strict";
 module.exports = require("url");
 
-/***/ }),
+/***/ },
 
-/***/ 7021:
-/***/ ((module) => {
+/***/ 7021
+(module) {
 
 /**
  * lodash 4.0.1 (Custom Build) <https://lodash.com/>
@@ -14295,10 +19263,10 @@ function isString(value) {
 module.exports = isString;
 
 
-/***/ }),
+/***/ },
 
-/***/ 7243:
-/***/ ((module) => {
+/***/ 7243
+(module) {
 
 /**
  * lodash (Custom Build) <https://lodash.com/>
@@ -14441,10 +19409,10 @@ function isPlainObject(value) {
 module.exports = isPlainObject;
 
 
-/***/ }),
+/***/ },
 
-/***/ 7434:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 7434
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -14502,30 +19470,30 @@ const getHttpSigningPlugin = (config) => ({
 });
 
 
-/***/ }),
+/***/ },
 
-/***/ 7463:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 7463
+(module, __unused_webpack_exports, __webpack_require__) {
 
 const semver = __webpack_require__(6831);
 
 module.exports = semver.satisfies(process.version, '>=15.7.0');
 
 
-/***/ }),
+/***/ },
 
-/***/ 7473:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 7473
+(module, __unused_webpack_exports, __webpack_require__) {
 
 const semver = __webpack_require__(6831);
 
 module.exports = semver.satisfies(process.version, '>=16.9.0');
 
 
-/***/ }),
+/***/ },
 
-/***/ 7506:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 7506
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -14534,42 +19502,153 @@ module.exports = semver.satisfies(process.version, '>=16.9.0');
 const customEndpointFunctions = {};
 
 
-/***/ }),
+/***/ },
 
-/***/ 7634:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 7552
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   J: () => (/* binding */ createAggregatedClient)
-/* harmony export */ });
-const createAggregatedClient = (commands, Client) => {
-    for (const command of Object.keys(commands)) {
-        const CommandCtor = commands[command];
-        const methodImpl = async function (args, optionsOrCb, cb) {
-            const command = new CommandCtor(args);
-            if (typeof optionsOrCb === "function") {
-                this.send(command, optionsOrCb);
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  cJ: () => (/* binding */ loadRestJsonErrorCode),
+  Y2: () => (/* binding */ parseJsonBody)
+});
+
+// UNUSED EXPORTS: parseJsonErrorBody
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/protocols/collect-stream-body.js + 1 modules
+var collect_stream_body = __webpack_require__(242);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-utf8/dist-es/toUtf8.js
+var toUtf8 = __webpack_require__(4024);
+;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/common.js
+
+
+const collectBodyString = (streamBody, context) => (0,collect_stream_body/* collectBody */.P)(streamBody, context).then((body) => (context?.utf8Encoder ?? toUtf8/* toUtf8 */.P)(body));
+
+;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/parseJsonBody.js
+
+const parseJsonBody = (streamBody, context) => collectBodyString(streamBody, context).then((encoded) => {
+    if (encoded.length) {
+        try {
+            return JSON.parse(encoded);
+        }
+        catch (e) {
+            if (e?.name === "SyntaxError") {
+                Object.defineProperty(e, "$responseBodyText", {
+                    value: encoded,
+                });
             }
-            else if (typeof cb === "function") {
-                if (typeof optionsOrCb !== "object")
-                    throw new Error(`Expected http options but got ${typeof optionsOrCb}`);
-                this.send(command, optionsOrCb || {}, cb);
-            }
-            else {
-                return this.send(command, optionsOrCb);
-            }
-        };
-        const methodName = (command[0].toLowerCase() + command.slice(1)).replace(/Command$/, "");
-        Client.prototype[methodName] = methodImpl;
+            throw e;
+        }
+    }
+    return {};
+});
+const parseJsonErrorBody = async (errorBody, context) => {
+    const value = await parseJsonBody(errorBody, context);
+    value.message = value.message ?? value.Message;
+    return value;
+};
+const loadRestJsonErrorCode = (output, data) => {
+    const findKey = (object, key) => Object.keys(object).find((k) => k.toLowerCase() === key.toLowerCase());
+    const sanitizeErrorCode = (rawValue) => {
+        let cleanValue = rawValue;
+        if (typeof cleanValue === "number") {
+            cleanValue = cleanValue.toString();
+        }
+        if (cleanValue.indexOf(",") >= 0) {
+            cleanValue = cleanValue.split(",")[0];
+        }
+        if (cleanValue.indexOf(":") >= 0) {
+            cleanValue = cleanValue.split(":")[0];
+        }
+        if (cleanValue.indexOf("#") >= 0) {
+            cleanValue = cleanValue.split("#")[1];
+        }
+        return cleanValue;
+    };
+    const headerKey = findKey(output.headers, "x-amzn-errortype");
+    if (headerKey !== undefined) {
+        return sanitizeErrorCode(output.headers[headerKey]);
+    }
+    if (data && typeof data === "object") {
+        const codeKey = findKey(data, "code");
+        if (codeKey && data[codeKey] !== undefined) {
+            return sanitizeErrorCode(data[codeKey]);
+        }
+        if (data["__type"] !== undefined) {
+            return sanitizeErrorCode(data["__type"]);
+        }
     }
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 7764:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 7598
+(module) {
+
+"use strict";
+module.exports = require("node:crypto");
+
+/***/ },
+
+/***/ 7707
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   Y7: () => (/* binding */ getLoggerPlugin)
+/* harmony export */ });
+/* unused harmony exports loggerMiddleware, loggerMiddlewareOptions */
+const loggerMiddleware = () => (next, context) => async (args) => {
+    try {
+        const response = await next(args);
+        const { clientName, commandName, logger, dynamoDbDocumentClientOptions = {} } = context;
+        const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
+        const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
+        const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
+        const { $metadata, ...outputWithoutMetadata } = response.output;
+        logger?.info?.({
+            clientName,
+            commandName,
+            input: inputFilterSensitiveLog(args.input),
+            output: outputFilterSensitiveLog(outputWithoutMetadata),
+            metadata: $metadata,
+        });
+        return response;
+    }
+    catch (error) {
+        const { clientName, commandName, logger, dynamoDbDocumentClientOptions = {} } = context;
+        const { overrideInputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
+        const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
+        logger?.error?.({
+            clientName,
+            commandName,
+            input: inputFilterSensitiveLog(args.input),
+            error,
+            metadata: error.$metadata,
+        });
+        throw error;
+    }
+};
+const loggerMiddlewareOptions = {
+    name: "loggerMiddleware",
+    tags: ["LOGGER"],
+    step: "initialize",
+    override: true,
+};
+const getLoggerPlugin = (options) => ({
+    applyToStack: (clientStack) => {
+        clientStack.add(loggerMiddleware(), loggerMiddlewareOptions);
+    },
+});
+
+
+/***/ },
+
+/***/ 7764
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -14600,10 +19679,10 @@ class ProviderError extends Error {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 7781:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 7781
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -14647,10 +19726,10 @@ const getHostHeaderPlugin = (options) => ({
 });
 
 
-/***/ }),
+/***/ },
 
-/***/ 7842:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 7842
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -14709,10 +19788,27 @@ const decorateServiceException = (exception, additions = {}) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 8065:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 7957
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   f: () => (/* binding */ SerdeContext)
+/* harmony export */ });
+class SerdeContext {
+    serdeContext;
+    setSerdeContext(serdeContext) {
+        this.serdeContext = serdeContext;
+    }
+}
+
+
+/***/ },
+
+/***/ 8065
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -14722,20 +19818,81 @@ const escapeUri = (uri) => encodeURIComponent(uri).replace(/[!'()*]/g, hexEncode
 const hexEncode = (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`;
 
 
-/***/ }),
+/***/ },
 
-/***/ 8116:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 8116
+(module, __unused_webpack_exports, __webpack_require__) {
 
 module.exports = {
   ...__webpack_require__(9630),
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 8164:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 8130
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   G: () => (/* binding */ deserializingStructIterator),
+/* harmony export */   R: () => (/* binding */ serializingStructIterator)
+/* harmony export */ });
+/* harmony import */ var _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(3680);
+
+function* serializingStructIterator(ns, sourceObject) {
+    if (ns.isUnitSchema()) {
+        return;
+    }
+    const struct = ns.getSchema();
+    for (let i = 0; i < struct[4].length; ++i) {
+        const key = struct[4][i];
+        const memberSchema = struct[5][i];
+        const memberNs = new _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__/* .NormalizedSchema */ .l([memberSchema, 0], key);
+        if (!(key in sourceObject) && !memberNs.isIdempotencyToken()) {
+            continue;
+        }
+        yield [key, memberNs];
+    }
+}
+function* deserializingStructIterator(ns, sourceObject, nameTrait) {
+    if (ns.isUnitSchema()) {
+        return;
+    }
+    const struct = ns.getSchema();
+    let keysRemaining = Object.keys(sourceObject).filter((k) => k !== "__type").length;
+    for (let i = 0; i < struct[4].length; ++i) {
+        if (keysRemaining === 0) {
+            break;
+        }
+        const key = struct[4][i];
+        const memberSchema = struct[5][i];
+        const memberNs = new _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__/* .NormalizedSchema */ .l([memberSchema, 0], key);
+        let serializationKey = key;
+        if (nameTrait) {
+            serializationKey = memberNs.getMergedTraits()[nameTrait] ?? key;
+        }
+        if (!(serializationKey in sourceObject)) {
+            continue;
+        }
+        yield [key, memberNs];
+        keysRemaining -= 1;
+    }
+}
+
+
+/***/ },
+
+/***/ 8161
+(module) {
+
+"use strict";
+module.exports = require("node:os");
+
+/***/ },
+
+/***/ 8164
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -14755,10 +19912,10 @@ const NODE_USE_FIPS_ENDPOINT_CONFIG_OPTIONS = {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 8200:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 8200
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -14777,10 +19934,10 @@ const toEndpointV1 = (endpoint) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 8329:
-/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+/***/ 8329
+(__unused_webpack_module, exports, __webpack_require__) {
 
 /*global exports*/
 var SignStream = __webpack_require__(5945);
@@ -14806,244 +19963,10 @@ exports.createVerify = function createVerify(opts) {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 8359:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  bM: () => (/* reexport */ DEFAULT_UA_APP_ID),
-  sM: () => (/* reexport */ getUserAgentPlugin),
-  Dc: () => (/* reexport */ resolveUserAgentConfig)
-});
-
-// UNUSED EXPORTS: getUserAgentMiddlewareOptions, userAgentMiddleware
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/normalizeProvider.js
-var normalizeProvider = __webpack_require__(4929);
-;// ../../../node_modules/@aws-sdk/middleware-user-agent/dist-es/configurations.js
-
-const DEFAULT_UA_APP_ID = undefined;
-function isValidUserAgentAppId(appId) {
-    if (appId === undefined) {
-        return true;
-    }
-    return typeof appId === "string" && appId.length <= 50;
-}
-function resolveUserAgentConfig(input) {
-    const normalizedAppIdProvider = (0,normalizeProvider/* normalizeProvider */.t)(input.userAgentAppId ?? DEFAULT_UA_APP_ID);
-    const { customUserAgent } = input;
-    return Object.assign(input, {
-        customUserAgent: typeof customUserAgent === "string" ? [[customUserAgent]] : customUserAgent,
-        userAgentAppId: async () => {
-            const appId = await normalizedAppIdProvider();
-            if (!isValidUserAgentAppId(appId)) {
-                const logger = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
-                if (typeof appId !== "string") {
-                    logger?.warn("userAgentAppId must be a string or undefined.");
-                }
-                else if (appId.length > 50) {
-                    logger?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
-                }
-            }
-            return appId;
-        },
-    });
-}
-
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/util-endpoints/dist-es/index.js + 15 modules
-var dist_es = __webpack_require__(1881);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/httpRequest.js
-var httpRequest = __webpack_require__(4274);
-;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/client/setFeature.js
-function setFeature(context, feature, value) {
-    if (!context.__aws_sdk_context) {
-        context.__aws_sdk_context = {
-            features: {},
-        };
-    }
-    else if (!context.__aws_sdk_context.features) {
-        context.__aws_sdk_context.features = {};
-    }
-    context.__aws_sdk_context.features[feature] = value;
-}
-
-;// ../../../node_modules/@aws-sdk/middleware-user-agent/dist-es/check-features.js
-
-const ACCOUNT_ID_ENDPOINT_REGEX = /\d{12}\.ddb/;
-async function checkFeatures(context, config, args) {
-    const request = args.request;
-    if (request?.headers?.["smithy-protocol"] === "rpc-v2-cbor") {
-        setFeature(context, "PROTOCOL_RPC_V2_CBOR", "M");
-    }
-    if (typeof config.retryStrategy === "function") {
-        const retryStrategy = await config.retryStrategy();
-        if (typeof retryStrategy.acquireInitialRetryToken === "function") {
-            if (retryStrategy.constructor?.name?.includes("Adaptive")) {
-                setFeature(context, "RETRY_MODE_ADAPTIVE", "F");
-            }
-            else {
-                setFeature(context, "RETRY_MODE_STANDARD", "E");
-            }
-        }
-        else {
-            setFeature(context, "RETRY_MODE_LEGACY", "D");
-        }
-    }
-    if (typeof config.accountIdEndpointMode === "function") {
-        const endpointV2 = context.endpointV2;
-        if (String(endpointV2?.url?.hostname).match(ACCOUNT_ID_ENDPOINT_REGEX)) {
-            setFeature(context, "ACCOUNT_ID_ENDPOINT", "O");
-        }
-        switch (await config.accountIdEndpointMode?.()) {
-            case "disabled":
-                setFeature(context, "ACCOUNT_ID_MODE_DISABLED", "Q");
-                break;
-            case "preferred":
-                setFeature(context, "ACCOUNT_ID_MODE_PREFERRED", "P");
-                break;
-            case "required":
-                setFeature(context, "ACCOUNT_ID_MODE_REQUIRED", "R");
-                break;
-        }
-    }
-    const identity = context.__smithy_context?.selectedHttpAuthScheme?.identity;
-    if (identity?.$source) {
-        const credentials = identity;
-        if (credentials.accountId) {
-            setFeature(context, "RESOLVED_ACCOUNT_ID", "T");
-        }
-        for (const [key, value] of Object.entries(credentials.$source ?? {})) {
-            setFeature(context, key, value);
-        }
-    }
-}
-
-;// ../../../node_modules/@aws-sdk/middleware-user-agent/dist-es/constants.js
-const USER_AGENT = "user-agent";
-const X_AMZ_USER_AGENT = "x-amz-user-agent";
-const SPACE = " ";
-const UA_NAME_SEPARATOR = "/";
-const UA_NAME_ESCAPE_REGEX = /[^\!\$\%\&\'\*\+\-\.\^\_\`\|\~\d\w]/g;
-const UA_VALUE_ESCAPE_REGEX = /[^\!\$\%\&\'\*\+\-\.\^\_\`\|\~\d\w\#]/g;
-const UA_ESCAPE_CHAR = "-";
-
-;// ../../../node_modules/@aws-sdk/middleware-user-agent/dist-es/encode-features.js
-const BYTE_LIMIT = 1024;
-function encodeFeatures(features) {
-    let buffer = "";
-    for (const key in features) {
-        const val = features[key];
-        if (buffer.length + val.length + 1 <= BYTE_LIMIT) {
-            if (buffer.length) {
-                buffer += "," + val;
-            }
-            else {
-                buffer += val;
-            }
-            continue;
-        }
-        break;
-    }
-    return buffer;
-}
-
-;// ../../../node_modules/@aws-sdk/middleware-user-agent/dist-es/user-agent-middleware.js
-
-
-
-
-
-const userAgentMiddleware = (options) => (next, context) => async (args) => {
-    const { request } = args;
-    if (!httpRequest/* HttpRequest */.K.isInstance(request)) {
-        return next(args);
-    }
-    const { headers } = request;
-    const userAgent = context?.userAgent?.map(escapeUserAgent) || [];
-    const defaultUserAgent = (await options.defaultUserAgentProvider()).map(escapeUserAgent);
-    await checkFeatures(context, options, args);
-    const awsContext = context;
-    defaultUserAgent.push(`m/${encodeFeatures(Object.assign({}, context.__smithy_context?.features, awsContext.__aws_sdk_context?.features))}`);
-    const customUserAgent = options?.customUserAgent?.map(escapeUserAgent) || [];
-    const appId = await options.userAgentAppId();
-    if (appId) {
-        defaultUserAgent.push(escapeUserAgent([`app/${appId}`]));
-    }
-    const prefix = (0,dist_es/* getUserAgentPrefix */.vL)();
-    const sdkUserAgentValue = (prefix ? [prefix] : [])
-        .concat([...defaultUserAgent, ...userAgent, ...customUserAgent])
-        .join(SPACE);
-    const normalUAValue = [
-        ...defaultUserAgent.filter((section) => section.startsWith("aws-sdk-")),
-        ...customUserAgent,
-    ].join(SPACE);
-    if (options.runtime !== "browser") {
-        if (normalUAValue) {
-            headers[X_AMZ_USER_AGENT] = headers[X_AMZ_USER_AGENT]
-                ? `${headers[USER_AGENT]} ${normalUAValue}`
-                : normalUAValue;
-        }
-        headers[USER_AGENT] = sdkUserAgentValue;
-    }
-    else {
-        headers[X_AMZ_USER_AGENT] = sdkUserAgentValue;
-    }
-    return next({
-        ...args,
-        request,
-    });
-};
-const escapeUserAgent = (userAgentPair) => {
-    const name = userAgentPair[0]
-        .split(UA_NAME_SEPARATOR)
-        .map((part) => part.replace(UA_NAME_ESCAPE_REGEX, UA_ESCAPE_CHAR))
-        .join(UA_NAME_SEPARATOR);
-    const version = userAgentPair[1]?.replace(UA_VALUE_ESCAPE_REGEX, UA_ESCAPE_CHAR);
-    const prefixSeparatorIndex = name.indexOf(UA_NAME_SEPARATOR);
-    const prefix = name.substring(0, prefixSeparatorIndex);
-    let uaName = name.substring(prefixSeparatorIndex + 1);
-    if (prefix === "api") {
-        uaName = uaName.toLowerCase();
-    }
-    return [prefix, uaName, version]
-        .filter((item) => item && item.length > 0)
-        .reduce((acc, item, index) => {
-        switch (index) {
-            case 0:
-                return item;
-            case 1:
-                return `${acc}/${item}`;
-            default:
-                return `${acc}#${item}`;
-        }
-    }, "");
-};
-const getUserAgentMiddlewareOptions = {
-    name: "getUserAgentMiddleware",
-    step: "build",
-    priority: "low",
-    tags: ["SET_USER_AGENT", "USER_AGENT"],
-    override: true,
-};
-const getUserAgentPlugin = (config) => ({
-    applyToStack: (clientStack) => {
-        clientStack.add(userAgentMiddleware(config), getUserAgentMiddlewareOptions);
-    },
-});
-
-;// ../../../node_modules/@aws-sdk/middleware-user-agent/dist-es/index.js
-
-
-
-
-/***/ }),
-
-/***/ 8382:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 8382
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -15156,4604 +20079,10 @@ const resolveDefaultRuntimeConfig = (config) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 8410:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
-
-"use strict";
-// ESM COMPAT FLAG
-__webpack_require__.r(__webpack_exports__);
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  $Command: () => (/* reexport */ command/* Command */.u),
-  ActionsSuppressedBy: () => (/* reexport */ ActionsSuppressedBy),
-  AlarmContributor$: () => (/* reexport */ AlarmContributor$),
-  AlarmHistoryItem$: () => (/* reexport */ AlarmHistoryItem$),
-  AlarmType: () => (/* reexport */ AlarmType),
-  AnomalyDetector$: () => (/* reexport */ AnomalyDetector$),
-  AnomalyDetectorConfiguration$: () => (/* reexport */ AnomalyDetectorConfiguration$),
-  AnomalyDetectorStateValue: () => (/* reexport */ AnomalyDetectorStateValue),
-  AnomalyDetectorType: () => (/* reexport */ AnomalyDetectorType),
-  CloudWatch: () => (/* reexport */ CloudWatch),
-  CloudWatchClient: () => (/* reexport */ CloudWatchClient),
-  CloudWatchServiceException: () => (/* reexport */ CloudWatchServiceException),
-  CloudWatchServiceException$: () => (/* reexport */ CloudWatchServiceException$),
-  ComparisonOperator: () => (/* reexport */ ComparisonOperator),
-  CompositeAlarm$: () => (/* reexport */ CompositeAlarm$),
-  ConcurrentModificationException: () => (/* reexport */ ConcurrentModificationException),
-  ConcurrentModificationException$: () => (/* reexport */ ConcurrentModificationException$),
-  ConflictException: () => (/* reexport */ ConflictException),
-  ConflictException$: () => (/* reexport */ ConflictException$),
-  DashboardEntry$: () => (/* reexport */ DashboardEntry$),
-  DashboardInvalidInputError: () => (/* reexport */ DashboardInvalidInputError),
-  DashboardInvalidInputError$: () => (/* reexport */ DashboardInvalidInputError$),
-  DashboardNotFoundError: () => (/* reexport */ DashboardNotFoundError),
-  DashboardNotFoundError$: () => (/* reexport */ DashboardNotFoundError$),
-  DashboardValidationMessage$: () => (/* reexport */ DashboardValidationMessage$),
-  Datapoint$: () => (/* reexport */ Datapoint$),
-  DeleteAlarms$: () => (/* reexport */ DeleteAlarms$),
-  DeleteAlarmsCommand: () => (/* reexport */ DeleteAlarmsCommand),
-  DeleteAlarmsInput$: () => (/* reexport */ DeleteAlarmsInput$),
-  DeleteAnomalyDetector$: () => (/* reexport */ DeleteAnomalyDetector$),
-  DeleteAnomalyDetectorCommand: () => (/* reexport */ DeleteAnomalyDetectorCommand),
-  DeleteAnomalyDetectorInput$: () => (/* reexport */ DeleteAnomalyDetectorInput$),
-  DeleteAnomalyDetectorOutput$: () => (/* reexport */ DeleteAnomalyDetectorOutput$),
-  DeleteDashboards$: () => (/* reexport */ DeleteDashboards$),
-  DeleteDashboardsCommand: () => (/* reexport */ DeleteDashboardsCommand),
-  DeleteDashboardsInput$: () => (/* reexport */ DeleteDashboardsInput$),
-  DeleteDashboardsOutput$: () => (/* reexport */ DeleteDashboardsOutput$),
-  DeleteInsightRules$: () => (/* reexport */ DeleteInsightRules$),
-  DeleteInsightRulesCommand: () => (/* reexport */ DeleteInsightRulesCommand),
-  DeleteInsightRulesInput$: () => (/* reexport */ DeleteInsightRulesInput$),
-  DeleteInsightRulesOutput$: () => (/* reexport */ DeleteInsightRulesOutput$),
-  DeleteMetricStream$: () => (/* reexport */ DeleteMetricStream$),
-  DeleteMetricStreamCommand: () => (/* reexport */ DeleteMetricStreamCommand),
-  DeleteMetricStreamInput$: () => (/* reexport */ DeleteMetricStreamInput$),
-  DeleteMetricStreamOutput$: () => (/* reexport */ DeleteMetricStreamOutput$),
-  DescribeAlarmContributors$: () => (/* reexport */ DescribeAlarmContributors$),
-  DescribeAlarmContributorsCommand: () => (/* reexport */ DescribeAlarmContributorsCommand),
-  DescribeAlarmContributorsInput$: () => (/* reexport */ DescribeAlarmContributorsInput$),
-  DescribeAlarmContributorsOutput$: () => (/* reexport */ DescribeAlarmContributorsOutput$),
-  DescribeAlarmHistory$: () => (/* reexport */ DescribeAlarmHistory$),
-  DescribeAlarmHistoryCommand: () => (/* reexport */ DescribeAlarmHistoryCommand),
-  DescribeAlarmHistoryInput$: () => (/* reexport */ DescribeAlarmHistoryInput$),
-  DescribeAlarmHistoryOutput$: () => (/* reexport */ DescribeAlarmHistoryOutput$),
-  DescribeAlarms$: () => (/* reexport */ DescribeAlarms$),
-  DescribeAlarmsCommand: () => (/* reexport */ DescribeAlarmsCommand),
-  DescribeAlarmsForMetric$: () => (/* reexport */ DescribeAlarmsForMetric$),
-  DescribeAlarmsForMetricCommand: () => (/* reexport */ DescribeAlarmsForMetricCommand),
-  DescribeAlarmsForMetricInput$: () => (/* reexport */ DescribeAlarmsForMetricInput$),
-  DescribeAlarmsForMetricOutput$: () => (/* reexport */ DescribeAlarmsForMetricOutput$),
-  DescribeAlarmsInput$: () => (/* reexport */ DescribeAlarmsInput$),
-  DescribeAlarmsOutput$: () => (/* reexport */ DescribeAlarmsOutput$),
-  DescribeAnomalyDetectors$: () => (/* reexport */ DescribeAnomalyDetectors$),
-  DescribeAnomalyDetectorsCommand: () => (/* reexport */ DescribeAnomalyDetectorsCommand),
-  DescribeAnomalyDetectorsInput$: () => (/* reexport */ DescribeAnomalyDetectorsInput$),
-  DescribeAnomalyDetectorsOutput$: () => (/* reexport */ DescribeAnomalyDetectorsOutput$),
-  DescribeInsightRules$: () => (/* reexport */ DescribeInsightRules$),
-  DescribeInsightRulesCommand: () => (/* reexport */ DescribeInsightRulesCommand),
-  DescribeInsightRulesInput$: () => (/* reexport */ DescribeInsightRulesInput$),
-  DescribeInsightRulesOutput$: () => (/* reexport */ DescribeInsightRulesOutput$),
-  Dimension$: () => (/* reexport */ Dimension$),
-  DimensionFilter$: () => (/* reexport */ DimensionFilter$),
-  DisableAlarmActions$: () => (/* reexport */ DisableAlarmActions$),
-  DisableAlarmActionsCommand: () => (/* reexport */ DisableAlarmActionsCommand),
-  DisableAlarmActionsInput$: () => (/* reexport */ DisableAlarmActionsInput$),
-  DisableInsightRules$: () => (/* reexport */ DisableInsightRules$),
-  DisableInsightRulesCommand: () => (/* reexport */ DisableInsightRulesCommand),
-  DisableInsightRulesInput$: () => (/* reexport */ DisableInsightRulesInput$),
-  DisableInsightRulesOutput$: () => (/* reexport */ DisableInsightRulesOutput$),
-  EnableAlarmActions$: () => (/* reexport */ EnableAlarmActions$),
-  EnableAlarmActionsCommand: () => (/* reexport */ EnableAlarmActionsCommand),
-  EnableAlarmActionsInput$: () => (/* reexport */ EnableAlarmActionsInput$),
-  EnableInsightRules$: () => (/* reexport */ EnableInsightRules$),
-  EnableInsightRulesCommand: () => (/* reexport */ EnableInsightRulesCommand),
-  EnableInsightRulesInput$: () => (/* reexport */ EnableInsightRulesInput$),
-  EnableInsightRulesOutput$: () => (/* reexport */ EnableInsightRulesOutput$),
-  Entity$: () => (/* reexport */ Entity$),
-  EntityMetricData$: () => (/* reexport */ EntityMetricData$),
-  EvaluationState: () => (/* reexport */ EvaluationState),
-  GetDashboard$: () => (/* reexport */ GetDashboard$),
-  GetDashboardCommand: () => (/* reexport */ GetDashboardCommand),
-  GetDashboardInput$: () => (/* reexport */ GetDashboardInput$),
-  GetDashboardOutput$: () => (/* reexport */ GetDashboardOutput$),
-  GetInsightRuleReport$: () => (/* reexport */ GetInsightRuleReport$),
-  GetInsightRuleReportCommand: () => (/* reexport */ GetInsightRuleReportCommand),
-  GetInsightRuleReportInput$: () => (/* reexport */ GetInsightRuleReportInput$),
-  GetInsightRuleReportOutput$: () => (/* reexport */ GetInsightRuleReportOutput$),
-  GetMetricData$: () => (/* reexport */ GetMetricData$),
-  GetMetricDataCommand: () => (/* reexport */ GetMetricDataCommand),
-  GetMetricDataInput$: () => (/* reexport */ GetMetricDataInput$),
-  GetMetricDataOutput$: () => (/* reexport */ GetMetricDataOutput$),
-  GetMetricStatistics$: () => (/* reexport */ GetMetricStatistics$),
-  GetMetricStatisticsCommand: () => (/* reexport */ GetMetricStatisticsCommand),
-  GetMetricStatisticsInput$: () => (/* reexport */ GetMetricStatisticsInput$),
-  GetMetricStatisticsOutput$: () => (/* reexport */ GetMetricStatisticsOutput$),
-  GetMetricStream$: () => (/* reexport */ GetMetricStream$),
-  GetMetricStreamCommand: () => (/* reexport */ GetMetricStreamCommand),
-  GetMetricStreamInput$: () => (/* reexport */ GetMetricStreamInput$),
-  GetMetricStreamOutput$: () => (/* reexport */ GetMetricStreamOutput$),
-  GetMetricWidgetImage$: () => (/* reexport */ GetMetricWidgetImage$),
-  GetMetricWidgetImageCommand: () => (/* reexport */ GetMetricWidgetImageCommand),
-  GetMetricWidgetImageInput$: () => (/* reexport */ GetMetricWidgetImageInput$),
-  GetMetricWidgetImageOutput$: () => (/* reexport */ GetMetricWidgetImageOutput$),
-  HistoryItemType: () => (/* reexport */ HistoryItemType),
-  InsightRule$: () => (/* reexport */ InsightRule$),
-  InsightRuleContributor$: () => (/* reexport */ InsightRuleContributor$),
-  InsightRuleContributorDatapoint$: () => (/* reexport */ InsightRuleContributorDatapoint$),
-  InsightRuleMetricDatapoint$: () => (/* reexport */ InsightRuleMetricDatapoint$),
-  InternalServiceFault: () => (/* reexport */ InternalServiceFault),
-  InternalServiceFault$: () => (/* reexport */ InternalServiceFault$),
-  InvalidFormatFault: () => (/* reexport */ InvalidFormatFault),
-  InvalidFormatFault$: () => (/* reexport */ InvalidFormatFault$),
-  InvalidNextToken: () => (/* reexport */ InvalidNextToken),
-  InvalidNextToken$: () => (/* reexport */ InvalidNextToken$),
-  InvalidParameterCombinationException: () => (/* reexport */ InvalidParameterCombinationException),
-  InvalidParameterCombinationException$: () => (/* reexport */ InvalidParameterCombinationException$),
-  InvalidParameterValueException: () => (/* reexport */ InvalidParameterValueException),
-  InvalidParameterValueException$: () => (/* reexport */ InvalidParameterValueException$),
-  LabelOptions$: () => (/* reexport */ LabelOptions$),
-  LimitExceededException: () => (/* reexport */ LimitExceededException),
-  LimitExceededException$: () => (/* reexport */ LimitExceededException$),
-  LimitExceededFault: () => (/* reexport */ LimitExceededFault),
-  LimitExceededFault$: () => (/* reexport */ LimitExceededFault$),
-  ListDashboards$: () => (/* reexport */ ListDashboards$),
-  ListDashboardsCommand: () => (/* reexport */ ListDashboardsCommand),
-  ListDashboardsInput$: () => (/* reexport */ ListDashboardsInput$),
-  ListDashboardsOutput$: () => (/* reexport */ ListDashboardsOutput$),
-  ListManagedInsightRules$: () => (/* reexport */ ListManagedInsightRules$),
-  ListManagedInsightRulesCommand: () => (/* reexport */ ListManagedInsightRulesCommand),
-  ListManagedInsightRulesInput$: () => (/* reexport */ ListManagedInsightRulesInput$),
-  ListManagedInsightRulesOutput$: () => (/* reexport */ ListManagedInsightRulesOutput$),
-  ListMetricStreams$: () => (/* reexport */ ListMetricStreams$),
-  ListMetricStreamsCommand: () => (/* reexport */ ListMetricStreamsCommand),
-  ListMetricStreamsInput$: () => (/* reexport */ ListMetricStreamsInput$),
-  ListMetricStreamsOutput$: () => (/* reexport */ ListMetricStreamsOutput$),
-  ListMetrics$: () => (/* reexport */ ListMetrics$),
-  ListMetricsCommand: () => (/* reexport */ ListMetricsCommand),
-  ListMetricsInput$: () => (/* reexport */ ListMetricsInput$),
-  ListMetricsOutput$: () => (/* reexport */ ListMetricsOutput$),
-  ListTagsForResource$: () => (/* reexport */ ListTagsForResource$),
-  ListTagsForResourceCommand: () => (/* reexport */ ListTagsForResourceCommand),
-  ListTagsForResourceInput$: () => (/* reexport */ ListTagsForResourceInput$),
-  ListTagsForResourceOutput$: () => (/* reexport */ ListTagsForResourceOutput$),
-  ManagedRule$: () => (/* reexport */ ManagedRule$),
-  ManagedRuleDescription$: () => (/* reexport */ ManagedRuleDescription$),
-  ManagedRuleState$: () => (/* reexport */ ManagedRuleState$),
-  MessageData$: () => (/* reexport */ MessageData$),
-  Metric$: () => (/* reexport */ Metric$),
-  MetricAlarm$: () => (/* reexport */ MetricAlarm$),
-  MetricCharacteristics$: () => (/* reexport */ MetricCharacteristics$),
-  MetricDataQuery$: () => (/* reexport */ MetricDataQuery$),
-  MetricDataResult$: () => (/* reexport */ MetricDataResult$),
-  MetricDatum$: () => (/* reexport */ MetricDatum$),
-  MetricMathAnomalyDetector$: () => (/* reexport */ MetricMathAnomalyDetector$),
-  MetricStat$: () => (/* reexport */ MetricStat$),
-  MetricStreamEntry$: () => (/* reexport */ MetricStreamEntry$),
-  MetricStreamFilter$: () => (/* reexport */ MetricStreamFilter$),
-  MetricStreamOutputFormat: () => (/* reexport */ MetricStreamOutputFormat),
-  MetricStreamStatisticsConfiguration$: () => (/* reexport */ MetricStreamStatisticsConfiguration$),
-  MetricStreamStatisticsMetric$: () => (/* reexport */ MetricStreamStatisticsMetric$),
-  MissingRequiredParameterException: () => (/* reexport */ MissingRequiredParameterException),
-  MissingRequiredParameterException$: () => (/* reexport */ MissingRequiredParameterException$),
-  PartialFailure$: () => (/* reexport */ PartialFailure$),
-  PutAnomalyDetector$: () => (/* reexport */ PutAnomalyDetector$),
-  PutAnomalyDetectorCommand: () => (/* reexport */ PutAnomalyDetectorCommand),
-  PutAnomalyDetectorInput$: () => (/* reexport */ PutAnomalyDetectorInput$),
-  PutAnomalyDetectorOutput$: () => (/* reexport */ PutAnomalyDetectorOutput$),
-  PutCompositeAlarm$: () => (/* reexport */ PutCompositeAlarm$),
-  PutCompositeAlarmCommand: () => (/* reexport */ PutCompositeAlarmCommand),
-  PutCompositeAlarmInput$: () => (/* reexport */ PutCompositeAlarmInput$),
-  PutDashboard$: () => (/* reexport */ PutDashboard$),
-  PutDashboardCommand: () => (/* reexport */ PutDashboardCommand),
-  PutDashboardInput$: () => (/* reexport */ PutDashboardInput$),
-  PutDashboardOutput$: () => (/* reexport */ PutDashboardOutput$),
-  PutInsightRule$: () => (/* reexport */ PutInsightRule$),
-  PutInsightRuleCommand: () => (/* reexport */ PutInsightRuleCommand),
-  PutInsightRuleInput$: () => (/* reexport */ PutInsightRuleInput$),
-  PutInsightRuleOutput$: () => (/* reexport */ PutInsightRuleOutput$),
-  PutManagedInsightRules$: () => (/* reexport */ PutManagedInsightRules$),
-  PutManagedInsightRulesCommand: () => (/* reexport */ PutManagedInsightRulesCommand),
-  PutManagedInsightRulesInput$: () => (/* reexport */ PutManagedInsightRulesInput$),
-  PutManagedInsightRulesOutput$: () => (/* reexport */ PutManagedInsightRulesOutput$),
-  PutMetricAlarm$: () => (/* reexport */ PutMetricAlarm$),
-  PutMetricAlarmCommand: () => (/* reexport */ PutMetricAlarmCommand),
-  PutMetricAlarmInput$: () => (/* reexport */ PutMetricAlarmInput$),
-  PutMetricData$: () => (/* reexport */ PutMetricData$),
-  PutMetricDataCommand: () => (/* reexport */ PutMetricDataCommand),
-  PutMetricDataInput$: () => (/* reexport */ PutMetricDataInput$),
-  PutMetricStream$: () => (/* reexport */ PutMetricStream$),
-  PutMetricStreamCommand: () => (/* reexport */ PutMetricStreamCommand),
-  PutMetricStreamInput$: () => (/* reexport */ PutMetricStreamInput$),
-  PutMetricStreamOutput$: () => (/* reexport */ PutMetricStreamOutput$),
-  Range$: () => (/* reexport */ Range$),
-  RecentlyActive: () => (/* reexport */ RecentlyActive),
-  ResourceNotFound: () => (/* reexport */ ResourceNotFound),
-  ResourceNotFound$: () => (/* reexport */ ResourceNotFound$),
-  ResourceNotFoundException: () => (/* reexport */ ResourceNotFoundException),
-  ResourceNotFoundException$: () => (/* reexport */ ResourceNotFoundException$),
-  ScanBy: () => (/* reexport */ ScanBy),
-  SetAlarmState$: () => (/* reexport */ SetAlarmState$),
-  SetAlarmStateCommand: () => (/* reexport */ SetAlarmStateCommand),
-  SetAlarmStateInput$: () => (/* reexport */ SetAlarmStateInput$),
-  SingleMetricAnomalyDetector$: () => (/* reexport */ SingleMetricAnomalyDetector$),
-  StandardUnit: () => (/* reexport */ StandardUnit),
-  StartMetricStreams$: () => (/* reexport */ StartMetricStreams$),
-  StartMetricStreamsCommand: () => (/* reexport */ StartMetricStreamsCommand),
-  StartMetricStreamsInput$: () => (/* reexport */ StartMetricStreamsInput$),
-  StartMetricStreamsOutput$: () => (/* reexport */ StartMetricStreamsOutput$),
-  StateValue: () => (/* reexport */ StateValue),
-  Statistic: () => (/* reexport */ Statistic),
-  StatisticSet$: () => (/* reexport */ StatisticSet$),
-  StatusCode: () => (/* reexport */ StatusCode),
-  StopMetricStreams$: () => (/* reexport */ StopMetricStreams$),
-  StopMetricStreamsCommand: () => (/* reexport */ StopMetricStreamsCommand),
-  StopMetricStreamsInput$: () => (/* reexport */ StopMetricStreamsInput$),
-  StopMetricStreamsOutput$: () => (/* reexport */ StopMetricStreamsOutput$),
-  Tag$: () => (/* reexport */ Tag$),
-  TagResource$: () => (/* reexport */ TagResource$),
-  TagResourceCommand: () => (/* reexport */ TagResourceCommand),
-  TagResourceInput$: () => (/* reexport */ TagResourceInput$),
-  TagResourceOutput$: () => (/* reexport */ TagResourceOutput$),
-  UntagResource$: () => (/* reexport */ UntagResource$),
-  UntagResourceCommand: () => (/* reexport */ UntagResourceCommand),
-  UntagResourceInput$: () => (/* reexport */ UntagResourceInput$),
-  UntagResourceOutput$: () => (/* reexport */ UntagResourceOutput$),
-  __Client: () => (/* reexport */ client/* Client */.K),
-  paginateDescribeAlarmHistory: () => (/* reexport */ paginateDescribeAlarmHistory),
-  paginateDescribeAlarms: () => (/* reexport */ paginateDescribeAlarms),
-  paginateDescribeAnomalyDetectors: () => (/* reexport */ paginateDescribeAnomalyDetectors),
-  paginateDescribeInsightRules: () => (/* reexport */ paginateDescribeInsightRules),
-  paginateGetMetricData: () => (/* reexport */ paginateGetMetricData),
-  paginateListDashboards: () => (/* reexport */ paginateListDashboards),
-  paginateListManagedInsightRules: () => (/* reexport */ paginateListManagedInsightRules),
-  paginateListMetricStreams: () => (/* reexport */ paginateListMetricStreams),
-  paginateListMetrics: () => (/* reexport */ paginateListMetrics),
-  waitForAlarmExists: () => (/* reexport */ waitForAlarmExists),
-  waitForCompositeAlarmExists: () => (/* reexport */ waitForCompositeAlarmExists),
-  waitUntilAlarmExists: () => (/* reexport */ waitUntilAlarmExists),
-  waitUntilCompositeAlarmExists: () => (/* reexport */ waitUntilCompositeAlarmExists)
-});
-
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/middleware-host-header/dist-es/index.js
-var dist_es = __webpack_require__(7781);
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/middleware-logger/dist-es/index.js + 1 modules
-var middleware_logger_dist_es = __webpack_require__(309);
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/middleware-recursion-detection/dist-es/index.js
-var middleware_recursion_detection_dist_es = __webpack_require__(3751);
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/middleware-user-agent/dist-es/index.js + 6 modules
-var middleware_user_agent_dist_es = __webpack_require__(8359);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/config-resolver/dist-es/regionConfig/resolveRegionConfig.js + 3 modules
-var resolveRegionConfig = __webpack_require__(0);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/middleware-http-auth-scheme/getHttpAuthSchemeEndpointRuleSetPlugin.js + 2 modules
-var getHttpAuthSchemeEndpointRuleSetPlugin = __webpack_require__(1486);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/util-identity-and-auth/DefaultIdentityProviderConfig.js
-var DefaultIdentityProviderConfig = __webpack_require__(3050);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/middleware-http-signing/getHttpSigningMiddleware.js + 1 modules
-var getHttpSigningMiddleware = __webpack_require__(7434);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/httpResponse.js
-var httpResponse = __webpack_require__(156);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-middleware/dist-es/getSmithyContext.js
-var getSmithyContext = __webpack_require__(3606);
-;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/schemas/operation.js
-const operation = (namespace, name, traits, input, output) => ({
-    name,
-    namespace,
-    traits,
-    input,
-    output,
-});
-
-;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/middleware/schemaDeserializationMiddleware.js
-
-
-
-const schemaDeserializationMiddleware = (config) => (next, context) => async (args) => {
-    const { response } = await next(args);
-    const { operationSchema } = (0,getSmithyContext/* getSmithyContext */.u)(context);
-    const [, ns, n, t, i, o] = operationSchema ?? [];
-    try {
-        const parsed = await config.protocol.deserializeResponse(operation(ns, n, t, i, o), {
-            ...config,
-            ...context,
-        }, response);
-        return {
-            response,
-            output: parsed,
-        };
-    }
-    catch (error) {
-        Object.defineProperty(error, "$response", {
-            value: response,
-            enumerable: false,
-            writable: false,
-            configurable: false,
-        });
-        if (!("$metadata" in error)) {
-            const hint = `Deserialization error: to see the raw response, inspect the hidden field {error}.$response on this object.`;
-            try {
-                error.message += "\n  " + hint;
-            }
-            catch (e) {
-                if (!context.logger || context.logger?.constructor?.name === "NoOpLogger") {
-                    console.warn(hint);
-                }
-                else {
-                    context.logger?.warn?.(hint);
-                }
-            }
-            if (typeof error.$responseBodyText !== "undefined") {
-                if (error.$response) {
-                    error.$response.body = error.$responseBodyText;
-                }
-            }
-            try {
-                if (httpResponse/* HttpResponse */.c.isInstance(response)) {
-                    const { headers = {} } = response;
-                    const headerEntries = Object.entries(headers);
-                    error.$metadata = {
-                        httpStatusCode: response.statusCode,
-                        requestId: findHeader(/^x-[\w-]+-request-?id$/, headerEntries),
-                        extendedRequestId: findHeader(/^x-[\w-]+-id-2$/, headerEntries),
-                        cfId: findHeader(/^x-[\w-]+-cf-id$/, headerEntries),
-                    };
-                }
-            }
-            catch (e) {
-            }
-        }
-        throw error;
-    }
-};
-const findHeader = (pattern, headers) => {
-    return (headers.find(([k]) => {
-        return k.match(pattern);
-    }) || [void 0, void 1])[1];
-};
-
-;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/middleware/schemaSerializationMiddleware.js
-
-
-const schemaSerializationMiddleware = (config) => (next, context) => async (args) => {
-    const { operationSchema } = (0,getSmithyContext/* getSmithyContext */.u)(context);
-    const [, ns, n, t, i, o] = operationSchema ?? [];
-    const endpoint = context.endpointV2?.url && config.urlParser
-        ? async () => config.urlParser(context.endpointV2.url)
-        : config.endpoint;
-    const request = await config.protocol.serializeRequest(operation(ns, n, t, i, o), args.input, {
-        ...config,
-        ...context,
-        endpoint,
-    });
-    return next({
-        ...args,
-        request,
-    });
-};
-
-;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/middleware/getSchemaSerdePlugin.js
-
-
-const deserializerMiddlewareOption = {
-    name: "deserializerMiddleware",
-    step: "deserialize",
-    tags: ["DESERIALIZER"],
-    override: true,
-};
-const serializerMiddlewareOption = {
-    name: "serializerMiddleware",
-    step: "serialize",
-    tags: ["SERIALIZER"],
-    override: true,
-};
-function getSchemaSerdePlugin(config) {
-    return {
-        applyToStack: (commandStack) => {
-            commandStack.add(schemaSerializationMiddleware(config), serializerMiddlewareOption);
-            commandStack.add(schemaDeserializationMiddleware(config), deserializerMiddlewareOption);
-            config.protocol.setSerdeContext(config);
-        },
-    };
-}
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-middleware/dist-es/normalizeProvider.js
-var normalizeProvider = __webpack_require__(6261);
-;// ../../../node_modules/@smithy/middleware-compression/dist-es/resolveCompressionConfig.js
-
-const resolveCompressionConfig = (input) => {
-    const { disableRequestCompression, requestMinCompressionSizeBytes: _requestMinCompressionSizeBytes } = input;
-    return Object.assign(input, {
-        disableRequestCompression: (0,normalizeProvider/* normalizeProvider */.t)(disableRequestCompression),
-        requestMinCompressionSizeBytes: async () => {
-            const requestMinCompressionSizeBytes = await (0,normalizeProvider/* normalizeProvider */.t)(_requestMinCompressionSizeBytes)();
-            if (requestMinCompressionSizeBytes < 0 || requestMinCompressionSizeBytes > 10485760) {
-                throw new RangeError("The value for requestMinCompressionSizeBytes must be between 0 and 10485760 inclusive. " +
-                    `The provided value ${requestMinCompressionSizeBytes} is outside this range."`);
-            }
-            return requestMinCompressionSizeBytes;
-        },
-    });
-};
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-content-length/dist-es/index.js
-var middleware_content_length_dist_es = __webpack_require__(2447);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-endpoint/dist-es/resolveEndpointConfig.js
-var resolveEndpointConfig = __webpack_require__(2969);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-retry/dist-es/configurations.js + 5 modules
-var configurations = __webpack_require__(1873);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-retry/dist-es/retryMiddleware.js + 2 modules
-var retryMiddleware = __webpack_require__(2524);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/client.js
-var client = __webpack_require__(3615);
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/httpAuthSchemes/aws_sdk/resolveAwsSdkSigV4Config.js + 13 modules
-var resolveAwsSdkSigV4Config = __webpack_require__(2443);
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/auth/httpAuthSchemeProvider.js
-
-
-const defaultCloudWatchHttpAuthSchemeParametersProvider = async (config, context, input) => {
-    return {
-        operation: (0,getSmithyContext/* getSmithyContext */.u)(context).operation,
-        region: await (0,normalizeProvider/* normalizeProvider */.t)(config.region)() || (() => {
-            throw new Error("expected `region` to be configured for `aws.auth#sigv4`");
-        })(),
-    };
-};
-function createAwsAuthSigv4HttpAuthOption(authParameters) {
-    return {
-        schemeId: "aws.auth#sigv4",
-        signingProperties: {
-            name: "monitoring",
-            region: authParameters.region,
-        },
-        propertiesExtractor: (config, context) => ({
-            signingProperties: {
-                config,
-                context,
-            },
-        }),
-    };
-}
-const defaultCloudWatchHttpAuthSchemeProvider = (authParameters) => {
-    const options = [];
-    switch (authParameters.operation) {
-        default: {
-            options.push(createAwsAuthSigv4HttpAuthOption(authParameters));
-        }
-    }
-    return options;
-};
-const resolveHttpAuthSchemeConfig = (config) => {
-    const config_0 = (0,resolveAwsSdkSigV4Config/* resolveAwsSdkSigV4Config */.h)(config);
-    return Object.assign(config_0, {
-        authSchemePreference: (0,normalizeProvider/* normalizeProvider */.t)(config.authSchemePreference ?? []),
-    });
-};
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/endpoint/EndpointParameters.js
-const resolveClientEndpointParameters = (options) => {
-    return Object.assign(options, {
-        useDualstackEndpoint: options.useDualstackEndpoint ?? false,
-        useFipsEndpoint: options.useFipsEndpoint ?? false,
-        defaultSigningName: "monitoring",
-    });
-};
-const commonParams = {
-    UseFIPS: { type: "builtInParams", name: "useFipsEndpoint" },
-    Endpoint: { type: "builtInParams", name: "endpoint" },
-    Region: { type: "builtInParams", name: "region" },
-    UseDualStack: { type: "builtInParams", name: "useDualstackEndpoint" },
-};
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/package.json
-const package_namespaceObject = {"rE":"3.965.0"};
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/client/emitWarningIfUnsupportedVersion.js
-var emitWarningIfUnsupportedVersion = __webpack_require__(3008);
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/httpAuthSchemes/aws_sdk/NODE_AUTH_SCHEME_PREFERENCE_OPTIONS.js + 2 modules
-var NODE_AUTH_SCHEME_PREFERENCE_OPTIONS = __webpack_require__(4682);
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/credential-provider-env/dist-es/fromEnv.js
-var fromEnv = __webpack_require__(6592);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/property-provider/dist-es/memoize.js
-var memoize = __webpack_require__(9381);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/property-provider/dist-es/chain.js
-var chain = __webpack_require__(2540);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/property-provider/dist-es/CredentialsProviderError.js
-var CredentialsProviderError = __webpack_require__(6310);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/shared-ini-file-loader/dist-es/getProfileName.js
-var getProfileName = __webpack_require__(9467);
-;// ../../../node_modules/@aws-sdk/credential-provider-node/dist-es/remoteProvider.js
-
-const ENV_IMDS_DISABLED = "AWS_EC2_METADATA_DISABLED";
-const remoteProvider = async (init) => {
-    const { ENV_CMDS_FULL_URI, ENV_CMDS_RELATIVE_URI, fromContainerMetadata, fromInstanceMetadata } = await __webpack_require__.e(/* import() */ 167).then(__webpack_require__.bind(__webpack_require__, 9167));
-    if (process.env[ENV_CMDS_RELATIVE_URI] || process.env[ENV_CMDS_FULL_URI]) {
-        init.logger?.debug("@aws-sdk/credential-provider-node - remoteProvider::fromHttp/fromContainerMetadata");
-        const { fromHttp } = await __webpack_require__.e(/* import() */ 837).then(__webpack_require__.bind(__webpack_require__, 5837));
-        return (0,chain/* chain */.c)(fromHttp(init), fromContainerMetadata(init));
-    }
-    if (process.env[ENV_IMDS_DISABLED] && process.env[ENV_IMDS_DISABLED] !== "false") {
-        return async () => {
-            throw new CredentialsProviderError/* CredentialsProviderError */.C("EC2 Instance Metadata Service access disabled", { logger: init.logger });
-        };
-    }
-    init.logger?.debug("@aws-sdk/credential-provider-node - remoteProvider::fromInstanceMetadata");
-    return fromInstanceMetadata(init);
-};
-
-;// ../../../node_modules/@aws-sdk/credential-provider-node/dist-es/defaultProvider.js
-
-
-
-
-let multipleCredentialSourceWarningEmitted = false;
-const defaultProvider = (init = {}) => (0,memoize/* memoize */.B)((0,chain/* chain */.c)(async () => {
-    const profile = init.profile ?? process.env[getProfileName/* ENV_PROFILE */.Ch];
-    if (profile) {
-        const envStaticCredentialsAreSet = process.env[fromEnv/* ENV_KEY */.yG] && process.env[fromEnv/* ENV_SECRET */.pi];
-        if (envStaticCredentialsAreSet) {
-            if (!multipleCredentialSourceWarningEmitted) {
-                const warnFn = init.logger?.warn && init.logger?.constructor?.name !== "NoOpLogger" ? init.logger.warn : console.warn;
-                warnFn(`@aws-sdk/credential-provider-node - defaultProvider::fromEnv WARNING:
-    Multiple credential sources detected: 
-    Both AWS_PROFILE and the pair AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY static credentials are set.
-    This SDK will proceed with the AWS_PROFILE value.
-    
-    However, a future version may change this behavior to prefer the ENV static credentials.
-    Please ensure that your environment only sets either the AWS_PROFILE or the
-    AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY pair.
-`);
-                multipleCredentialSourceWarningEmitted = true;
-            }
-        }
-        throw new CredentialsProviderError/* CredentialsProviderError */.C("AWS_PROFILE is set, skipping fromEnv provider.", {
-            logger: init.logger,
-            tryNextLink: true,
-        });
-    }
-    init.logger?.debug("@aws-sdk/credential-provider-node - defaultProvider::fromEnv");
-    return (0,fromEnv/* fromEnv */.sF)(init)();
-}, async () => {
-    init.logger?.debug("@aws-sdk/credential-provider-node - defaultProvider::fromSSO");
-    const { ssoStartUrl, ssoAccountId, ssoRegion, ssoRoleName, ssoSession } = init;
-    if (!ssoStartUrl && !ssoAccountId && !ssoRegion && !ssoRoleName && !ssoSession) {
-        throw new CredentialsProviderError/* CredentialsProviderError */.C("Skipping SSO provider in default chain (inputs do not include SSO fields).", { logger: init.logger });
-    }
-    const { fromSSO } = await __webpack_require__.e(/* import() */ 521).then(__webpack_require__.bind(__webpack_require__, 4521));
-    return fromSSO(init)();
-}, async () => {
-    init.logger?.debug("@aws-sdk/credential-provider-node - defaultProvider::fromIni");
-    const { fromIni } = await __webpack_require__.e(/* import() */ 859).then(__webpack_require__.bind(__webpack_require__, 1859));
-    return fromIni(init)();
-}, async () => {
-    init.logger?.debug("@aws-sdk/credential-provider-node - defaultProvider::fromProcess");
-    const { fromProcess } = await __webpack_require__.e(/* import() */ 567).then(__webpack_require__.bind(__webpack_require__, 9567));
-    return fromProcess(init)();
-}, async () => {
-    init.logger?.debug("@aws-sdk/credential-provider-node - defaultProvider::fromTokenFile");
-    const { fromTokenFile } = await __webpack_require__.e(/* import() */ 337).then(__webpack_require__.bind(__webpack_require__, 5337));
-    return fromTokenFile(init)();
-}, async () => {
-    init.logger?.debug("@aws-sdk/credential-provider-node - defaultProvider::remoteProvider");
-    return (await remoteProvider(init))();
-}, async () => {
-    throw new CredentialsProviderError/* CredentialsProviderError */.C("Could not load credentials from any providers", {
-        tryNextLink: false,
-        logger: init.logger,
-    });
-}), credentialsTreatedAsExpired, credentialsWillNeedRefresh);
-const credentialsWillNeedRefresh = (credentials) => credentials?.expiration !== undefined;
-const credentialsTreatedAsExpired = (credentials) => credentials?.expiration !== undefined && credentials.expiration.getTime() - Date.now() < 300000;
-
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/util-user-agent-node/dist-es/index.js + 5 modules
-var util_user_agent_node_dist_es = __webpack_require__(9156);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/config-resolver/dist-es/regionConfig/config.js
-var regionConfig_config = __webpack_require__(2778);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/config-resolver/dist-es/endpointsConfig/NodeUseDualstackEndpointConfigOptions.js
-var NodeUseDualstackEndpointConfigOptions = __webpack_require__(2154);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/config-resolver/dist-es/endpointsConfig/NodeUseFipsEndpointConfigOptions.js
-var NodeUseFipsEndpointConfigOptions = __webpack_require__(8164);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/hash-node/dist-es/index.js
-var hash_node_dist_es = __webpack_require__(1071);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-config-provider/dist-es/booleanSelector.js
-var booleanSelector = __webpack_require__(2284);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-config-provider/dist-es/types.js
-var types = __webpack_require__(6088);
-;// ../../../node_modules/@smithy/middleware-compression/dist-es/NODE_DISABLE_REQUEST_COMPRESSION_CONFIG_OPTIONS.js
-
-const NODE_DISABLE_REQUEST_COMPRESSION_ENV_NAME = "AWS_DISABLE_REQUEST_COMPRESSION";
-const NODE_DISABLE_REQUEST_COMPRESSION_INI_NAME = "disable_request_compression";
-const DEFAULT_DISABLE_REQUEST_COMPRESSION = false;
-const NODE_DISABLE_REQUEST_COMPRESSION_CONFIG_OPTIONS = {
-    environmentVariableSelector: (env) => (0,booleanSelector/* booleanSelector */.Q)(env, NODE_DISABLE_REQUEST_COMPRESSION_ENV_NAME, types/* SelectorType */.c.ENV),
-    configFileSelector: (profile) => (0,booleanSelector/* booleanSelector */.Q)(profile, NODE_DISABLE_REQUEST_COMPRESSION_INI_NAME, types/* SelectorType */.c.CONFIG),
-    default: DEFAULT_DISABLE_REQUEST_COMPRESSION,
-};
-
-;// ../../../node_modules/@smithy/util-config-provider/dist-es/numberSelector.js
-const numberSelector = (obj, key, type) => {
-    if (!(key in obj))
-        return undefined;
-    const numberValue = parseInt(obj[key], 10);
-    if (Number.isNaN(numberValue)) {
-        throw new TypeError(`Cannot load ${type} '${key}'. Expected number, got '${obj[key]}'.`);
-    }
-    return numberValue;
-};
-
-;// ../../../node_modules/@smithy/middleware-compression/dist-es/NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_CONFIG_OPTIONS.js
-
-const NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_ENV_NAME = "AWS_REQUEST_MIN_COMPRESSION_SIZE_BYTES";
-const NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_INI_NAME = "request_min_compression_size_bytes";
-const DEFAULT_NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES = 10240;
-const NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_CONFIG_OPTIONS = {
-    environmentVariableSelector: (env) => numberSelector(env, NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_ENV_NAME, types/* SelectorType */.c.ENV),
-    configFileSelector: (profile) => numberSelector(profile, NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_INI_NAME, types/* SelectorType */.c.CONFIG),
-    default: DEFAULT_NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES,
-};
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/node-config-provider/dist-es/configLoader.js + 5 modules
-var configLoader = __webpack_require__(2851);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/node-http-handler.js + 10 modules
-var node_http_handler = __webpack_require__(6403);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/stream-collector/index.js + 1 modules
-var stream_collector = __webpack_require__(596);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/emitWarningIfUnsupportedVersion.js
-var dist_es_emitWarningIfUnsupportedVersion = __webpack_require__(1317);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/defaults-mode.js
-var defaults_mode = __webpack_require__(100);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-body-length-node/dist-es/calculateBodyLength.js + 1 modules
-var calculateBodyLength = __webpack_require__(2608);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-defaults-mode-node/dist-es/resolveDefaultsModeConfig.js + 2 modules
-var resolveDefaultsModeConfig = __webpack_require__(8902);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-retry/dist-es/config.js
-var dist_es_config = __webpack_require__(3881);
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/httpAuthSchemes/aws_sdk/AwsSdkSigV4Signer.js + 4 modules
-var AwsSdkSigV4Signer = __webpack_require__(4362);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/schema/schemas/NormalizedSchema.js
-var NormalizedSchema = __webpack_require__(3680);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/httpRequest.js
-var httpRequest = __webpack_require__(4274);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/protocols/collect-stream-body.js + 1 modules
-var collect_stream_body = __webpack_require__(242);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/schema/schemas/translateTraits.js
-var translateTraits = __webpack_require__(5711);
-;// ../../../node_modules/@smithy/core/dist-es/submodules/protocols/SerdeContext.js
-class SerdeContext {
-    serdeContext;
-    setSerdeContext(serdeContext) {
-        this.serdeContext = serdeContext;
-    }
-}
-
-;// ../../../node_modules/@smithy/core/dist-es/submodules/protocols/HttpProtocol.js
-
-
-
-class HttpProtocol extends SerdeContext {
-    options;
-    constructor(options) {
-        super();
-        this.options = options;
-    }
-    getRequestType() {
-        return httpRequest/* HttpRequest */.K;
-    }
-    getResponseType() {
-        return httpResponse/* HttpResponse */.c;
-    }
-    setSerdeContext(serdeContext) {
-        this.serdeContext = serdeContext;
-        this.serializer.setSerdeContext(serdeContext);
-        this.deserializer.setSerdeContext(serdeContext);
-        if (this.getPayloadCodec()) {
-            this.getPayloadCodec().setSerdeContext(serdeContext);
-        }
-    }
-    updateServiceEndpoint(request, endpoint) {
-        if ("url" in endpoint) {
-            request.protocol = endpoint.url.protocol;
-            request.hostname = endpoint.url.hostname;
-            request.port = endpoint.url.port ? Number(endpoint.url.port) : undefined;
-            request.path = endpoint.url.pathname;
-            request.fragment = endpoint.url.hash || void 0;
-            request.username = endpoint.url.username || void 0;
-            request.password = endpoint.url.password || void 0;
-            if (!request.query) {
-                request.query = {};
-            }
-            for (const [k, v] of endpoint.url.searchParams.entries()) {
-                request.query[k] = v;
-            }
-            return request;
-        }
-        else {
-            request.protocol = endpoint.protocol;
-            request.hostname = endpoint.hostname;
-            request.port = endpoint.port ? Number(endpoint.port) : undefined;
-            request.path = endpoint.path;
-            request.query = {
-                ...endpoint.query,
-            };
-            return request;
-        }
-    }
-    setHostPrefix(request, operationSchema, input) {
-        const inputNs = NormalizedSchema/* NormalizedSchema */.l.of(operationSchema.input);
-        const opTraits = (0,translateTraits/* translateTraits */.c)(operationSchema.traits ?? {});
-        if (opTraits.endpoint) {
-            let hostPrefix = opTraits.endpoint?.[0];
-            if (typeof hostPrefix === "string") {
-                const hostLabelInputs = [...inputNs.structIterator()].filter(([, member]) => member.getMergedTraits().hostLabel);
-                for (const [name] of hostLabelInputs) {
-                    const replacement = input[name];
-                    if (typeof replacement !== "string") {
-                        throw new Error(`@smithy/core/schema - ${name} in input must be a string as hostLabel.`);
-                    }
-                    hostPrefix = hostPrefix.replace(`{${name}}`, replacement);
-                }
-                request.hostname = hostPrefix + request.hostname;
-            }
-        }
-    }
-    deserializeMetadata(output) {
-        return {
-            httpStatusCode: output.statusCode,
-            requestId: output.headers["x-amzn-requestid"] ?? output.headers["x-amzn-request-id"] ?? output.headers["x-amz-request-id"],
-            extendedRequestId: output.headers["x-amz-id-2"],
-            cfId: output.headers["x-amz-cf-id"],
-        };
-    }
-    async serializeEventStream({ eventStream, requestSchema, initialRequest, }) {
-        const eventStreamSerde = await this.loadEventStreamCapability();
-        return eventStreamSerde.serializeEventStream({
-            eventStream,
-            requestSchema,
-            initialRequest,
-        });
-    }
-    async deserializeEventStream({ response, responseSchema, initialResponseContainer, }) {
-        const eventStreamSerde = await this.loadEventStreamCapability();
-        return eventStreamSerde.deserializeEventStream({
-            response,
-            responseSchema,
-            initialResponseContainer,
-        });
-    }
-    async loadEventStreamCapability() {
-        const { EventStreamSerde } = await __webpack_require__.e(/* import() */ 701).then(__webpack_require__.bind(__webpack_require__, 2701));
-        return new EventStreamSerde({
-            marshaller: this.getEventStreamMarshaller(),
-            serializer: this.serializer,
-            deserializer: this.deserializer,
-            serdeContext: this.serdeContext,
-            defaultContentType: this.getDefaultContentType(),
-        });
-    }
-    getDefaultContentType() {
-        throw new Error(`@smithy/core/protocols - ${this.constructor.name} getDefaultContentType() implementation missing.`);
-    }
-    async deserializeHttpMessage(schema, context, response, arg4, arg5) {
-        void schema;
-        void context;
-        void response;
-        void arg4;
-        void arg5;
-        return [];
-    }
-    getEventStreamMarshaller() {
-        const context = this.serdeContext;
-        if (!context.eventStreamMarshaller) {
-            throw new Error("@smithy/core - HttpProtocol: eventStreamMarshaller missing in serdeContext.");
-        }
-        return context.eventStreamMarshaller;
-    }
-}
-
-;// ../../../node_modules/@smithy/core/dist-es/submodules/protocols/RpcProtocol.js
-
-
-
-
-class RpcProtocol extends HttpProtocol {
-    async serializeRequest(operationSchema, input, context) {
-        const serializer = this.serializer;
-        const query = {};
-        const headers = {};
-        const endpoint = await context.endpoint();
-        const ns = NormalizedSchema/* NormalizedSchema */.l.of(operationSchema?.input);
-        const schema = ns.getSchema();
-        let payload;
-        const request = new httpRequest/* HttpRequest */.K({
-            protocol: "",
-            hostname: "",
-            port: undefined,
-            path: "/",
-            fragment: undefined,
-            query: query,
-            headers: headers,
-            body: undefined,
-        });
-        if (endpoint) {
-            this.updateServiceEndpoint(request, endpoint);
-            this.setHostPrefix(request, operationSchema, input);
-        }
-        const _input = {
-            ...input,
-        };
-        if (input) {
-            const eventStreamMember = ns.getEventStreamMember();
-            if (eventStreamMember) {
-                if (_input[eventStreamMember]) {
-                    const initialRequest = {};
-                    for (const [memberName, memberSchema] of ns.structIterator()) {
-                        if (memberName !== eventStreamMember && _input[memberName]) {
-                            serializer.write(memberSchema, _input[memberName]);
-                            initialRequest[memberName] = serializer.flush();
-                        }
-                    }
-                    payload = await this.serializeEventStream({
-                        eventStream: _input[eventStreamMember],
-                        requestSchema: ns,
-                        initialRequest,
-                    });
-                }
-            }
-            else {
-                serializer.write(schema, _input);
-                payload = serializer.flush();
-            }
-        }
-        request.headers = headers;
-        request.query = query;
-        request.body = payload;
-        request.method = "POST";
-        return request;
-    }
-    async deserializeResponse(operationSchema, context, response) {
-        const deserializer = this.deserializer;
-        const ns = NormalizedSchema/* NormalizedSchema */.l.of(operationSchema.output);
-        const dataObject = {};
-        if (response.statusCode >= 300) {
-            const bytes = await (0,collect_stream_body/* collectBody */.P)(response.body, context);
-            if (bytes.byteLength > 0) {
-                Object.assign(dataObject, await deserializer.read(15, bytes));
-            }
-            await this.handleError(operationSchema, context, response, dataObject, this.deserializeMetadata(response));
-            throw new Error("@smithy/core/protocols - RPC Protocol error handler failed to throw.");
-        }
-        for (const header in response.headers) {
-            const value = response.headers[header];
-            delete response.headers[header];
-            response.headers[header.toLowerCase()] = value;
-        }
-        const eventStreamMember = ns.getEventStreamMember();
-        if (eventStreamMember) {
-            dataObject[eventStreamMember] = await this.deserializeEventStream({
-                response,
-                responseSchema: ns,
-                initialResponseContainer: dataObject,
-            });
-        }
-        else {
-            const bytes = await (0,collect_stream_body/* collectBody */.P)(response.body, context);
-            if (bytes.byteLength > 0) {
-                Object.assign(dataObject, await deserializer.read(ns, bytes));
-            }
-        }
-        dataObject.$metadata = this.deserializeMetadata(response);
-        return dataObject;
-    }
-}
-
-;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/schemas/sentinels.js
-const SCHEMA = {
-    BLOB: 0b0001_0101,
-    STREAMING_BLOB: 0b0010_1010,
-    BOOLEAN: 0b0000_0010,
-    STRING: 0b0000_0000,
-    NUMERIC: 0b0000_0001,
-    BIG_INTEGER: 0b0001_0001,
-    BIG_DECIMAL: 0b0001_0011,
-    DOCUMENT: 0b0000_1111,
-    TIMESTAMP_DEFAULT: 0b0000_0100,
-    TIMESTAMP_DATE_TIME: 0b0000_0101,
-    TIMESTAMP_HTTP_DATE: 0b0000_0110,
-    TIMESTAMP_EPOCH_SECONDS: 0b0000_0111,
-    LIST_MODIFIER: 0b0100_0000,
-    MAP_MODIFIER: 0b1000_0000,
-};
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/schema/deref.js
-var deref = __webpack_require__(5123);
-;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/TypeRegistry.js
-class TypeRegistry {
-    namespace;
-    schemas;
-    exceptions;
-    static registries = new Map();
-    constructor(namespace, schemas = new Map(), exceptions = new Map()) {
-        this.namespace = namespace;
-        this.schemas = schemas;
-        this.exceptions = exceptions;
-    }
-    static for(namespace) {
-        if (!TypeRegistry.registries.has(namespace)) {
-            TypeRegistry.registries.set(namespace, new TypeRegistry(namespace));
-        }
-        return TypeRegistry.registries.get(namespace);
-    }
-    register(shapeId, schema) {
-        const qualifiedName = this.normalizeShapeId(shapeId);
-        const registry = TypeRegistry.for(qualifiedName.split("#")[0]);
-        registry.schemas.set(qualifiedName, schema);
-    }
-    getSchema(shapeId) {
-        const id = this.normalizeShapeId(shapeId);
-        if (!this.schemas.has(id)) {
-            throw new Error(`@smithy/core/schema - schema not found for ${id}`);
-        }
-        return this.schemas.get(id);
-    }
-    registerError(es, ctor) {
-        const $error = es;
-        const registry = TypeRegistry.for($error[1]);
-        registry.schemas.set($error[1] + "#" + $error[2], $error);
-        registry.exceptions.set($error, ctor);
-    }
-    getErrorCtor(es) {
-        const $error = es;
-        const registry = TypeRegistry.for($error[1]);
-        return registry.exceptions.get($error);
-    }
-    getBaseException() {
-        for (const exceptionKey of this.exceptions.keys()) {
-            if (Array.isArray(exceptionKey)) {
-                const [, ns, name] = exceptionKey;
-                const id = ns + "#" + name;
-                if (id.startsWith("smithy.ts.sdk.synthetic.") && id.endsWith("ServiceException")) {
-                    return exceptionKey;
-                }
-            }
-        }
-        return undefined;
-    }
-    find(predicate) {
-        return [...this.schemas.values()].find(predicate);
-    }
-    clear() {
-        this.schemas.clear();
-        this.exceptions.clear();
-    }
-    normalizeShapeId(shapeId) {
-        if (shapeId.includes("#")) {
-            return shapeId;
-        }
-        return this.namespace + "#" + shapeId;
-    }
-}
-
-;// ../../../node_modules/@smithy/util-body-length-browser/dist-es/calculateBodyLength.js
-const TEXT_ENCODER = typeof TextEncoder == "function" ? new TextEncoder() : null;
-const calculateBodyLength_calculateBodyLength = (body) => {
-    if (typeof body === "string") {
-        if (TEXT_ENCODER) {
-            return TEXT_ENCODER.encode(body).byteLength;
-        }
-        let len = body.length;
-        for (let i = len - 1; i >= 0; i--) {
-            const code = body.charCodeAt(i);
-            if (code > 0x7f && code <= 0x7ff)
-                len++;
-            else if (code > 0x7ff && code <= 0xffff)
-                len += 2;
-            if (code >= 0xdc00 && code <= 0xdfff)
-                i--;
-        }
-        return len;
-    }
-    else if (typeof body.byteLength === "number") {
-        return body.byteLength;
-    }
-    else if (typeof body.size === "number") {
-        return body.size;
-    }
-    throw new Error(`Body Length computation failed for ${body}`);
-};
-
-;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/ConfigurableSerdeContext.js
-class SerdeContextConfig {
-    serdeContext;
-    setSerdeContext(serdeContext) {
-        this.serdeContext = serdeContext;
-    }
-}
-
-;// ../../../node_modules/@smithy/core/dist-es/submodules/serde/lazy-json.js
-const LazyJsonString = function LazyJsonString(val) {
-    const str = Object.assign(new String(val), {
-        deserializeJSON() {
-            return JSON.parse(String(val));
-        },
-        toString() {
-            return String(val);
-        },
-        toJSON() {
-            return String(val);
-        },
-    });
-    return str;
-};
-LazyJsonString.from = (object) => {
-    if (object && typeof object === "object" && (object instanceof LazyJsonString || "deserializeJSON" in object)) {
-        return object;
-    }
-    else if (typeof object === "string" || Object.getPrototypeOf(object) === String.prototype) {
-        return LazyJsonString(String(object));
-    }
-    return LazyJsonString(JSON.stringify(object));
-};
-LazyJsonString.fromObject = LazyJsonString.from;
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/serde/date-utils.js
-var date_utils = __webpack_require__(1413);
-;// ../../../node_modules/@smithy/core/dist-es/submodules/serde/value/NumericValue.js
-const format = /^-?\d*(\.\d+)?$/;
-class NumericValue {
-    string;
-    type;
-    constructor(string, type) {
-        this.string = string;
-        this.type = type;
-        if (!format.test(string)) {
-            throw new Error(`@smithy/core/serde - NumericValue must only contain [0-9], at most one decimal point ".", and an optional negation prefix "-".`);
-        }
-    }
-    toString() {
-        return this.string;
-    }
-    static [Symbol.hasInstance](object) {
-        if (!object || typeof object !== "object") {
-            return false;
-        }
-        const _nv = object;
-        return NumericValue.prototype.isPrototypeOf(object) || (_nv.type === "bigDecimal" && format.test(_nv.string));
-    }
-}
-function nv(input) {
-    return new NumericValue(String(input), "bigDecimal");
-}
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-base64/dist-es/fromBase64.js
-var fromBase64 = __webpack_require__(9373);
-;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/jsonReviver.js
-
-function jsonReviver(key, value, context) {
-    if (context?.source) {
-        const numericString = context.source;
-        if (typeof value === "number") {
-            if (value > Number.MAX_SAFE_INTEGER || value < Number.MIN_SAFE_INTEGER || numericString !== String(value)) {
-                const isFractional = numericString.includes(".");
-                if (isFractional) {
-                    return new NumericValue(numericString, "bigDecimal");
-                }
-                else {
-                    return BigInt(numericString);
-                }
-            }
-        }
-    }
-    return value;
-}
-
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/parseJsonBody.js
-var parseJsonBody = __webpack_require__(4917);
-;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/JsonShapeDeserializer.js
-
-
-
-
-
-
-class JsonShapeDeserializer extends SerdeContextConfig {
-    settings;
-    constructor(settings) {
-        super();
-        this.settings = settings;
-    }
-    async read(schema, data) {
-        return this._read(schema, typeof data === "string" ? JSON.parse(data, jsonReviver) : await (0,parseJsonBody/* parseJsonBody */.Y2)(data, this.serdeContext));
-    }
-    readObject(schema, data) {
-        return this._read(schema, data);
-    }
-    _read(schema, value) {
-        const isObject = value !== null && typeof value === "object";
-        const ns = NormalizedSchema/* NormalizedSchema */.l.of(schema);
-        if (ns.isListSchema() && Array.isArray(value)) {
-            const listMember = ns.getValueSchema();
-            const out = [];
-            const sparse = !!ns.getMergedTraits().sparse;
-            for (const item of value) {
-                if (sparse || item != null) {
-                    out.push(this._read(listMember, item));
-                }
-            }
-            return out;
-        }
-        else if (ns.isMapSchema() && isObject) {
-            const mapMember = ns.getValueSchema();
-            const out = {};
-            const sparse = !!ns.getMergedTraits().sparse;
-            for (const [_k, _v] of Object.entries(value)) {
-                if (sparse || _v != null) {
-                    out[_k] = this._read(mapMember, _v);
-                }
-            }
-            return out;
-        }
-        else if (ns.isStructSchema() && isObject) {
-            const out = {};
-            for (const [memberName, memberSchema] of ns.structIterator()) {
-                const fromKey = this.settings.jsonName ? memberSchema.getMergedTraits().jsonName ?? memberName : memberName;
-                const deserializedValue = this._read(memberSchema, value[fromKey]);
-                if (deserializedValue != null) {
-                    out[memberName] = deserializedValue;
-                }
-            }
-            return out;
-        }
-        if (ns.isBlobSchema() && typeof value === "string") {
-            return (0,fromBase64/* fromBase64 */.E)(value);
-        }
-        const mediaType = ns.getMergedTraits().mediaType;
-        if (ns.isStringSchema() && typeof value === "string" && mediaType) {
-            const isJson = mediaType === "application/json" || mediaType.endsWith("+json");
-            if (isJson) {
-                return LazyJsonString.from(value);
-            }
-        }
-        if (ns.isTimestampSchema()) {
-            const options = this.settings.timestampFormat;
-            const format = options.useTrait
-                ? ns.getSchema() === SCHEMA.TIMESTAMP_DEFAULT
-                    ? options.default
-                    : ns.getSchema() ?? options.default
-                : options.default;
-            switch (format) {
-                case SCHEMA.TIMESTAMP_DATE_TIME:
-                    return (0,date_utils/* parseRfc3339DateTimeWithOffset */.t_)(value);
-                case SCHEMA.TIMESTAMP_HTTP_DATE:
-                    return (0,date_utils/* parseRfc7231DateTime */.xE)(value);
-                case SCHEMA.TIMESTAMP_EPOCH_SECONDS:
-                    return (0,date_utils/* parseEpochTimestamp */.l3)(value);
-                default:
-                    console.warn("Missing timestamp format, parsing value with Date constructor:", value);
-                    return new Date(value);
-            }
-        }
-        if (ns.isBigIntegerSchema() && (typeof value === "number" || typeof value === "string")) {
-            return BigInt(value);
-        }
-        if (ns.isBigDecimalSchema() && value != undefined) {
-            if (value instanceof NumericValue) {
-                return value;
-            }
-            return new NumericValue(String(value), "bigDecimal");
-        }
-        if (ns.isNumericSchema() && typeof value === "string") {
-            switch (value) {
-                case "Infinity":
-                    return Infinity;
-                case "-Infinity":
-                    return -Infinity;
-                case "NaN":
-                    return NaN;
-            }
-        }
-        return value;
-    }
-}
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/uuid/dist-es/v4.js + 1 modules
-var v4 = __webpack_require__(6725);
-;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/jsonReplacer.js
-
-const NUMERIC_CONTROL_CHAR = String.fromCharCode(925);
-class JsonReplacer {
-    values = new Map();
-    counter = 0;
-    stage = 0;
-    createReplacer() {
-        if (this.stage === 1) {
-            throw new Error("@aws-sdk/core/protocols - JsonReplacer already created.");
-        }
-        if (this.stage === 2) {
-            throw new Error("@aws-sdk/core/protocols - JsonReplacer exhausted.");
-        }
-        this.stage = 1;
-        return (key, value) => {
-            if (value instanceof NumericValue) {
-                const v = `${NUMERIC_CONTROL_CHAR + "nv" + this.counter++}_` + value.string;
-                this.values.set(`"${v}"`, value.string);
-                return v;
-            }
-            if (typeof value === "bigint") {
-                const s = value.toString();
-                const v = `${NUMERIC_CONTROL_CHAR + "b" + this.counter++}_` + s;
-                this.values.set(`"${v}"`, s);
-                return v;
-            }
-            return value;
-        };
-    }
-    replaceInJson(json) {
-        if (this.stage === 0) {
-            throw new Error("@aws-sdk/core/protocols - JsonReplacer not created yet.");
-        }
-        if (this.stage === 2) {
-            throw new Error("@aws-sdk/core/protocols - JsonReplacer exhausted.");
-        }
-        this.stage = 2;
-        if (this.counter === 0) {
-            return json;
-        }
-        for (const [key, value] of this.values) {
-            json = json.replace(key, value);
-        }
-        return json;
-    }
-}
-
-;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/JsonShapeSerializer.js
-
-
-
-
-class JsonShapeSerializer extends SerdeContextConfig {
-    settings;
-    buffer;
-    rootSchema;
-    constructor(settings) {
-        super();
-        this.settings = settings;
-    }
-    write(schema, value) {
-        this.rootSchema = NormalizedSchema/* NormalizedSchema */.l.of(schema);
-        this.buffer = this._write(this.rootSchema, value);
-    }
-    flush() {
-        if (this.rootSchema?.isStructSchema() || this.rootSchema?.isDocumentSchema()) {
-            const replacer = new JsonReplacer();
-            return replacer.replaceInJson(JSON.stringify(this.buffer, replacer.createReplacer(), 0));
-        }
-        return this.buffer;
-    }
-    _write(schema, value, container) {
-        const isObject = value !== null && typeof value === "object";
-        const ns = NormalizedSchema/* NormalizedSchema */.l.of(schema);
-        if (ns.isListSchema() && Array.isArray(value)) {
-            const listMember = ns.getValueSchema();
-            const out = [];
-            const sparse = !!ns.getMergedTraits().sparse;
-            for (const item of value) {
-                if (sparse || item != null) {
-                    out.push(this._write(listMember, item));
-                }
-            }
-            return out;
-        }
-        else if (ns.isMapSchema() && isObject) {
-            const mapMember = ns.getValueSchema();
-            const out = {};
-            const sparse = !!ns.getMergedTraits().sparse;
-            for (const [_k, _v] of Object.entries(value)) {
-                if (sparse || _v != null) {
-                    out[_k] = this._write(mapMember, _v);
-                }
-            }
-            return out;
-        }
-        else if (ns.isStructSchema() && isObject) {
-            const out = {};
-            for (const [memberName, memberSchema] of ns.structIterator()) {
-                const targetKey = this.settings.jsonName ? memberSchema.getMergedTraits().jsonName ?? memberName : memberName;
-                const serializableValue = this._write(memberSchema, value[memberName], ns);
-                if (serializableValue !== undefined) {
-                    out[targetKey] = serializableValue;
-                }
-            }
-            return out;
-        }
-        if (value === null && container?.isStructSchema()) {
-            return void 0;
-        }
-        if (ns.isBlobSchema() && (value instanceof Uint8Array || typeof value === "string")) {
-            if (ns === this.rootSchema) {
-                return value;
-            }
-            if (!this.serdeContext?.base64Encoder) {
-                throw new Error("Missing base64Encoder in serdeContext");
-            }
-            return this.serdeContext?.base64Encoder(value);
-        }
-        if (ns.isTimestampSchema() && value instanceof Date) {
-            const options = this.settings.timestampFormat;
-            const format = options.useTrait
-                ? ns.getSchema() === SCHEMA.TIMESTAMP_DEFAULT
-                    ? options.default
-                    : ns.getSchema() ?? options.default
-                : options.default;
-            switch (format) {
-                case SCHEMA.TIMESTAMP_DATE_TIME:
-                    return value.toISOString().replace(".000Z", "Z");
-                case SCHEMA.TIMESTAMP_HTTP_DATE:
-                    return (0,date_utils/* dateToUtcString */.JV)(value);
-                case SCHEMA.TIMESTAMP_EPOCH_SECONDS:
-                    return value.getTime() / 1000;
-                default:
-                    console.warn("Missing timestamp format, using epoch seconds", value);
-                    return value.getTime() / 1000;
-            }
-        }
-        if (ns.isNumericSchema() && typeof value === "number") {
-            if (Math.abs(value) === Infinity || isNaN(value)) {
-                return String(value);
-            }
-        }
-        if (ns.isStringSchema()) {
-            if (typeof value === "undefined" && ns.isIdempotencyToken()) {
-                return (0,v4.v4)();
-            }
-            const mediaType = ns.getMergedTraits().mediaType;
-            if (typeof value === "string" && mediaType) {
-                const isJson = mediaType === "application/json" || mediaType.endsWith("+json");
-                if (isJson) {
-                    return LazyJsonString.from(value);
-                }
-            }
-        }
-        return value;
-    }
-}
-
-;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/JsonCodec.js
-
-
-
-class JsonCodec extends SerdeContextConfig {
-    settings;
-    constructor(settings) {
-        super();
-        this.settings = settings;
-    }
-    createSerializer() {
-        const serializer = new JsonShapeSerializer(this.settings);
-        serializer.setSerdeContext(this.serdeContext);
-        return serializer;
-    }
-    createDeserializer() {
-        const deserializer = new JsonShapeDeserializer(this.settings);
-        deserializer.setSerdeContext(this.serdeContext);
-        return deserializer;
-    }
-}
-
-;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/AwsJsonRpcProtocol.js
-
-
-
-
-
-class AwsJsonRpcProtocol extends RpcProtocol {
-    serializer;
-    deserializer;
-    serviceTarget;
-    codec;
-    constructor({ defaultNamespace, serviceTarget }) {
-        super({
-            defaultNamespace,
-        });
-        this.serviceTarget = serviceTarget;
-        this.codec = new JsonCodec({
-            timestampFormat: {
-                useTrait: true,
-                default: SCHEMA.TIMESTAMP_EPOCH_SECONDS,
-            },
-            jsonName: false,
-        });
-        this.serializer = this.codec.createSerializer();
-        this.deserializer = this.codec.createDeserializer();
-    }
-    async serializeRequest(operationSchema, input, context) {
-        const request = await super.serializeRequest(operationSchema, input, context);
-        if (!request.path.endsWith("/")) {
-            request.path += "/";
-        }
-        Object.assign(request.headers, {
-            "content-type": `application/x-amz-json-${this.getJsonRpcVersion()}`,
-            "x-amz-target": `${this.serviceTarget}.${NormalizedSchema/* NormalizedSchema */.l.of(operationSchema).getName()}`,
-        });
-        if ((0,deref/* deref */.L)(operationSchema.input) === "unit" || !request.body) {
-            request.body = "{}";
-        }
-        try {
-            request.headers["content-length"] = String(calculateBodyLength_calculateBodyLength(request.body));
-        }
-        catch (e) { }
-        return request;
-    }
-    getPayloadCodec() {
-        return this.codec;
-    }
-    async handleError(operationSchema, context, response, dataObject, metadata) {
-        const errorIdentifier = (0,parseJsonBody/* loadRestJsonErrorCode */.cJ)(response, dataObject) ?? "Unknown";
-        let namespace = this.options.defaultNamespace;
-        let errorName = errorIdentifier;
-        if (errorIdentifier.includes("#")) {
-            [namespace, errorName] = errorIdentifier.split("#");
-        }
-        const registry = TypeRegistry.for(namespace);
-        let errorSchema;
-        try {
-            errorSchema = registry.getSchema(errorIdentifier);
-        }
-        catch (e) {
-            const baseExceptionSchema = TypeRegistry.for("smithy.ts.sdk.synthetic." + namespace).getBaseException();
-            if (baseExceptionSchema) {
-                const ErrorCtor = baseExceptionSchema.ctor;
-                throw Object.assign(new ErrorCtor(errorName), dataObject);
-            }
-            throw new Error(errorName);
-        }
-        const ns = NormalizedSchema/* NormalizedSchema */.l.of(errorSchema);
-        const message = dataObject.message ?? dataObject.Message ?? "Unknown";
-        const exception = new errorSchema.ctor(message);
-        await this.deserializeHttpMessage(errorSchema, context, response, dataObject);
-        const output = {};
-        for (const [name, member] of ns.structIterator()) {
-            const target = member.getMergedTraits().jsonName ?? name;
-            output[name] = this.codec.createDeserializer().readObject(member, dataObject[target]);
-        }
-        Object.assign(exception, {
-            $metadata: metadata,
-            $response: response,
-            $fault: ns.getMergedTraits().error,
-            message,
-            ...output,
-        });
-        throw exception;
-    }
-}
-
-;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/AwsJson1_0Protocol.js
-
-class AwsJson1_0Protocol extends AwsJsonRpcProtocol {
-    constructor({ defaultNamespace, serviceTarget }) {
-        super({
-            defaultNamespace,
-            serviceTarget,
-        });
-    }
-    getShapeId() {
-        return "aws.protocols#awsJson1_0";
-    }
-    getJsonRpcVersion() {
-        return "1.0";
-    }
-    getDefaultContentType() {
-        return "application/x-amz-json-1.0";
-    }
-}
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/NoOpLogger.js
-var NoOpLogger = __webpack_require__(5424);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/url-parser/dist-es/index.js + 1 modules
-var url_parser_dist_es = __webpack_require__(4291);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-base64/dist-es/toBase64.js
-var toBase64 = __webpack_require__(4272);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-utf8/dist-es/fromUtf8.js
-var fromUtf8 = __webpack_require__(3661);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-utf8/dist-es/toUtf8.js
-var toUtf8 = __webpack_require__(4024);
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/util-endpoints/dist-es/index.js + 15 modules
-var util_endpoints_dist_es = __webpack_require__(1881);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-endpoints/dist-es/cache/EndpointCache.js
-var EndpointCache = __webpack_require__(243);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-endpoints/dist-es/resolveEndpoint.js + 25 modules
-var resolveEndpoint = __webpack_require__(9196);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-endpoints/dist-es/utils/customEndpointFunctions.js
-var customEndpointFunctions = __webpack_require__(7506);
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/endpoint/ruleset.js
-const w = "required", x = "fn", y = "argv", z = "ref", A = "properties", B = "headers";
-const a = true, b = false, c = "isSet", d = "booleanEquals", e = "error", f = "endpoint", g = "tree", h = "PartitionResult", i = { [w]: true, "default": false, "type": "boolean" }, j = { [w]: false, "type": "string" }, k = { [z]: "Endpoint" }, l = { [x]: d, [y]: [{ [z]: "UseFIPS" }, true] }, m = { [z]: "UseFIPS" }, n = { [x]: d, [y]: [{ [z]: "UseDualStack" }, true] }, o = {}, p = { [x]: "stringEquals", [y]: [{ [x]: "getAttr", [y]: [{ [z]: h }, "name"] }, "aws-us-gov"] }, q = { [x]: d, [y]: [{ [z]: "UseDualStack" }, false] }, r = { "url": "https://monitoring.{Region}.{PartitionResult#dnsSuffix}", [A]: {}, [B]: {} }, s = { "url": "https://monitoring.{Region}.{PartitionResult#dualStackDnsSuffix}", [A]: {}, [B]: {} }, t = { [x]: "getAttr", [y]: [{ [z]: h }, "supportsFIPS"] }, u = { [x]: d, [y]: [true, { [x]: "getAttr", [y]: [{ [z]: h }, "supportsDualStack"] }] }, v = [{ [z]: "Region" }];
-const _data = { version: "1.0", parameters: { UseDualStack: i, UseFIPS: i, Endpoint: j, Region: j }, rules: [{ conditions: [{ [x]: c, [y]: [k] }], rules: [{ conditions: [l], error: "Invalid Configuration: FIPS and custom endpoint are not supported", type: e }, { rules: [{ conditions: [n], error: "Invalid Configuration: Dualstack and custom endpoint are not supported", type: e }, { endpoint: { url: k, [A]: o, [B]: o }, type: f }], type: g }], type: g }, { rules: [{ conditions: [{ [x]: c, [y]: v }], rules: [{ conditions: [{ [x]: "aws.partition", [y]: v, assign: h }], rules: [{ conditions: [p, l, q], endpoint: r, type: f }, { conditions: [p, l, n], endpoint: s, type: f }, { conditions: [l, n], rules: [{ conditions: [{ [x]: d, [y]: [a, t] }, u], rules: [{ endpoint: { url: "https://monitoring-fips.{Region}.{PartitionResult#dualStackDnsSuffix}", [A]: o, [B]: o }, type: f }], type: g }, { error: "FIPS and DualStack are enabled, but this partition does not support one or both", type: e }], type: g }, { conditions: [l, q], rules: [{ conditions: [{ [x]: d, [y]: [t, a] }], rules: [{ endpoint: { url: "https://monitoring-fips.{Region}.{PartitionResult#dnsSuffix}", [A]: o, [B]: o }, type: f }], type: g }, { error: "FIPS is enabled but this partition does not support FIPS", type: e }], type: g }, { conditions: [{ [x]: d, [y]: [m, b] }, n], rules: [{ conditions: [u], rules: [{ endpoint: s, type: f }], type: g }, { error: "DualStack is enabled but this partition does not support DualStack", type: e }], type: g }, { endpoint: r, type: f }], type: g }], type: g }, { error: "Invalid Configuration: Missing Region", type: e }], type: g }] };
-const ruleSet = _data;
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/endpoint/endpointResolver.js
-
-
-
-const cache = new EndpointCache/* EndpointCache */.k({
-    size: 50,
-    params: ["Endpoint", "Region", "UseDualStack", "UseFIPS"],
-});
-const defaultEndpointResolver = (endpointParams, context = {}) => {
-    return cache.get(endpointParams, () => (0,resolveEndpoint/* resolveEndpoint */.s)(ruleSet, {
-        endpointParams: endpointParams,
-        logger: context.logger,
-    }));
-};
-customEndpointFunctions/* customEndpointFunctions */.m.aws = util_endpoints_dist_es/* awsEndpointFunctions */.UF;
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/runtimeConfig.shared.js
-
-
-
-
-
-
-
-
-const getRuntimeConfig = (config) => {
-    return {
-        apiVersion: "2010-08-01",
-        base64Decoder: config?.base64Decoder ?? fromBase64/* fromBase64 */.E,
-        base64Encoder: config?.base64Encoder ?? toBase64/* toBase64 */.n,
-        disableHostPrefix: config?.disableHostPrefix ?? false,
-        endpointProvider: config?.endpointProvider ?? defaultEndpointResolver,
-        extensions: config?.extensions ?? [],
-        httpAuthSchemeProvider: config?.httpAuthSchemeProvider ?? defaultCloudWatchHttpAuthSchemeProvider,
-        httpAuthSchemes: config?.httpAuthSchemes ?? [
-            {
-                schemeId: "aws.auth#sigv4",
-                identityProvider: (ipc) => ipc.getIdentityProvider("aws.auth#sigv4"),
-                signer: new AwsSdkSigV4Signer/* AwsSdkSigV4Signer */.f2(),
-            },
-        ],
-        logger: config?.logger ?? new NoOpLogger/* NoOpLogger */.N(),
-        protocol: config?.protocol ?? AwsJson1_0Protocol,
-        protocolSettings: config?.protocolSettings ?? {
-            defaultNamespace: "com.amazonaws.cloudwatch",
-            xmlNamespace: "http://monitoring.amazonaws.com/doc/2010-08-01/",
-            version: "2010-08-01",
-            serviceTarget: "GraniteServiceVersion20100801",
-            awsQueryCompatible: true,
-        },
-        serviceId: config?.serviceId ?? "CloudWatch",
-        urlParser: config?.urlParser ?? url_parser_dist_es/* parseUrl */.D,
-        utf8Decoder: config?.utf8Decoder ?? fromUtf8/* fromUtf8 */.a,
-        utf8Encoder: config?.utf8Encoder ?? toUtf8/* toUtf8 */.P,
-    };
-};
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/runtimeConfig.js
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-const runtimeConfig_getRuntimeConfig = (config) => {
-    (0,dist_es_emitWarningIfUnsupportedVersion/* emitWarningIfUnsupportedVersion */.I)(process.version);
-    const defaultsMode = (0,resolveDefaultsModeConfig/* resolveDefaultsModeConfig */.I)(config);
-    const defaultConfigProvider = () => defaultsMode().then(defaults_mode/* loadConfigsForDefaultMode */.l);
-    const clientSharedValues = getRuntimeConfig(config);
-    (0,emitWarningIfUnsupportedVersion/* emitWarningIfUnsupportedVersion */.I)(process.version);
-    const loaderConfig = {
-        profile: config?.profile,
-        logger: clientSharedValues.logger,
-    };
-    return {
-        ...clientSharedValues,
-        ...config,
-        runtime: "node",
-        defaultsMode,
-        authSchemePreference: config?.authSchemePreference ?? (0,configLoader/* loadConfig */.Z)(NODE_AUTH_SCHEME_PREFERENCE_OPTIONS/* NODE_AUTH_SCHEME_PREFERENCE_OPTIONS */.$, loaderConfig),
-        bodyLengthChecker: config?.bodyLengthChecker ?? calculateBodyLength/* calculateBodyLength */.n,
-        credentialDefaultProvider: config?.credentialDefaultProvider ?? defaultProvider,
-        defaultUserAgentProvider: config?.defaultUserAgentProvider ?? (0,util_user_agent_node_dist_es/* createDefaultUserAgentProvider */.pf)({ serviceId: clientSharedValues.serviceId, clientVersion: package_namespaceObject.rE }),
-        disableRequestCompression: config?.disableRequestCompression ?? (0,configLoader/* loadConfig */.Z)(NODE_DISABLE_REQUEST_COMPRESSION_CONFIG_OPTIONS, config),
-        maxAttempts: config?.maxAttempts ?? (0,configLoader/* loadConfig */.Z)(configurations/* NODE_MAX_ATTEMPT_CONFIG_OPTIONS */.qs, config),
-        region: config?.region ?? (0,configLoader/* loadConfig */.Z)(regionConfig_config/* NODE_REGION_CONFIG_OPTIONS */.GG, { ...regionConfig_config/* NODE_REGION_CONFIG_FILE_OPTIONS */.zH, ...loaderConfig }),
-        requestHandler: node_http_handler/* NodeHttpHandler */.$.create(config?.requestHandler ?? defaultConfigProvider),
-        requestMinCompressionSizeBytes: config?.requestMinCompressionSizeBytes ?? (0,configLoader/* loadConfig */.Z)(NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_CONFIG_OPTIONS, config),
-        retryMode: config?.retryMode ??
-            (0,configLoader/* loadConfig */.Z)({
-                ...configurations/* NODE_RETRY_MODE_CONFIG_OPTIONS */.kN,
-                default: async () => (await defaultConfigProvider()).retryMode || dist_es_config/* DEFAULT_RETRY_MODE */.L0,
-            }, config),
-        sha256: config?.sha256 ?? hash_node_dist_es/* Hash */.V.bind(null, "sha256"),
-        streamCollector: config?.streamCollector ?? stream_collector/* streamCollector */.k,
-        useDualstackEndpoint: config?.useDualstackEndpoint ?? (0,configLoader/* loadConfig */.Z)(NodeUseDualstackEndpointConfigOptions/* NODE_USE_DUALSTACK_ENDPOINT_CONFIG_OPTIONS */.e$, loaderConfig),
-        useFipsEndpoint: config?.useFipsEndpoint ?? (0,configLoader/* loadConfig */.Z)(NodeUseFipsEndpointConfigOptions/* NODE_USE_FIPS_ENDPOINT_CONFIG_OPTIONS */.Ko, loaderConfig),
-        userAgentAppId: config?.userAgentAppId ?? (0,configLoader/* loadConfig */.Z)(util_user_agent_node_dist_es/* NODE_APP_ID_CONFIG_OPTIONS */.hV, loaderConfig),
-    };
-};
-
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/region-config-resolver/dist-es/index.js + 3 modules
-var region_config_resolver_dist_es = __webpack_require__(3918);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/extensions/httpExtensionConfiguration.js
-var httpExtensionConfiguration = __webpack_require__(4765);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/extensions/defaultExtensionConfiguration.js + 3 modules
-var defaultExtensionConfiguration = __webpack_require__(8382);
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/auth/httpAuthExtensionConfiguration.js
-const getHttpAuthExtensionConfiguration = (runtimeConfig) => {
-    const _httpAuthSchemes = runtimeConfig.httpAuthSchemes;
-    let _httpAuthSchemeProvider = runtimeConfig.httpAuthSchemeProvider;
-    let _credentials = runtimeConfig.credentials;
-    return {
-        setHttpAuthScheme(httpAuthScheme) {
-            const index = _httpAuthSchemes.findIndex((scheme) => scheme.schemeId === httpAuthScheme.schemeId);
-            if (index === -1) {
-                _httpAuthSchemes.push(httpAuthScheme);
-            }
-            else {
-                _httpAuthSchemes.splice(index, 1, httpAuthScheme);
-            }
-        },
-        httpAuthSchemes() {
-            return _httpAuthSchemes;
-        },
-        setHttpAuthSchemeProvider(httpAuthSchemeProvider) {
-            _httpAuthSchemeProvider = httpAuthSchemeProvider;
-        },
-        httpAuthSchemeProvider() {
-            return _httpAuthSchemeProvider;
-        },
-        setCredentials(credentials) {
-            _credentials = credentials;
-        },
-        credentials() {
-            return _credentials;
-        },
-    };
-};
-const resolveHttpAuthRuntimeConfig = (config) => {
-    return {
-        httpAuthSchemes: config.httpAuthSchemes(),
-        httpAuthSchemeProvider: config.httpAuthSchemeProvider(),
-        credentials: config.credentials(),
-    };
-};
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/runtimeExtensions.js
-
-
-
-
-const resolveRuntimeExtensions = (runtimeConfig, extensions) => {
-    const extensionConfiguration = Object.assign((0,region_config_resolver_dist_es/* getAwsRegionExtensionConfiguration */.Rq)(runtimeConfig), (0,defaultExtensionConfiguration/* getDefaultExtensionConfiguration */.xA)(runtimeConfig), (0,httpExtensionConfiguration/* getHttpHandlerExtensionConfiguration */.e)(runtimeConfig), getHttpAuthExtensionConfiguration(runtimeConfig));
-    extensions.forEach((extension) => extension.configure(extensionConfiguration));
-    return Object.assign(runtimeConfig, (0,region_config_resolver_dist_es/* resolveAwsRegionExtensionConfiguration */.$3)(extensionConfiguration), (0,defaultExtensionConfiguration/* resolveDefaultRuntimeConfig */.uv)(extensionConfiguration), (0,httpExtensionConfiguration/* resolveHttpHandlerRuntimeConfig */.j)(extensionConfiguration), resolveHttpAuthRuntimeConfig(extensionConfiguration));
-};
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/CloudWatchClient.js
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-class CloudWatchClient extends client/* Client */.K {
-    config;
-    constructor(...[configuration]) {
-        const _config_0 = runtimeConfig_getRuntimeConfig(configuration || {});
-        super(_config_0);
-        this.initConfig = _config_0;
-        const _config_1 = resolveClientEndpointParameters(_config_0);
-        const _config_2 = (0,middleware_user_agent_dist_es/* resolveUserAgentConfig */.Dc)(_config_1);
-        const _config_3 = (0,configurations/* resolveRetryConfig */.$z)(_config_2);
-        const _config_4 = (0,resolveRegionConfig/* resolveRegionConfig */.T)(_config_3);
-        const _config_5 = (0,dist_es/* resolveHostHeaderConfig */.OV)(_config_4);
-        const _config_6 = (0,resolveEndpointConfig/* resolveEndpointConfig */.C)(_config_5);
-        const _config_7 = resolveHttpAuthSchemeConfig(_config_6);
-        const _config_8 = resolveCompressionConfig(_config_7);
-        const _config_9 = resolveRuntimeExtensions(_config_8, configuration?.extensions || []);
-        this.config = _config_9;
-        this.middlewareStack.use(getSchemaSerdePlugin(this.config));
-        this.middlewareStack.use((0,middleware_user_agent_dist_es/* getUserAgentPlugin */.sM)(this.config));
-        this.middlewareStack.use((0,retryMiddleware/* getRetryPlugin */.ey)(this.config));
-        this.middlewareStack.use((0,middleware_content_length_dist_es/* getContentLengthPlugin */.vK)(this.config));
-        this.middlewareStack.use((0,dist_es/* getHostHeaderPlugin */.TC)(this.config));
-        this.middlewareStack.use((0,middleware_logger_dist_es/* getLoggerPlugin */.Y7)(this.config));
-        this.middlewareStack.use((0,middleware_recursion_detection_dist_es/* getRecursionDetectionPlugin */.n4)(this.config));
-        this.middlewareStack.use((0,getHttpAuthSchemeEndpointRuleSetPlugin/* getHttpAuthSchemeEndpointRuleSetPlugin */.w)(this.config, {
-            httpAuthSchemeParametersProvider: defaultCloudWatchHttpAuthSchemeParametersProvider,
-            identityProviderConfigProvider: async (config) => new DefaultIdentityProviderConfig/* DefaultIdentityProviderConfig */.h({
-                "aws.auth#sigv4": config.credentials,
-            }),
-        }));
-        this.middlewareStack.use((0,getHttpSigningMiddleware/* getHttpSigningPlugin */.l)(this.config));
-    }
-    destroy() {
-        super.destroy();
-    }
-}
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/create-aggregated-client.js
-var create_aggregated_client = __webpack_require__(7634);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/middleware-endpoint/dist-es/getEndpointPlugin.js + 4 modules
-var getEndpointPlugin = __webpack_require__(5809);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/command.js + 1 modules
-var command = __webpack_require__(4244);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/exceptions.js
-var exceptions = __webpack_require__(7842);
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/models/CloudWatchServiceException.js
-
-
-class CloudWatchServiceException extends exceptions/* ServiceException */.T {
-    constructor(options) {
-        super(options);
-        Object.setPrototypeOf(this, CloudWatchServiceException.prototype);
-    }
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/models/errors.js
-
-class ConcurrentModificationException extends CloudWatchServiceException {
-    name = "ConcurrentModificationException";
-    $fault = "client";
-    Message;
-    constructor(opts) {
-        super({
-            name: "ConcurrentModificationException",
-            $fault: "client",
-            ...opts,
-        });
-        Object.setPrototypeOf(this, ConcurrentModificationException.prototype);
-        this.Message = opts.Message;
-    }
-}
-class ConflictException extends CloudWatchServiceException {
-    name = "ConflictException";
-    $fault = "client";
-    Message;
-    constructor(opts) {
-        super({
-            name: "ConflictException",
-            $fault: "client",
-            ...opts,
-        });
-        Object.setPrototypeOf(this, ConflictException.prototype);
-        this.Message = opts.Message;
-    }
-}
-class DashboardInvalidInputError extends CloudWatchServiceException {
-    name = "DashboardInvalidInputError";
-    $fault = "client";
-    dashboardValidationMessages;
-    constructor(opts) {
-        super({
-            name: "DashboardInvalidInputError",
-            $fault: "client",
-            ...opts,
-        });
-        Object.setPrototypeOf(this, DashboardInvalidInputError.prototype);
-        this.dashboardValidationMessages = opts.dashboardValidationMessages;
-    }
-}
-class DashboardNotFoundError extends CloudWatchServiceException {
-    name = "DashboardNotFoundError";
-    $fault = "client";
-    constructor(opts) {
-        super({
-            name: "DashboardNotFoundError",
-            $fault: "client",
-            ...opts,
-        });
-        Object.setPrototypeOf(this, DashboardNotFoundError.prototype);
-    }
-}
-class ResourceNotFound extends CloudWatchServiceException {
-    name = "ResourceNotFound";
-    $fault = "client";
-    constructor(opts) {
-        super({
-            name: "ResourceNotFound",
-            $fault: "client",
-            ...opts,
-        });
-        Object.setPrototypeOf(this, ResourceNotFound.prototype);
-    }
-}
-class InternalServiceFault extends CloudWatchServiceException {
-    name = "InternalServiceFault";
-    $fault = "server";
-    Message;
-    constructor(opts) {
-        super({
-            name: "InternalServiceFault",
-            $fault: "server",
-            ...opts,
-        });
-        Object.setPrototypeOf(this, InternalServiceFault.prototype);
-        this.Message = opts.Message;
-    }
-}
-class InvalidParameterCombinationException extends CloudWatchServiceException {
-    name = "InvalidParameterCombinationException";
-    $fault = "client";
-    constructor(opts) {
-        super({
-            name: "InvalidParameterCombinationException",
-            $fault: "client",
-            ...opts,
-        });
-        Object.setPrototypeOf(this, InvalidParameterCombinationException.prototype);
-    }
-}
-class InvalidParameterValueException extends CloudWatchServiceException {
-    name = "InvalidParameterValueException";
-    $fault = "client";
-    constructor(opts) {
-        super({
-            name: "InvalidParameterValueException",
-            $fault: "client",
-            ...opts,
-        });
-        Object.setPrototypeOf(this, InvalidParameterValueException.prototype);
-    }
-}
-class MissingRequiredParameterException extends CloudWatchServiceException {
-    name = "MissingRequiredParameterException";
-    $fault = "client";
-    constructor(opts) {
-        super({
-            name: "MissingRequiredParameterException",
-            $fault: "client",
-            ...opts,
-        });
-        Object.setPrototypeOf(this, MissingRequiredParameterException.prototype);
-    }
-}
-class ResourceNotFoundException extends CloudWatchServiceException {
-    name = "ResourceNotFoundException";
-    $fault = "client";
-    ResourceType;
-    ResourceId;
-    Message;
-    constructor(opts) {
-        super({
-            name: "ResourceNotFoundException",
-            $fault: "client",
-            ...opts,
-        });
-        Object.setPrototypeOf(this, ResourceNotFoundException.prototype);
-        this.ResourceType = opts.ResourceType;
-        this.ResourceId = opts.ResourceId;
-        this.Message = opts.Message;
-    }
-}
-class InvalidNextToken extends CloudWatchServiceException {
-    name = "InvalidNextToken";
-    $fault = "client";
-    constructor(opts) {
-        super({
-            name: "InvalidNextToken",
-            $fault: "client",
-            ...opts,
-        });
-        Object.setPrototypeOf(this, InvalidNextToken.prototype);
-    }
-}
-class LimitExceededException extends CloudWatchServiceException {
-    name = "LimitExceededException";
-    $fault = "client";
-    Message;
-    constructor(opts) {
-        super({
-            name: "LimitExceededException",
-            $fault: "client",
-            ...opts,
-        });
-        Object.setPrototypeOf(this, LimitExceededException.prototype);
-        this.Message = opts.Message;
-    }
-}
-class LimitExceededFault extends CloudWatchServiceException {
-    name = "LimitExceededFault";
-    $fault = "client";
-    constructor(opts) {
-        super({
-            name: "LimitExceededFault",
-            $fault: "client",
-            ...opts,
-        });
-        Object.setPrototypeOf(this, LimitExceededFault.prototype);
-    }
-}
-class InvalidFormatFault extends CloudWatchServiceException {
-    name = "InvalidFormatFault";
-    $fault = "client";
-    constructor(opts) {
-        super({
-            name: "InvalidFormatFault",
-            $fault: "client",
-            ...opts,
-        });
-        Object.setPrototypeOf(this, InvalidFormatFault.prototype);
-    }
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/schemas/schemas_0.js
-const _A = "Average";
-const _AA = "AlarmActions";
-const _AAV = "ApproximateAggregateValue";
-const _AAl = "AlarmArn";
-const _AC = "AlarmContributor";
-const _ACA = "AlarmContributorAttributes";
-const _ACI = "AlarmContributorId";
-const _ACUT = "AlarmConfigurationUpdatedTimestamp";
-const _ACl = "AlarmContributors";
-const _AD = "AnomalyDetector";
-const _ADC = "AnomalyDetectorConfiguration";
-const _ADETR = "AnomalyDetectorExcludedTimeRanges";
-const _ADT = "AnomalyDetectorTypes";
-const _ADl = "AlarmDescription";
-const _ADn = "AnomalyDetectors";
-const _AE = "ActionsEnabled";
-const _AHI = "AlarmHistoryItem";
-const _AHIl = "AlarmHistoryItems";
-const _AI = "AccountId";
-const _AN = "AlarmName";
-const _ANP = "AlarmNamePrefix";
-const _ANl = "AlarmNames";
-const _AOTL = "ApplyOnTransformedLogs";
-const _AP = "ActionPrefix";
-const _AR = "AlarmRule";
-const _AS = "ActionsSuppressor";
-const _ASB = "ActionsSuppressedBy";
-const _ASEP = "ActionsSuppressorExtensionPeriod";
-const _ASR = "ActionsSuppressedReason";
-const _ASWP = "ActionsSuppressorWaitPeriod";
-const _ASd = "AdditionalStatistics";
-const _ASg = "AggregationStatistic";
-const _AT = "AlarmType";
-const _ATl = "AlarmTypes";
-const _AUC = "ApproximateUniqueCount";
-const _AV = "AggregateValue";
-const _AVp = "ApproximateValue";
-const _Ar = "Arn";
-const _At = "Attributes";
-const _BF = "BatchFailures";
-const _C = "Configuration";
-const _CA = "ContributorAttributes";
-const _CAo = "CompositeAlarm";
-const _CAom = "CompositeAlarms";
-const _CD = "CreationDate";
-const _CE = "ConflictException";
-const _CI = "ContributorId";
-const _CME = "ConcurrentModificationException";
-const _CO = "ComparisonOperator";
-const _COAN = "ChildrenOfAlarmName";
-const _Co = "Contributors";
-const _Cod = "Code";
-const _Cou = "Counts";
-const _D = "Dimensions";
-const _DA = "DashboardArn";
-const _DAA = "DisableAlarmActions";
-const _DAAI = "DisableAlarmActionsInput";
-const _DAC = "DescribeAlarmContributors";
-const _DACI = "DescribeAlarmContributorsInput";
-const _DACO = "DescribeAlarmContributorsOutput";
-const _DAD = "DeleteAnomalyDetector";
-const _DADI = "DeleteAnomalyDetectorInput";
-const _DADIe = "DescribeAnomalyDetectorsInput";
-const _DADO = "DeleteAnomalyDetectorOutput";
-const _DADOe = "DescribeAnomalyDetectorsOutput";
-const _DADe = "DescribeAnomalyDetectors";
-const _DAFM = "DescribeAlarmsForMetric";
-const _DAFMI = "DescribeAlarmsForMetricInput";
-const _DAFMO = "DescribeAlarmsForMetricOutput";
-const _DAH = "DescribeAlarmHistory";
-const _DAHI = "DescribeAlarmHistoryInput";
-const _DAHO = "DescribeAlarmHistoryOutput";
-const _DAI = "DeleteAlarmsInput";
-const _DAIe = "DescribeAlarmsInput";
-const _DAO = "DescribeAlarmsOutput";
-const _DAe = "DeleteAlarms";
-const _DAes = "DescribeAlarms";
-const _DB = "DashboardBody";
-const _DD = "DeleteDashboards";
-const _DDI = "DeleteDashboardsInput";
-const _DDO = "DeleteDashboardsOutput";
-const _DE = "DashboardEntry";
-const _DEa = "DashboardEntries";
-const _DF = "DimensionFilter";
-const _DFi = "DimensionFilters";
-const _DIIE = "DashboardInvalidInputError";
-const _DIR = "DeleteInsightRules";
-const _DIRI = "DeleteInsightRulesInput";
-const _DIRIe = "DescribeInsightRulesInput";
-const _DIRIi = "DisableInsightRulesInput";
-const _DIRO = "DeleteInsightRulesOutput";
-const _DIROe = "DescribeInsightRulesOutput";
-const _DIROi = "DisableInsightRulesOutput";
-const _DIRe = "DescribeInsightRules";
-const _DIRi = "DisableInsightRules";
-const _DMS = "DeleteMetricStream";
-const _DMSI = "DeleteMetricStreamInput";
-const _DMSO = "DeleteMetricStreamOutput";
-const _DN = "DashboardName";
-const _DNFE = "DashboardNotFoundError";
-const _DNP = "DashboardNamePrefix";
-const _DNa = "DashboardNames";
-const _DP = "DataPath";
-const _DTA = "DatapointsToAlarm";
-const _DVM = "DashboardValidationMessage";
-const _DVMa = "DashboardValidationMessages";
-const _Da = "Datapoint";
-const _Dat = "Datapoints";
-const _De = "Definition";
-const _Di = "Dimension";
-const _E = "Entity";
-const _EAA = "EnableAlarmActions";
-const _EAAI = "EnableAlarmActionsInput";
-const _ED = "EndDate";
-const _EF = "ExcludeFilters";
-const _EIR = "EnableInsightRules";
-const _EIRI = "EnableInsightRulesInput";
-const _EIRO = "EnableInsightRulesOutput";
-const _ELSCP = "EvaluateLowSampleCountPercentile";
-const _EMD = "EntityMetricData";
-const _EMDL = "EntityMetricDataList";
-const _EP = "EvaluationPeriods";
-const _ES = "ExtendedStatistics";
-const _ESv = "EvaluationState";
-const _ESx = "ExtendedStatistic";
-const _ET = "EndTime";
-const _ETR = "ExcludedTimeRanges";
-const _ETx = "ExceptionType";
-const _En = "Entries";
-const _Ex = "Expression";
-const _F = "Failures";
-const _FA = "FirehoseArn";
-const _FC = "FailureCode";
-const _FD = "FailureDescription";
-const _FR = "FailureResource";
-const _GD = "GetDashboard";
-const _GDI = "GetDashboardInput";
-const _GDO = "GetDashboardOutput";
-const _GIRR = "GetInsightRuleReport";
-const _GIRRI = "GetInsightRuleReportInput";
-const _GIRRO = "GetInsightRuleReportOutput";
-const _GMD = "GetMetricData";
-const _GMDI = "GetMetricDataInput";
-const _GMDO = "GetMetricDataOutput";
-const _GMS = "GetMetricStatistics";
-const _GMSI = "GetMetricStatisticsInput";
-const _GMSIe = "GetMetricStreamInput";
-const _GMSO = "GetMetricStatisticsOutput";
-const _GMSOe = "GetMetricStreamOutput";
-const _GMSe = "GetMetricStream";
-const _GMWI = "GetMetricWidgetImage";
-const _GMWII = "GetMetricWidgetImageInput";
-const _GMWIO = "GetMetricWidgetImageOutput";
-const _HD = "HistoryData";
-const _HIT = "HistoryItemType";
-const _HS = "HistorySummary";
-const _I = "Id";
-const _IDA = "InsufficientDataActions";
-const _IF = "IncludeFilters";
-const _IFF = "InvalidFormatFault";
-const _ILA = "IncludeLinkedAccounts";
-const _ILAM = "IncludeLinkedAccountsMetrics";
-const _IM = "IncludeMetrics";
-const _INT = "InvalidNextToken";
-const _IPCE = "InvalidParameterCombinationException";
-const _IPVE = "InvalidParameterValueException";
-const _IR = "InsightRules";
-const _IRC = "InsightRuleContributor";
-const _IRCD = "InsightRuleContributorDatapoint";
-const _IRCDn = "InsightRuleContributorDatapoints";
-const _IRCn = "InsightRuleContributors";
-const _IRMD = "InsightRuleMetricDatapoint";
-const _IRMDn = "InsightRuleMetricDatapoints";
-const _IRn = "InsightRule";
-const _ISF = "InternalServiceFault";
-const _K = "Keys";
-const _KA = "KeyAttributes";
-const _KL = "KeyLabels";
-const _Ke = "Key";
-const _L = "Label";
-const _LD = "ListDashboards";
-const _LDI = "ListDashboardsInput";
-const _LDO = "ListDashboardsOutput";
-const _LEE = "LimitExceededException";
-const _LEF = "LimitExceededFault";
-const _LM = "LastModified";
-const _LMI = "ListMetricsInput";
-const _LMIR = "ListManagedInsightRules";
-const _LMIRI = "ListManagedInsightRulesInput";
-const _LMIRO = "ListManagedInsightRulesOutput";
-const _LMO = "ListMetricsOutput";
-const _LMS = "ListMetricStreams";
-const _LMSI = "ListMetricStreamsInput";
-const _LMSO = "ListMetricStreamsOutput";
-const _LMi = "ListMetrics";
-const _LO = "LabelOptions";
-const _LTFR = "ListTagsForResource";
-const _LTFRI = "ListTagsForResourceInput";
-const _LTFRO = "ListTagsForResourceOutput";
-const _LUD = "LastUpdateDate";
-const _M = "Message";
-const _MA = "MetricAlarms";
-const _MAe = "MetricAlarm";
-const _MC = "MetricCharacteristics";
-const _MCC = "MaxContributorCount";
-const _MCV = "MaxContributorValue";
-const _MD = "MetricData";
-const _MDQ = "MetricDataQueries";
-const _MDQe = "MetricDataQuery";
-const _MDR = "MetricDataResults";
-const _MDRM = "MetricDataResultMessages";
-const _MDRe = "MetricDataResult";
-const _MDa = "MaxDatapoints";
-const _MDe = "MetricDatapoints";
-const _MDes = "MessageData";
-const _MDet = "MetricDatum";
-const _MMAD = "MetricMathAnomalyDetector";
-const _MN = "MetricName";
-const _MNe = "MetricNames";
-const _MR = "MaxRecords";
-const _MRD = "ManagedRuleDescription";
-const _MRDa = "ManagedRuleDescriptions";
-const _MRPE = "MissingRequiredParameterException";
-const _MRS = "ManagedRuleState";
-const _MRa = "MaxResults";
-const _MRan = "ManagedRule";
-const _MRana = "ManagedRules";
-const _MS = "MetricStat";
-const _MSE = "MetricStreamEntry";
-const _MSEe = "MetricStreamEntries";
-const _MSF = "MetricStreamFilter";
-const _MSFe = "MetricStreamFilters";
-const _MSSC = "MetricStreamStatisticsConfiguration";
-const _MSSCe = "MetricStreamStatisticsConfigurations";
-const _MSSIM = "MetricStreamStatisticsIncludeMetrics";
-const _MSSM = "MetricStreamStatisticsMetric";
-const _MT = "MetricTimezone";
-const _MW = "MetricWidget";
-const _MWI = "MetricWidgetImage";
-const _Ma = "Maximum";
-const _Me = "Metrics";
-const _Mes = "Messages";
-const _Met = "Metric";
-const _Mi = "Minimum";
-const _N = "Namespace";
-const _NT = "NextToken";
-const _Na = "Name";
-const _Nam = "Names";
-const _OA = "OwningAccount";
-const _OAw = "OwningAccounts";
-const _OB = "OrderBy";
-const _OF = "OutputFormat";
-const _OKA = "OKActions";
-const _P = "Period";
-const _PAD = "PutAnomalyDetector";
-const _PADI = "PutAnomalyDetectorInput";
-const _PADO = "PutAnomalyDetectorOutput";
-const _PCA = "PutCompositeAlarm";
-const _PCAI = "PutCompositeAlarmInput";
-const _PD = "PutDashboard";
-const _PDI = "PutDashboardInput";
-const _PDO = "PutDashboardOutput";
-const _PF = "PartialFailure";
-const _PIR = "PutInsightRule";
-const _PIRI = "PutInsightRuleInput";
-const _PIRO = "PutInsightRuleOutput";
-const _PMA = "PutMetricAlarm";
-const _PMAI = "PutMetricAlarmInput";
-const _PMD = "PutMetricData";
-const _PMDI = "PutMetricDataInput";
-const _PMIR = "PutManagedInsightRules";
-const _PMIRI = "PutManagedInsightRulesInput";
-const _PMIRO = "PutManagedInsightRulesOutput";
-const _PMS = "PutMetricStream";
-const _PMSI = "PutMetricStreamInput";
-const _PMSO = "PutMetricStreamOutput";
-const _POAN = "ParentsOfAlarmName";
-const _PS = "PeriodicSpikes";
-const _R = "Range";
-const _RA = "RoleArn";
-const _RARN = "ResourceARN";
-const _RAe = "RecentlyActive";
-const _RD = "ReturnData";
-const _RDu = "RuleDefinition";
-const _RI = "ResourceId";
-const _RN = "RuleNames";
-const _RNF = "ResourceNotFound";
-const _RNFE = "ResourceNotFoundException";
-const _RNu = "RuleName";
-const _RS = "RuleState";
-const _RT = "ResourceType";
-const _S = "Stat";
-const _SAS = "SetAlarmState";
-const _SASI = "SetAlarmStateInput";
-const _SB = "ScanBy";
-const _SC = "SampleCount";
-const _SCt = "StatisticsConfigurations";
-const _SCta = "StatusCode";
-const _SD = "StartDate";
-const _SEV = "StrictEntityValidation";
-const _SMAD = "SingleMetricAnomalyDetector";
-const _SMS = "StartMetricStreams";
-const _SMSI = "StartMetricStreamsInput";
-const _SMSIt = "StopMetricStreamsInput";
-const _SMSO = "StartMetricStreamsOutput";
-const _SMSOt = "StopMetricStreamsOutput";
-const _SMSt = "StopMetricStreams";
-const _SR = "StateReason";
-const _SRD = "StateReasonData";
-const _SRt = "StorageResolution";
-const _SS = "StatisticSet";
-const _ST = "StartTime";
-const _STT = "StateTransitionedTimestamp";
-const _SUT = "StateUpdatedTimestamp";
-const _SV = "StateValue";
-const _SVt = "StatisticValues";
-const _Sc = "Schema";
-const _Si = "Size";
-const _St = "Statistic";
-const _Sta = "Statistics";
-const _Stat = "State";
-const _Su = "Sum";
-const _T = "Timestamp";
-const _TK = "TagKeys";
-const _TL = "TagList";
-const _TMD = "TreatMissingData";
-const _TMI = "ThresholdMetricId";
-const _TN = "TemplateName";
-const _TR = "TagResource";
-const _TRI = "TagResourceInput";
-const _TRO = "TagResourceOutput";
-const _Ta = "Tags";
-const _Tag = "Tag";
-const _Th = "Threshold";
-const _Ti = "Timezone";
-const _Tim = "Timestamps";
-const _U = "Unit";
-const _UC = "UniqueContributors";
-const _UR = "UntagResource";
-const _URI = "UntagResourceInput";
-const _URO = "UntagResourceOutput";
-const _V = "Value";
-const _Va = "Values";
-const _aQE = "awsQueryError";
-const _c = "client";
-const _dVM = "dashboardValidationMessages";
-const _e = "error";
-const _hE = "httpError";
-const _m = "message";
-const _s = "server";
-const _sm = "smithy.ts.sdk.synthetic.com.amazonaws.cloudwatch";
-const n0 = "com.amazonaws.cloudwatch";
-
-
-
-var AlarmContributor$ = [3, n0, _AC,
-    0,
-    [_CI, _CA, _SR, _STT],
-    [0, 128 | 0, 0, 4]
-];
-var AlarmHistoryItem$ = [3, n0, _AHI,
-    0,
-    [_AN, _ACI, _AT, _T, _HIT, _HS, _HD, _ACA],
-    [0, 0, 0, 4, 0, 0, 0, 128 | 0]
-];
-var AnomalyDetector$ = [3, n0, _AD,
-    0,
-    [_N, _MN, _D, _S, _C, _SV, _MC, _SMAD, _MMAD],
-    [0, 0, () => Dimensions, 0, () => AnomalyDetectorConfiguration$, 0, () => MetricCharacteristics$, () => SingleMetricAnomalyDetector$, () => MetricMathAnomalyDetector$]
-];
-var AnomalyDetectorConfiguration$ = [3, n0, _ADC,
-    0,
-    [_ETR, _MT],
-    [() => AnomalyDetectorExcludedTimeRanges, 0]
-];
-var CompositeAlarm$ = [3, n0, _CAo,
-    0,
-    [_AE, _AA, _AAl, _ACUT, _ADl, _AN, _AR, _IDA, _OKA, _SR, _SRD, _SUT, _SV, _STT, _ASB, _ASR, _AS, _ASWP, _ASEP],
-    [2, 64 | 0, 0, 4, 0, 0, 0, 64 | 0, 64 | 0, 0, 0, 4, 0, 4, 0, 0, 0, 1, 1]
-];
-var ConcurrentModificationException$ = [-3, n0, _CME,
-    { [_aQE]: [`ConcurrentModificationException`, 429], [_e]: _c, [_hE]: 429 },
-    [_M],
-    [0]
-];
-TypeRegistry.for(n0).registerError(ConcurrentModificationException$, ConcurrentModificationException);
-var ConflictException$ = [-3, n0, _CE,
-    { [_e]: _c, [_hE]: 409 },
-    [_M],
-    [0]
-];
-TypeRegistry.for(n0).registerError(ConflictException$, ConflictException);
-var DashboardEntry$ = [3, n0, _DE,
-    0,
-    [_DN, _DA, _LM, _Si],
-    [0, 0, 4, 1]
-];
-var DashboardInvalidInputError$ = [-3, n0, _DIIE,
-    { [_aQE]: [`InvalidParameterInput`, 400], [_e]: _c, [_hE]: 400 },
-    [_m, _dVM],
-    [0, () => DashboardValidationMessages]
-];
-TypeRegistry.for(n0).registerError(DashboardInvalidInputError$, DashboardInvalidInputError);
-var DashboardNotFoundError$ = [-3, n0, _DNFE,
-    { [_aQE]: [`ResourceNotFound`, 404], [_e]: _c, [_hE]: 404 },
-    [_m],
-    [0]
-];
-TypeRegistry.for(n0).registerError(DashboardNotFoundError$, DashboardNotFoundError);
-var DashboardValidationMessage$ = [3, n0, _DVM,
-    0,
-    [_DP, _M],
-    [0, 0]
-];
-var Datapoint$ = [3, n0, _Da,
-    0,
-    [_T, _SC, _A, _Su, _Mi, _Ma, _U, _ES],
-    [4, 1, 1, 1, 1, 1, 0, 128 | 1]
-];
-var DeleteAlarmsInput$ = [3, n0, _DAI,
-    0,
-    [_ANl],
-    [64 | 0]
-];
-var DeleteAnomalyDetectorInput$ = [3, n0, _DADI,
-    0,
-    [_N, _MN, _D, _S, _SMAD, _MMAD],
-    [0, 0, () => Dimensions, 0, () => SingleMetricAnomalyDetector$, () => MetricMathAnomalyDetector$]
-];
-var DeleteAnomalyDetectorOutput$ = [3, n0, _DADO,
-    0,
-    [],
-    []
-];
-var DeleteDashboardsInput$ = [3, n0, _DDI,
-    0,
-    [_DNa],
-    [64 | 0]
-];
-var DeleteDashboardsOutput$ = [3, n0, _DDO,
-    0,
-    [],
-    []
-];
-var DeleteInsightRulesInput$ = [3, n0, _DIRI,
-    0,
-    [_RN],
-    [64 | 0]
-];
-var DeleteInsightRulesOutput$ = [3, n0, _DIRO,
-    0,
-    [_F],
-    [() => BatchFailures]
-];
-var DeleteMetricStreamInput$ = [3, n0, _DMSI,
-    0,
-    [_Na],
-    [0]
-];
-var DeleteMetricStreamOutput$ = [3, n0, _DMSO,
-    0,
-    [],
-    []
-];
-var DescribeAlarmContributorsInput$ = [3, n0, _DACI,
-    0,
-    [_AN, _NT],
-    [0, 0]
-];
-var DescribeAlarmContributorsOutput$ = [3, n0, _DACO,
-    0,
-    [_ACl, _NT],
-    [() => AlarmContributors, 0]
-];
-var DescribeAlarmHistoryInput$ = [3, n0, _DAHI,
-    0,
-    [_AN, _ACI, _ATl, _HIT, _SD, _ED, _MR, _NT, _SB],
-    [0, 0, 64 | 0, 0, 4, 4, 1, 0, 0]
-];
-var DescribeAlarmHistoryOutput$ = [3, n0, _DAHO,
-    0,
-    [_AHIl, _NT],
-    [() => AlarmHistoryItems, 0]
-];
-var DescribeAlarmsForMetricInput$ = [3, n0, _DAFMI,
-    0,
-    [_MN, _N, _St, _ESx, _D, _P, _U],
-    [0, 0, 0, 0, () => Dimensions, 1, 0]
-];
-var DescribeAlarmsForMetricOutput$ = [3, n0, _DAFMO,
-    0,
-    [_MA],
-    [() => MetricAlarms]
-];
-var DescribeAlarmsInput$ = [3, n0, _DAIe,
-    0,
-    [_ANl, _ANP, _ATl, _COAN, _POAN, _SV, _AP, _MR, _NT],
-    [64 | 0, 0, 64 | 0, 0, 0, 0, 0, 1, 0]
-];
-var DescribeAlarmsOutput$ = [3, n0, _DAO,
-    0,
-    [_CAom, _MA, _NT],
-    [() => CompositeAlarms, () => MetricAlarms, 0]
-];
-var DescribeAnomalyDetectorsInput$ = [3, n0, _DADIe,
-    0,
-    [_NT, _MRa, _N, _MN, _D, _ADT],
-    [0, 1, 0, 0, () => Dimensions, 64 | 0]
-];
-var DescribeAnomalyDetectorsOutput$ = [3, n0, _DADOe,
-    0,
-    [_ADn, _NT],
-    [() => AnomalyDetectors, 0]
-];
-var DescribeInsightRulesInput$ = [3, n0, _DIRIe,
-    0,
-    [_NT, _MRa],
-    [0, 1]
-];
-var DescribeInsightRulesOutput$ = [3, n0, _DIROe,
-    0,
-    [_NT, _IR],
-    [0, () => InsightRules]
-];
-var Dimension$ = [3, n0, _Di,
-    0,
-    [_Na, _V],
-    [0, 0]
-];
-var DimensionFilter$ = [3, n0, _DF,
-    0,
-    [_Na, _V],
-    [0, 0]
-];
-var DisableAlarmActionsInput$ = [3, n0, _DAAI,
-    0,
-    [_ANl],
-    [64 | 0]
-];
-var DisableInsightRulesInput$ = [3, n0, _DIRIi,
-    0,
-    [_RN],
-    [64 | 0]
-];
-var DisableInsightRulesOutput$ = [3, n0, _DIROi,
-    0,
-    [_F],
-    [() => BatchFailures]
-];
-var EnableAlarmActionsInput$ = [3, n0, _EAAI,
-    0,
-    [_ANl],
-    [64 | 0]
-];
-var EnableInsightRulesInput$ = [3, n0, _EIRI,
-    0,
-    [_RN],
-    [64 | 0]
-];
-var EnableInsightRulesOutput$ = [3, n0, _EIRO,
-    0,
-    [_F],
-    [() => BatchFailures]
-];
-var Entity$ = [3, n0, _E,
-    0,
-    [_KA, _At],
-    [128 | 0, 128 | 0]
-];
-var EntityMetricData$ = [3, n0, _EMD,
-    0,
-    [_E, _MD],
-    [() => Entity$, () => MetricData]
-];
-var GetDashboardInput$ = [3, n0, _GDI,
-    0,
-    [_DN],
-    [0]
-];
-var GetDashboardOutput$ = [3, n0, _GDO,
-    0,
-    [_DA, _DB, _DN],
-    [0, 0, 0]
-];
-var GetInsightRuleReportInput$ = [3, n0, _GIRRI,
-    0,
-    [_RNu, _ST, _ET, _P, _MCC, _Me, _OB],
-    [0, 4, 4, 1, 1, 64 | 0, 0]
-];
-var GetInsightRuleReportOutput$ = [3, n0, _GIRRO,
-    0,
-    [_KL, _ASg, _AV, _AUC, _Co, _MDe],
-    [64 | 0, 0, 1, 1, () => InsightRuleContributors, () => InsightRuleMetricDatapoints]
-];
-var GetMetricDataInput$ = [3, n0, _GMDI,
-    0,
-    [_MDQ, _ST, _ET, _NT, _SB, _MDa, _LO],
-    [() => MetricDataQueries, 4, 4, 0, 0, 1, () => LabelOptions$]
-];
-var GetMetricDataOutput$ = [3, n0, _GMDO,
-    0,
-    [_MDR, _NT, _Mes],
-    [() => MetricDataResults, 0, () => MetricDataResultMessages]
-];
-var GetMetricStatisticsInput$ = [3, n0, _GMSI,
-    0,
-    [_N, _MN, _D, _ST, _ET, _P, _Sta, _ES, _U],
-    [0, 0, () => Dimensions, 4, 4, 1, 64 | 0, 64 | 0, 0]
-];
-var GetMetricStatisticsOutput$ = [3, n0, _GMSO,
-    0,
-    [_L, _Dat],
-    [0, () => Datapoints]
-];
-var GetMetricStreamInput$ = [3, n0, _GMSIe,
-    0,
-    [_Na],
-    [0]
-];
-var GetMetricStreamOutput$ = [3, n0, _GMSOe,
-    0,
-    [_Ar, _Na, _IF, _EF, _FA, _RA, _Stat, _CD, _LUD, _OF, _SCt, _ILAM],
-    [0, 0, () => MetricStreamFilters, () => MetricStreamFilters, 0, 0, 0, 4, 4, 0, () => MetricStreamStatisticsConfigurations, 2]
-];
-var GetMetricWidgetImageInput$ = [3, n0, _GMWII,
-    0,
-    [_MW, _OF],
-    [0, 0]
-];
-var GetMetricWidgetImageOutput$ = [3, n0, _GMWIO,
-    0,
-    [_MWI],
-    [21]
-];
-var InsightRule$ = [3, n0, _IRn,
-    0,
-    [_Na, _Stat, _Sc, _De, _MRan, _AOTL],
-    [0, 0, 0, 0, 2, 2]
-];
-var InsightRuleContributor$ = [3, n0, _IRC,
-    0,
-    [_K, _AAV, _Dat],
-    [64 | 0, 1, () => InsightRuleContributorDatapoints]
-];
-var InsightRuleContributorDatapoint$ = [3, n0, _IRCD,
-    0,
-    [_T, _AVp],
-    [4, 1]
-];
-var InsightRuleMetricDatapoint$ = [3, n0, _IRMD,
-    0,
-    [_T, _UC, _MCV, _SC, _A, _Su, _Mi, _Ma],
-    [4, 1, 1, 1, 1, 1, 1, 1]
-];
-var InternalServiceFault$ = [-3, n0, _ISF,
-    { [_aQE]: [`InternalServiceError`, 500], [_e]: _s, [_hE]: 500 },
-    [_M],
-    [0]
-];
-TypeRegistry.for(n0).registerError(InternalServiceFault$, InternalServiceFault);
-var InvalidFormatFault$ = [-3, n0, _IFF,
-    { [_aQE]: [`InvalidFormat`, 400], [_e]: _c, [_hE]: 400 },
-    [_m],
-    [0]
-];
-TypeRegistry.for(n0).registerError(InvalidFormatFault$, InvalidFormatFault);
-var InvalidNextToken$ = [-3, n0, _INT,
-    { [_aQE]: [`InvalidNextToken`, 400], [_e]: _c, [_hE]: 400 },
-    [_m],
-    [0]
-];
-TypeRegistry.for(n0).registerError(InvalidNextToken$, InvalidNextToken);
-var InvalidParameterCombinationException$ = [-3, n0, _IPCE,
-    { [_aQE]: [`InvalidParameterCombination`, 400], [_e]: _c, [_hE]: 400 },
-    [_m],
-    [0]
-];
-TypeRegistry.for(n0).registerError(InvalidParameterCombinationException$, InvalidParameterCombinationException);
-var InvalidParameterValueException$ = [-3, n0, _IPVE,
-    { [_aQE]: [`InvalidParameterValue`, 400], [_e]: _c, [_hE]: 400 },
-    [_m],
-    [0]
-];
-TypeRegistry.for(n0).registerError(InvalidParameterValueException$, InvalidParameterValueException);
-var LabelOptions$ = [3, n0, _LO,
-    0,
-    [_Ti],
-    [0]
-];
-var LimitExceededException$ = [-3, n0, _LEE,
-    { [_aQE]: [`LimitExceededException`, 400], [_e]: _c, [_hE]: 400 },
-    [_M],
-    [0]
-];
-TypeRegistry.for(n0).registerError(LimitExceededException$, LimitExceededException);
-var LimitExceededFault$ = [-3, n0, _LEF,
-    { [_aQE]: [`LimitExceeded`, 400], [_e]: _c, [_hE]: 400 },
-    [_m],
-    [0]
-];
-TypeRegistry.for(n0).registerError(LimitExceededFault$, LimitExceededFault);
-var ListDashboardsInput$ = [3, n0, _LDI,
-    0,
-    [_DNP, _NT],
-    [0, 0]
-];
-var ListDashboardsOutput$ = [3, n0, _LDO,
-    0,
-    [_DEa, _NT],
-    [() => DashboardEntries, 0]
-];
-var ListManagedInsightRulesInput$ = [3, n0, _LMIRI,
-    0,
-    [_RARN, _NT, _MRa],
-    [0, 0, 1]
-];
-var ListManagedInsightRulesOutput$ = [3, n0, _LMIRO,
-    0,
-    [_MRana, _NT],
-    [() => ManagedRuleDescriptions, 0]
-];
-var ListMetricsInput$ = [3, n0, _LMI,
-    0,
-    [_N, _MN, _D, _NT, _RAe, _ILA, _OA],
-    [0, 0, () => DimensionFilters, 0, 0, 2, 0]
-];
-var ListMetricsOutput$ = [3, n0, _LMO,
-    0,
-    [_Me, _NT, _OAw],
-    [() => Metrics, 0, 64 | 0]
-];
-var ListMetricStreamsInput$ = [3, n0, _LMSI,
-    0,
-    [_NT, _MRa],
-    [0, 1]
-];
-var ListMetricStreamsOutput$ = [3, n0, _LMSO,
-    0,
-    [_NT, _En],
-    [0, () => MetricStreamEntries]
-];
-var ListTagsForResourceInput$ = [3, n0, _LTFRI,
-    0,
-    [_RARN],
-    [0]
-];
-var ListTagsForResourceOutput$ = [3, n0, _LTFRO,
-    0,
-    [_Ta],
-    [() => TagList]
-];
-var ManagedRule$ = [3, n0, _MRan,
-    0,
-    [_TN, _RARN, _Ta],
-    [0, 0, () => TagList]
-];
-var ManagedRuleDescription$ = [3, n0, _MRD,
-    0,
-    [_TN, _RARN, _RS],
-    [0, 0, () => ManagedRuleState$]
-];
-var ManagedRuleState$ = [3, n0, _MRS,
-    0,
-    [_RNu, _Stat],
-    [0, 0]
-];
-var MessageData$ = [3, n0, _MDes,
-    0,
-    [_Cod, _V],
-    [0, 0]
-];
-var Metric$ = [3, n0, _Met,
-    0,
-    [_N, _MN, _D],
-    [0, 0, () => Dimensions]
-];
-var MetricAlarm$ = [3, n0, _MAe,
-    0,
-    [_AN, _AAl, _ADl, _ACUT, _AE, _OKA, _AA, _IDA, _SV, _SR, _SRD, _SUT, _MN, _N, _St, _ESx, _D, _P, _U, _EP, _DTA, _Th, _CO, _TMD, _ELSCP, _Me, _TMI, _ESv, _STT],
-    [0, 0, 0, 4, 2, 64 | 0, 64 | 0, 64 | 0, 0, 0, 0, 4, 0, 0, 0, 0, () => Dimensions, 1, 0, 1, 1, 1, 0, 0, 0, () => MetricDataQueries, 0, 0, 4]
-];
-var MetricCharacteristics$ = [3, n0, _MC,
-    0,
-    [_PS],
-    [2]
-];
-var MetricDataQuery$ = [3, n0, _MDQe,
-    0,
-    [_I, _MS, _Ex, _L, _RD, _P, _AI],
-    [0, () => MetricStat$, 0, 0, 2, 1, 0]
-];
-var MetricDataResult$ = [3, n0, _MDRe,
-    0,
-    [_I, _L, _Tim, _Va, _SCta, _Mes],
-    [0, 0, 64 | 4, 64 | 1, 0, () => MetricDataResultMessages]
-];
-var MetricDatum$ = [3, n0, _MDet,
-    0,
-    [_MN, _D, _T, _V, _SVt, _Va, _Cou, _U, _SRt],
-    [0, () => Dimensions, 4, 1, () => StatisticSet$, 64 | 1, 64 | 1, 0, 1]
-];
-var MetricMathAnomalyDetector$ = [3, n0, _MMAD,
-    0,
-    [_MDQ],
-    [() => MetricDataQueries]
-];
-var MetricStat$ = [3, n0, _MS,
-    0,
-    [_Met, _P, _S, _U],
-    [() => Metric$, 1, 0, 0]
-];
-var MetricStreamEntry$ = [3, n0, _MSE,
-    0,
-    [_Ar, _CD, _LUD, _Na, _FA, _Stat, _OF],
-    [0, 4, 4, 0, 0, 0, 0]
-];
-var MetricStreamFilter$ = [3, n0, _MSF,
-    0,
-    [_N, _MNe],
-    [0, 64 | 0]
-];
-var MetricStreamStatisticsConfiguration$ = [3, n0, _MSSC,
-    0,
-    [_IM, _ASd],
-    [() => MetricStreamStatisticsIncludeMetrics, 64 | 0]
-];
-var MetricStreamStatisticsMetric$ = [3, n0, _MSSM,
-    0,
-    [_N, _MN],
-    [0, 0]
-];
-var MissingRequiredParameterException$ = [-3, n0, _MRPE,
-    { [_aQE]: [`MissingParameter`, 400], [_e]: _c, [_hE]: 400 },
-    [_m],
-    [0]
-];
-TypeRegistry.for(n0).registerError(MissingRequiredParameterException$, MissingRequiredParameterException);
-var PartialFailure$ = [3, n0, _PF,
-    0,
-    [_FR, _ETx, _FC, _FD],
-    [0, 0, 0, 0]
-];
-var PutAnomalyDetectorInput$ = [3, n0, _PADI,
-    0,
-    [_N, _MN, _D, _S, _C, _MC, _SMAD, _MMAD],
-    [0, 0, () => Dimensions, 0, () => AnomalyDetectorConfiguration$, () => MetricCharacteristics$, () => SingleMetricAnomalyDetector$, () => MetricMathAnomalyDetector$]
-];
-var PutAnomalyDetectorOutput$ = [3, n0, _PADO,
-    0,
-    [],
-    []
-];
-var PutCompositeAlarmInput$ = [3, n0, _PCAI,
-    0,
-    [_AE, _AA, _ADl, _AN, _AR, _IDA, _OKA, _Ta, _AS, _ASWP, _ASEP],
-    [2, 64 | 0, 0, 0, 0, 64 | 0, 64 | 0, () => TagList, 0, 1, 1]
-];
-var PutDashboardInput$ = [3, n0, _PDI,
-    0,
-    [_DN, _DB],
-    [0, 0]
-];
-var PutDashboardOutput$ = [3, n0, _PDO,
-    0,
-    [_DVMa],
-    [() => DashboardValidationMessages]
-];
-var PutInsightRuleInput$ = [3, n0, _PIRI,
-    0,
-    [_RNu, _RS, _RDu, _Ta, _AOTL],
-    [0, 0, 0, () => TagList, 2]
-];
-var PutInsightRuleOutput$ = [3, n0, _PIRO,
-    0,
-    [],
-    []
-];
-var PutManagedInsightRulesInput$ = [3, n0, _PMIRI,
-    0,
-    [_MRana],
-    [() => ManagedRules]
-];
-var PutManagedInsightRulesOutput$ = [3, n0, _PMIRO,
-    0,
-    [_F],
-    [() => BatchFailures]
-];
-var PutMetricAlarmInput$ = [3, n0, _PMAI,
-    0,
-    [_AN, _ADl, _AE, _OKA, _AA, _IDA, _MN, _N, _St, _ESx, _D, _P, _U, _EP, _DTA, _Th, _CO, _TMD, _ELSCP, _Me, _Ta, _TMI],
-    [0, 0, 2, 64 | 0, 64 | 0, 64 | 0, 0, 0, 0, 0, () => Dimensions, 1, 0, 1, 1, 1, 0, 0, 0, () => MetricDataQueries, () => TagList, 0]
-];
-var PutMetricDataInput$ = [3, n0, _PMDI,
-    0,
-    [_N, _MD, _EMD, _SEV],
-    [0, () => MetricData, () => EntityMetricDataList, 2]
-];
-var PutMetricStreamInput$ = [3, n0, _PMSI,
-    0,
-    [_Na, _IF, _EF, _FA, _RA, _OF, _Ta, _SCt, _ILAM],
-    [0, () => MetricStreamFilters, () => MetricStreamFilters, 0, 0, 0, () => TagList, () => MetricStreamStatisticsConfigurations, 2]
-];
-var PutMetricStreamOutput$ = [3, n0, _PMSO,
-    0,
-    [_Ar],
-    [0]
-];
-var Range$ = [3, n0, _R,
-    0,
-    [_ST, _ET],
-    [4, 4]
-];
-var ResourceNotFound$ = [-3, n0, _RNF,
-    { [_aQE]: [`ResourceNotFound`, 404], [_e]: _c, [_hE]: 404 },
-    [_m],
-    [0]
-];
-TypeRegistry.for(n0).registerError(ResourceNotFound$, ResourceNotFound);
-var ResourceNotFoundException$ = [-3, n0, _RNFE,
-    { [_aQE]: [`ResourceNotFoundException`, 404], [_e]: _c, [_hE]: 404 },
-    [_RT, _RI, _M],
-    [0, 0, 0]
-];
-TypeRegistry.for(n0).registerError(ResourceNotFoundException$, ResourceNotFoundException);
-var SetAlarmStateInput$ = [3, n0, _SASI,
-    0,
-    [_AN, _SV, _SR, _SRD],
-    [0, 0, 0, 0]
-];
-var SingleMetricAnomalyDetector$ = [3, n0, _SMAD,
-    0,
-    [_AI, _N, _MN, _D, _S],
-    [0, 0, 0, () => Dimensions, 0]
-];
-var StartMetricStreamsInput$ = [3, n0, _SMSI,
-    0,
-    [_Nam],
-    [64 | 0]
-];
-var StartMetricStreamsOutput$ = [3, n0, _SMSO,
-    0,
-    [],
-    []
-];
-var StatisticSet$ = [3, n0, _SS,
-    0,
-    [_SC, _Su, _Mi, _Ma],
-    [1, 1, 1, 1]
-];
-var StopMetricStreamsInput$ = [3, n0, _SMSIt,
-    0,
-    [_Nam],
-    [64 | 0]
-];
-var StopMetricStreamsOutput$ = [3, n0, _SMSOt,
-    0,
-    [],
-    []
-];
-var Tag$ = [3, n0, _Tag,
-    0,
-    [_Ke, _V],
-    [0, 0]
-];
-var TagResourceInput$ = [3, n0, _TRI,
-    0,
-    [_RARN, _Ta],
-    [0, () => TagList]
-];
-var TagResourceOutput$ = [3, n0, _TRO,
-    0,
-    [],
-    []
-];
-var UntagResourceInput$ = [3, n0, _URI,
-    0,
-    [_RARN, _TK],
-    [0, 64 | 0]
-];
-var UntagResourceOutput$ = [3, n0, _URO,
-    0,
-    [],
-    []
-];
-var __Unit = "unit";
-var CloudWatchServiceException$ = [-3, _sm, "CloudWatchServiceException", 0, [], []];
-TypeRegistry.for(_sm).registerError(CloudWatchServiceException$, CloudWatchServiceException);
-var AlarmContributors = [1, n0, _ACl,
-    0, () => AlarmContributor$
-];
-var AlarmHistoryItems = [1, n0, _AHIl,
-    0, () => AlarmHistoryItem$
-];
-var AlarmNames = (/* unused pure expression or super */ null && (64 | 0));
-var AlarmTypes = (/* unused pure expression or super */ null && (64 | 0));
-var AnomalyDetectorExcludedTimeRanges = [1, n0, _ADETR,
-    0, () => Range$
-];
-var AnomalyDetectors = [1, n0, _ADn,
-    0, () => AnomalyDetector$
-];
-var AnomalyDetectorTypes = (/* unused pure expression or super */ null && (64 | 0));
-var BatchFailures = [1, n0, _BF,
-    0, () => PartialFailure$
-];
-var CompositeAlarms = [1, n0, _CAom,
-    0, () => CompositeAlarm$
-];
-var Counts = (/* unused pure expression or super */ null && (64 | 1));
-var DashboardEntries = [1, n0, _DEa,
-    0, () => DashboardEntry$
-];
-var DashboardNames = (/* unused pure expression or super */ null && (64 | 0));
-var DashboardValidationMessages = [1, n0, _DVMa,
-    0, () => DashboardValidationMessage$
-];
-var Datapoints = [1, n0, _Dat,
-    0, () => Datapoint$
-];
-var DatapointValues = (/* unused pure expression or super */ null && (64 | 1));
-var DimensionFilters = [1, n0, _DFi,
-    0, () => DimensionFilter$
-];
-var Dimensions = [1, n0, _D,
-    0, () => Dimension$
-];
-var EntityMetricDataList = [1, n0, _EMDL,
-    0, () => EntityMetricData$
-];
-var ExtendedStatistics = (/* unused pure expression or super */ null && (64 | 0));
-var InsightRuleContributorDatapoints = [1, n0, _IRCDn,
-    0, () => InsightRuleContributorDatapoint$
-];
-var InsightRuleContributorKeyLabels = (/* unused pure expression or super */ null && (64 | 0));
-var InsightRuleContributorKeys = (/* unused pure expression or super */ null && (64 | 0));
-var InsightRuleContributors = [1, n0, _IRCn,
-    0, () => InsightRuleContributor$
-];
-var InsightRuleMetricDatapoints = [1, n0, _IRMDn,
-    0, () => InsightRuleMetricDatapoint$
-];
-var InsightRuleMetricList = (/* unused pure expression or super */ null && (64 | 0));
-var InsightRuleNames = (/* unused pure expression or super */ null && (64 | 0));
-var InsightRules = [1, n0, _IR,
-    0, () => InsightRule$
-];
-var ManagedRuleDescriptions = [1, n0, _MRDa,
-    0, () => ManagedRuleDescription$
-];
-var ManagedRules = [1, n0, _MRana,
-    0, () => ManagedRule$
-];
-var MetricAlarms = [1, n0, _MA,
-    0, () => MetricAlarm$
-];
-var MetricData = [1, n0, _MD,
-    0, () => MetricDatum$
-];
-var MetricDataQueries = [1, n0, _MDQ,
-    0, () => MetricDataQuery$
-];
-var MetricDataResultMessages = [1, n0, _MDRM,
-    0, () => MessageData$
-];
-var MetricDataResults = [1, n0, _MDR,
-    0, () => MetricDataResult$
-];
-var Metrics = [1, n0, _Me,
-    0, () => Metric$
-];
-var MetricStreamEntries = [1, n0, _MSEe,
-    0, () => MetricStreamEntry$
-];
-var MetricStreamFilterMetricNames = (/* unused pure expression or super */ null && (64 | 0));
-var MetricStreamFilters = [1, n0, _MSFe,
-    0, () => MetricStreamFilter$
-];
-var MetricStreamNames = (/* unused pure expression or super */ null && (64 | 0));
-var MetricStreamStatisticsAdditionalStatistics = (/* unused pure expression or super */ null && (64 | 0));
-var MetricStreamStatisticsConfigurations = [1, n0, _MSSCe,
-    0, () => MetricStreamStatisticsConfiguration$
-];
-var MetricStreamStatisticsIncludeMetrics = [1, n0, _MSSIM,
-    0, () => MetricStreamStatisticsMetric$
-];
-var OwningAccounts = (/* unused pure expression or super */ null && (64 | 0));
-var ResourceList = (/* unused pure expression or super */ null && (64 | 0));
-var Statistics = (/* unused pure expression or super */ null && (64 | 0));
-var TagKeyList = (/* unused pure expression or super */ null && (64 | 0));
-var TagList = [1, n0, _TL,
-    0, () => Tag$
-];
-var Timestamps = (/* unused pure expression or super */ null && (64 | 4));
-var Values = (/* unused pure expression or super */ null && (64 | 1));
-var ContributorAttributes = (/* unused pure expression or super */ null && (128 | 0));
-var DatapointValueMap = (/* unused pure expression or super */ null && (128 | 1));
-var EntityAttributesMap = (/* unused pure expression or super */ null && (128 | 0));
-var EntityKeyAttributesMap = (/* unused pure expression or super */ null && (128 | 0));
-var DeleteAlarms$ = [9, n0, _DAe,
-    0, () => DeleteAlarmsInput$, () => __Unit
-];
-var DeleteAnomalyDetector$ = [9, n0, _DAD,
-    0, () => DeleteAnomalyDetectorInput$, () => DeleteAnomalyDetectorOutput$
-];
-var DeleteDashboards$ = [9, n0, _DD,
-    0, () => DeleteDashboardsInput$, () => DeleteDashboardsOutput$
-];
-var DeleteInsightRules$ = [9, n0, _DIR,
-    0, () => DeleteInsightRulesInput$, () => DeleteInsightRulesOutput$
-];
-var DeleteMetricStream$ = [9, n0, _DMS,
-    0, () => DeleteMetricStreamInput$, () => DeleteMetricStreamOutput$
-];
-var DescribeAlarmContributors$ = [9, n0, _DAC,
-    0, () => DescribeAlarmContributorsInput$, () => DescribeAlarmContributorsOutput$
-];
-var DescribeAlarmHistory$ = [9, n0, _DAH,
-    0, () => DescribeAlarmHistoryInput$, () => DescribeAlarmHistoryOutput$
-];
-var DescribeAlarms$ = [9, n0, _DAes,
-    0, () => DescribeAlarmsInput$, () => DescribeAlarmsOutput$
-];
-var DescribeAlarmsForMetric$ = [9, n0, _DAFM,
-    0, () => DescribeAlarmsForMetricInput$, () => DescribeAlarmsForMetricOutput$
-];
-var DescribeAnomalyDetectors$ = [9, n0, _DADe,
-    0, () => DescribeAnomalyDetectorsInput$, () => DescribeAnomalyDetectorsOutput$
-];
-var DescribeInsightRules$ = [9, n0, _DIRe,
-    0, () => DescribeInsightRulesInput$, () => DescribeInsightRulesOutput$
-];
-var DisableAlarmActions$ = [9, n0, _DAA,
-    0, () => DisableAlarmActionsInput$, () => __Unit
-];
-var DisableInsightRules$ = [9, n0, _DIRi,
-    0, () => DisableInsightRulesInput$, () => DisableInsightRulesOutput$
-];
-var EnableAlarmActions$ = [9, n0, _EAA,
-    0, () => EnableAlarmActionsInput$, () => __Unit
-];
-var EnableInsightRules$ = [9, n0, _EIR,
-    0, () => EnableInsightRulesInput$, () => EnableInsightRulesOutput$
-];
-var GetDashboard$ = [9, n0, _GD,
-    0, () => GetDashboardInput$, () => GetDashboardOutput$
-];
-var GetInsightRuleReport$ = [9, n0, _GIRR,
-    0, () => GetInsightRuleReportInput$, () => GetInsightRuleReportOutput$
-];
-var GetMetricData$ = [9, n0, _GMD,
-    0, () => GetMetricDataInput$, () => GetMetricDataOutput$
-];
-var GetMetricStatistics$ = [9, n0, _GMS,
-    0, () => GetMetricStatisticsInput$, () => GetMetricStatisticsOutput$
-];
-var GetMetricStream$ = [9, n0, _GMSe,
-    0, () => GetMetricStreamInput$, () => GetMetricStreamOutput$
-];
-var GetMetricWidgetImage$ = [9, n0, _GMWI,
-    0, () => GetMetricWidgetImageInput$, () => GetMetricWidgetImageOutput$
-];
-var ListDashboards$ = [9, n0, _LD,
-    0, () => ListDashboardsInput$, () => ListDashboardsOutput$
-];
-var ListManagedInsightRules$ = [9, n0, _LMIR,
-    0, () => ListManagedInsightRulesInput$, () => ListManagedInsightRulesOutput$
-];
-var ListMetrics$ = [9, n0, _LMi,
-    0, () => ListMetricsInput$, () => ListMetricsOutput$
-];
-var ListMetricStreams$ = [9, n0, _LMS,
-    0, () => ListMetricStreamsInput$, () => ListMetricStreamsOutput$
-];
-var ListTagsForResource$ = [9, n0, _LTFR,
-    0, () => ListTagsForResourceInput$, () => ListTagsForResourceOutput$
-];
-var PutAnomalyDetector$ = [9, n0, _PAD,
-    0, () => PutAnomalyDetectorInput$, () => PutAnomalyDetectorOutput$
-];
-var PutCompositeAlarm$ = [9, n0, _PCA,
-    0, () => PutCompositeAlarmInput$, () => __Unit
-];
-var PutDashboard$ = [9, n0, _PD,
-    0, () => PutDashboardInput$, () => PutDashboardOutput$
-];
-var PutInsightRule$ = [9, n0, _PIR,
-    0, () => PutInsightRuleInput$, () => PutInsightRuleOutput$
-];
-var PutManagedInsightRules$ = [9, n0, _PMIR,
-    0, () => PutManagedInsightRulesInput$, () => PutManagedInsightRulesOutput$
-];
-var PutMetricAlarm$ = [9, n0, _PMA,
-    0, () => PutMetricAlarmInput$, () => __Unit
-];
-var PutMetricData$ = [9, n0, _PMD,
-    0, () => PutMetricDataInput$, () => __Unit
-];
-var PutMetricStream$ = [9, n0, _PMS,
-    0, () => PutMetricStreamInput$, () => PutMetricStreamOutput$
-];
-var SetAlarmState$ = [9, n0, _SAS,
-    0, () => SetAlarmStateInput$, () => __Unit
-];
-var StartMetricStreams$ = [9, n0, _SMS,
-    0, () => StartMetricStreamsInput$, () => StartMetricStreamsOutput$
-];
-var StopMetricStreams$ = [9, n0, _SMSt,
-    0, () => StopMetricStreamsInput$, () => StopMetricStreamsOutput$
-];
-var TagResource$ = [9, n0, _TR,
-    0, () => TagResourceInput$, () => TagResourceOutput$
-];
-var UntagResource$ = [9, n0, _UR,
-    0, () => UntagResourceInput$, () => UntagResourceOutput$
-];
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DeleteAlarmsCommand.js
-
-
-
-
-
-class DeleteAlarmsCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "DeleteAlarms", {})
-    .n("CloudWatchClient", "DeleteAlarmsCommand")
-    .sc(DeleteAlarms$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DeleteAnomalyDetectorCommand.js
-
-
-
-
-
-class DeleteAnomalyDetectorCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "DeleteAnomalyDetector", {})
-    .n("CloudWatchClient", "DeleteAnomalyDetectorCommand")
-    .sc(DeleteAnomalyDetector$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DeleteDashboardsCommand.js
-
-
-
-
-
-class DeleteDashboardsCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "DeleteDashboards", {})
-    .n("CloudWatchClient", "DeleteDashboardsCommand")
-    .sc(DeleteDashboards$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DeleteInsightRulesCommand.js
-
-
-
-
-
-class DeleteInsightRulesCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "DeleteInsightRules", {})
-    .n("CloudWatchClient", "DeleteInsightRulesCommand")
-    .sc(DeleteInsightRules$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DeleteMetricStreamCommand.js
-
-
-
-
-
-class DeleteMetricStreamCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "DeleteMetricStream", {})
-    .n("CloudWatchClient", "DeleteMetricStreamCommand")
-    .sc(DeleteMetricStream$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DescribeAlarmContributorsCommand.js
-
-
-
-
-
-class DescribeAlarmContributorsCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "DescribeAlarmContributors", {})
-    .n("CloudWatchClient", "DescribeAlarmContributorsCommand")
-    .sc(DescribeAlarmContributors$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DescribeAlarmHistoryCommand.js
-
-
-
-
-
-class DescribeAlarmHistoryCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "DescribeAlarmHistory", {})
-    .n("CloudWatchClient", "DescribeAlarmHistoryCommand")
-    .sc(DescribeAlarmHistory$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DescribeAlarmsCommand.js
-
-
-
-
-
-class DescribeAlarmsCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "DescribeAlarms", {})
-    .n("CloudWatchClient", "DescribeAlarmsCommand")
-    .sc(DescribeAlarms$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DescribeAlarmsForMetricCommand.js
-
-
-
-
-
-class DescribeAlarmsForMetricCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "DescribeAlarmsForMetric", {})
-    .n("CloudWatchClient", "DescribeAlarmsForMetricCommand")
-    .sc(DescribeAlarmsForMetric$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DescribeAnomalyDetectorsCommand.js
-
-
-
-
-
-class DescribeAnomalyDetectorsCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "DescribeAnomalyDetectors", {})
-    .n("CloudWatchClient", "DescribeAnomalyDetectorsCommand")
-    .sc(DescribeAnomalyDetectors$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DescribeInsightRulesCommand.js
-
-
-
-
-
-class DescribeInsightRulesCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "DescribeInsightRules", {})
-    .n("CloudWatchClient", "DescribeInsightRulesCommand")
-    .sc(DescribeInsightRules$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DisableAlarmActionsCommand.js
-
-
-
-
-
-class DisableAlarmActionsCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "DisableAlarmActions", {})
-    .n("CloudWatchClient", "DisableAlarmActionsCommand")
-    .sc(DisableAlarmActions$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/DisableInsightRulesCommand.js
-
-
-
-
-
-class DisableInsightRulesCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "DisableInsightRules", {})
-    .n("CloudWatchClient", "DisableInsightRulesCommand")
-    .sc(DisableInsightRules$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/EnableAlarmActionsCommand.js
-
-
-
-
-
-class EnableAlarmActionsCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "EnableAlarmActions", {})
-    .n("CloudWatchClient", "EnableAlarmActionsCommand")
-    .sc(EnableAlarmActions$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/EnableInsightRulesCommand.js
-
-
-
-
-
-class EnableInsightRulesCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "EnableInsightRules", {})
-    .n("CloudWatchClient", "EnableInsightRulesCommand")
-    .sc(EnableInsightRules$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/GetDashboardCommand.js
-
-
-
-
-
-class GetDashboardCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "GetDashboard", {})
-    .n("CloudWatchClient", "GetDashboardCommand")
-    .sc(GetDashboard$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/GetInsightRuleReportCommand.js
-
-
-
-
-
-class GetInsightRuleReportCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "GetInsightRuleReport", {})
-    .n("CloudWatchClient", "GetInsightRuleReportCommand")
-    .sc(GetInsightRuleReport$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/GetMetricDataCommand.js
-
-
-
-
-
-class GetMetricDataCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "GetMetricData", {})
-    .n("CloudWatchClient", "GetMetricDataCommand")
-    .sc(GetMetricData$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/GetMetricStatisticsCommand.js
-
-
-
-
-
-class GetMetricStatisticsCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "GetMetricStatistics", {})
-    .n("CloudWatchClient", "GetMetricStatisticsCommand")
-    .sc(GetMetricStatistics$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/GetMetricStreamCommand.js
-
-
-
-
-
-class GetMetricStreamCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "GetMetricStream", {})
-    .n("CloudWatchClient", "GetMetricStreamCommand")
-    .sc(GetMetricStream$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/GetMetricWidgetImageCommand.js
-
-
-
-
-
-class GetMetricWidgetImageCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "GetMetricWidgetImage", {})
-    .n("CloudWatchClient", "GetMetricWidgetImageCommand")
-    .sc(GetMetricWidgetImage$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/ListDashboardsCommand.js
-
-
-
-
-
-class ListDashboardsCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "ListDashboards", {})
-    .n("CloudWatchClient", "ListDashboardsCommand")
-    .sc(ListDashboards$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/ListManagedInsightRulesCommand.js
-
-
-
-
-
-class ListManagedInsightRulesCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "ListManagedInsightRules", {})
-    .n("CloudWatchClient", "ListManagedInsightRulesCommand")
-    .sc(ListManagedInsightRules$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/ListMetricsCommand.js
-
-
-
-
-
-class ListMetricsCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "ListMetrics", {})
-    .n("CloudWatchClient", "ListMetricsCommand")
-    .sc(ListMetrics$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/ListMetricStreamsCommand.js
-
-
-
-
-
-class ListMetricStreamsCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "ListMetricStreams", {})
-    .n("CloudWatchClient", "ListMetricStreamsCommand")
-    .sc(ListMetricStreams$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/ListTagsForResourceCommand.js
-
-
-
-
-
-class ListTagsForResourceCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "ListTagsForResource", {})
-    .n("CloudWatchClient", "ListTagsForResourceCommand")
-    .sc(ListTagsForResource$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutAnomalyDetectorCommand.js
-
-
-
-
-
-class PutAnomalyDetectorCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "PutAnomalyDetector", {})
-    .n("CloudWatchClient", "PutAnomalyDetectorCommand")
-    .sc(PutAnomalyDetector$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutCompositeAlarmCommand.js
-
-
-
-
-
-class PutCompositeAlarmCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "PutCompositeAlarm", {})
-    .n("CloudWatchClient", "PutCompositeAlarmCommand")
-    .sc(PutCompositeAlarm$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutDashboardCommand.js
-
-
-
-
-
-class PutDashboardCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "PutDashboard", {})
-    .n("CloudWatchClient", "PutDashboardCommand")
-    .sc(PutDashboard$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutInsightRuleCommand.js
-
-
-
-
-
-class PutInsightRuleCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "PutInsightRule", {})
-    .n("CloudWatchClient", "PutInsightRuleCommand")
-    .sc(PutInsightRule$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutManagedInsightRulesCommand.js
-
-
-
-
-
-class PutManagedInsightRulesCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "PutManagedInsightRules", {})
-    .n("CloudWatchClient", "PutManagedInsightRulesCommand")
-    .sc(PutManagedInsightRules$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutMetricAlarmCommand.js
-
-
-
-
-
-class PutMetricAlarmCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "PutMetricAlarm", {})
-    .n("CloudWatchClient", "PutMetricAlarmCommand")
-    .sc(PutMetricAlarm$)
-    .build() {
-}
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/setFeature.js
-var setFeature = __webpack_require__(2269);
-;// external "zlib"
-const external_zlib_namespaceObject = require("zlib");
-;// ../../../node_modules/@smithy/middleware-compression/dist-es/compressStream.js
-
-const compressStream = async (body) => body.pipe((0,external_zlib_namespaceObject.createGzip)());
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-utf8/dist-es/toUint8Array.js
-var toUint8Array = __webpack_require__(858);
-// EXTERNAL MODULE: external "util"
-var external_util_ = __webpack_require__(9023);
-;// ../../../node_modules/@smithy/middleware-compression/dist-es/compressString.js
-
-
-
-const gzipAsync = (0,external_util_.promisify)(external_zlib_namespaceObject.gzip);
-const compressString = async (body) => {
-    try {
-        const compressedBuffer = await gzipAsync((0,toUint8Array/* toUint8Array */.F)(body || ""));
-        return (0,toUint8Array/* toUint8Array */.F)(compressedBuffer);
-    }
-    catch (err) {
-        throw new Error("Failure during compression: " + err.message);
-    }
-};
-
-;// ../../../node_modules/@smithy/middleware-compression/dist-es/constants.js
-var CompressionAlgorithm;
-(function (CompressionAlgorithm) {
-    CompressionAlgorithm["GZIP"] = "gzip";
-})(CompressionAlgorithm || (CompressionAlgorithm = {}));
-const CLIENT_SUPPORTED_ALGORITHMS = [CompressionAlgorithm.GZIP];
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/is-array-buffer/dist-es/index.js
-var is_array_buffer_dist_es = __webpack_require__(6497);
-;// ../../../node_modules/@smithy/middleware-compression/dist-es/isStreaming.js
-
-const isStreaming = (body) => body !== undefined && typeof body !== "string" && !ArrayBuffer.isView(body) && !(0,is_array_buffer_dist_es/* isArrayBuffer */.m)(body);
-
-;// ../../../node_modules/@smithy/middleware-compression/dist-es/compressionMiddleware.js
-
-
-
-
-
-
-const compressionMiddleware = (config, middlewareConfig) => (next, context) => async (args) => {
-    if (!httpRequest/* HttpRequest */.K.isInstance(args.request)) {
-        return next(args);
-    }
-    const disableRequestCompression = await config.disableRequestCompression();
-    if (disableRequestCompression) {
-        return next(args);
-    }
-    const { request } = args;
-    const { body, headers } = request;
-    const { encodings, streamRequiresLength } = middlewareConfig;
-    let updatedBody = body;
-    let updatedHeaders = headers;
-    for (const algorithm of encodings) {
-        if (CLIENT_SUPPORTED_ALGORITHMS.includes(algorithm)) {
-            let isRequestCompressed = false;
-            if (isStreaming(body)) {
-                if (!streamRequiresLength) {
-                    updatedBody = await compressStream(body);
-                    isRequestCompressed = true;
-                }
-                else {
-                    throw new Error("Compression is not supported for streaming blobs that require a length.");
-                }
-            }
-            else {
-                const bodyLength = config.bodyLengthChecker(body);
-                const requestMinCompressionSizeBytes = await config.requestMinCompressionSizeBytes();
-                if (bodyLength && bodyLength >= requestMinCompressionSizeBytes) {
-                    updatedBody = await compressString(body);
-                    isRequestCompressed = true;
-                }
-            }
-            if (isRequestCompressed) {
-                if (headers["content-encoding"]) {
-                    updatedHeaders = {
-                        ...headers,
-                        "content-encoding": `${headers["content-encoding"]}, ${algorithm}`,
-                    };
-                }
-                else {
-                    updatedHeaders = { ...headers, "content-encoding": algorithm };
-                }
-                if (updatedHeaders["content-encoding"].includes("gzip")) {
-                    (0,setFeature/* setFeature */.J)(context, "GZIP_REQUEST_COMPRESSION", "L");
-                }
-                break;
-            }
-        }
-    }
-    return next({
-        ...args,
-        request: {
-            ...request,
-            body: updatedBody,
-            headers: updatedHeaders,
-        },
-    });
-};
-const compressionMiddlewareOptions = {
-    name: "compressionMiddleware",
-    step: "build",
-    tags: ["REQUEST_BODY_COMPRESSION", "GZIP"],
-    override: true,
-    priority: "high",
-};
-
-;// ../../../node_modules/@smithy/middleware-compression/dist-es/getCompressionPlugin.js
-
-const getCompressionPlugin = (config, middlewareConfig) => ({
-    applyToStack: (clientStack) => {
-        clientStack.add(compressionMiddleware(config, middlewareConfig), compressionMiddlewareOptions);
-    },
-});
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutMetricDataCommand.js
-
-
-
-
-
-
-class PutMetricDataCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [
-        (0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions()),
-        getCompressionPlugin(config, {
-            'encodings': ['gzip'],
-        }),
-    ];
-})
-    .s("GraniteServiceVersion20100801", "PutMetricData", {})
-    .n("CloudWatchClient", "PutMetricDataCommand")
-    .sc(PutMetricData$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/PutMetricStreamCommand.js
-
-
-
-
-
-class PutMetricStreamCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "PutMetricStream", {})
-    .n("CloudWatchClient", "PutMetricStreamCommand")
-    .sc(PutMetricStream$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/SetAlarmStateCommand.js
-
-
-
-
-
-class SetAlarmStateCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "SetAlarmState", {})
-    .n("CloudWatchClient", "SetAlarmStateCommand")
-    .sc(SetAlarmState$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/StartMetricStreamsCommand.js
-
-
-
-
-
-class StartMetricStreamsCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "StartMetricStreams", {})
-    .n("CloudWatchClient", "StartMetricStreamsCommand")
-    .sc(StartMetricStreams$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/StopMetricStreamsCommand.js
-
-
-
-
-
-class StopMetricStreamsCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "StopMetricStreams", {})
-    .n("CloudWatchClient", "StopMetricStreamsCommand")
-    .sc(StopMetricStreams$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/TagResourceCommand.js
-
-
-
-
-
-class TagResourceCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "TagResource", {})
-    .n("CloudWatchClient", "TagResourceCommand")
-    .sc(TagResource$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/UntagResourceCommand.js
-
-
-
-
-
-class UntagResourceCommand extends command/* Command */.u
-    .classBuilder()
-    .ep(commonParams)
-    .m(function (Command, cs, config, o) {
-    return [(0,getEndpointPlugin/* getEndpointPlugin */.r)(config, Command.getEndpointParameterInstructions())];
-})
-    .s("GraniteServiceVersion20100801", "UntagResource", {})
-    .n("CloudWatchClient", "UntagResourceCommand")
-    .sc(UntagResource$)
-    .build() {
-}
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/CloudWatch.js
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-const commands = {
-    DeleteAlarmsCommand: DeleteAlarmsCommand,
-    DeleteAnomalyDetectorCommand: DeleteAnomalyDetectorCommand,
-    DeleteDashboardsCommand: DeleteDashboardsCommand,
-    DeleteInsightRulesCommand: DeleteInsightRulesCommand,
-    DeleteMetricStreamCommand: DeleteMetricStreamCommand,
-    DescribeAlarmContributorsCommand: DescribeAlarmContributorsCommand,
-    DescribeAlarmHistoryCommand: DescribeAlarmHistoryCommand,
-    DescribeAlarmsCommand: DescribeAlarmsCommand,
-    DescribeAlarmsForMetricCommand: DescribeAlarmsForMetricCommand,
-    DescribeAnomalyDetectorsCommand: DescribeAnomalyDetectorsCommand,
-    DescribeInsightRulesCommand: DescribeInsightRulesCommand,
-    DisableAlarmActionsCommand: DisableAlarmActionsCommand,
-    DisableInsightRulesCommand: DisableInsightRulesCommand,
-    EnableAlarmActionsCommand: EnableAlarmActionsCommand,
-    EnableInsightRulesCommand: EnableInsightRulesCommand,
-    GetDashboardCommand: GetDashboardCommand,
-    GetInsightRuleReportCommand: GetInsightRuleReportCommand,
-    GetMetricDataCommand: GetMetricDataCommand,
-    GetMetricStatisticsCommand: GetMetricStatisticsCommand,
-    GetMetricStreamCommand: GetMetricStreamCommand,
-    GetMetricWidgetImageCommand: GetMetricWidgetImageCommand,
-    ListDashboardsCommand: ListDashboardsCommand,
-    ListManagedInsightRulesCommand: ListManagedInsightRulesCommand,
-    ListMetricsCommand: ListMetricsCommand,
-    ListMetricStreamsCommand: ListMetricStreamsCommand,
-    ListTagsForResourceCommand: ListTagsForResourceCommand,
-    PutAnomalyDetectorCommand: PutAnomalyDetectorCommand,
-    PutCompositeAlarmCommand: PutCompositeAlarmCommand,
-    PutDashboardCommand: PutDashboardCommand,
-    PutInsightRuleCommand: PutInsightRuleCommand,
-    PutManagedInsightRulesCommand: PutManagedInsightRulesCommand,
-    PutMetricAlarmCommand: PutMetricAlarmCommand,
-    PutMetricDataCommand: PutMetricDataCommand,
-    PutMetricStreamCommand: PutMetricStreamCommand,
-    SetAlarmStateCommand: SetAlarmStateCommand,
-    StartMetricStreamsCommand: StartMetricStreamsCommand,
-    StopMetricStreamsCommand: StopMetricStreamsCommand,
-    TagResourceCommand: TagResourceCommand,
-    UntagResourceCommand: UntagResourceCommand,
-};
-class CloudWatch extends CloudWatchClient {
-}
-(0,create_aggregated_client/* createAggregatedClient */.J)(commands, CloudWatch);
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/commands/index.js
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-;// ../../../node_modules/@smithy/core/dist-es/pagination/createPaginator.js
-const makePagedClientRequest = async (CommandCtor, client, input, withCommand = (_) => _, ...args) => {
-    let command = new CommandCtor(input);
-    command = withCommand(command) ?? command;
-    return await client.send(command, ...args);
-};
-function createPaginator(ClientCtor, CommandCtor, inputTokenName, outputTokenName, pageSizeTokenName) {
-    return async function* paginateOperation(config, input, ...additionalArguments) {
-        const _input = input;
-        let token = config.startingToken ?? _input[inputTokenName];
-        let hasNext = true;
-        let page;
-        while (hasNext) {
-            _input[inputTokenName] = token;
-            if (pageSizeTokenName) {
-                _input[pageSizeTokenName] = _input[pageSizeTokenName] ?? config.pageSize;
-            }
-            if (config.client instanceof ClientCtor) {
-                page = await makePagedClientRequest(CommandCtor, config.client, input, config.withCommand, ...additionalArguments);
-            }
-            else {
-                throw new Error(`Invalid client, expected instance of ${ClientCtor.name}`);
-            }
-            yield page;
-            const prevToken = token;
-            token = get(page, outputTokenName);
-            hasNext = !!(token && (!config.stopOnSameToken || token !== prevToken));
-        }
-        return undefined;
-    };
-}
-const get = (fromObject, path) => {
-    let cursor = fromObject;
-    const pathComponents = path.split(".");
-    for (const step of pathComponents) {
-        if (!cursor || typeof cursor !== "object") {
-            return undefined;
-        }
-        cursor = cursor[step];
-    }
-    return cursor;
-};
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/DescribeAlarmHistoryPaginator.js
-
-
-
-const paginateDescribeAlarmHistory = createPaginator(CloudWatchClient, DescribeAlarmHistoryCommand, "NextToken", "NextToken", "MaxRecords");
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/DescribeAlarmsPaginator.js
-
-
-
-const paginateDescribeAlarms = createPaginator(CloudWatchClient, DescribeAlarmsCommand, "NextToken", "NextToken", "MaxRecords");
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/DescribeAnomalyDetectorsPaginator.js
-
-
-
-const paginateDescribeAnomalyDetectors = createPaginator(CloudWatchClient, DescribeAnomalyDetectorsCommand, "NextToken", "NextToken", "MaxResults");
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/DescribeInsightRulesPaginator.js
-
-
-
-const paginateDescribeInsightRules = createPaginator(CloudWatchClient, DescribeInsightRulesCommand, "NextToken", "NextToken", "MaxResults");
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/GetMetricDataPaginator.js
-
-
-
-const paginateGetMetricData = createPaginator(CloudWatchClient, GetMetricDataCommand, "NextToken", "NextToken", "MaxDatapoints");
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/ListDashboardsPaginator.js
-
-
-
-const paginateListDashboards = createPaginator(CloudWatchClient, ListDashboardsCommand, "NextToken", "NextToken", "");
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/ListManagedInsightRulesPaginator.js
-
-
-
-const paginateListManagedInsightRules = createPaginator(CloudWatchClient, ListManagedInsightRulesCommand, "NextToken", "NextToken", "MaxResults");
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/ListMetricsPaginator.js
-
-
-
-const paginateListMetrics = createPaginator(CloudWatchClient, ListMetricsCommand, "NextToken", "NextToken", "");
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/ListMetricStreamsPaginator.js
-
-
-
-const paginateListMetricStreams = createPaginator(CloudWatchClient, ListMetricStreamsCommand, "NextToken", "NextToken", "MaxResults");
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/pagination/index.js
-
-
-
-
-
-
-
-
-
-
-
-;// ../../../node_modules/@smithy/util-waiter/dist-es/circularReplacer.js
-const getCircularReplacer = () => {
-    const seen = new WeakSet();
-    return (key, value) => {
-        if (typeof value === "object" && value !== null) {
-            if (seen.has(value)) {
-                return "[Circular]";
-            }
-            seen.add(value);
-        }
-        return value;
-    };
-};
-
-;// ../../../node_modules/@smithy/util-waiter/dist-es/waiter.js
-
-const waiterServiceDefaults = {
-    minDelay: 2,
-    maxDelay: 120,
-};
-var WaiterState;
-(function (WaiterState) {
-    WaiterState["ABORTED"] = "ABORTED";
-    WaiterState["FAILURE"] = "FAILURE";
-    WaiterState["SUCCESS"] = "SUCCESS";
-    WaiterState["RETRY"] = "RETRY";
-    WaiterState["TIMEOUT"] = "TIMEOUT";
-})(WaiterState || (WaiterState = {}));
-const checkExceptions = (result) => {
-    if (result.state === WaiterState.ABORTED) {
-        const abortError = new Error(`${JSON.stringify({
-            ...result,
-            reason: "Request was aborted",
-        }, getCircularReplacer())}`);
-        abortError.name = "AbortError";
-        throw abortError;
-    }
-    else if (result.state === WaiterState.TIMEOUT) {
-        const timeoutError = new Error(`${JSON.stringify({
-            ...result,
-            reason: "Waiter has timed out",
-        }, getCircularReplacer())}`);
-        timeoutError.name = "TimeoutError";
-        throw timeoutError;
-    }
-    else if (result.state !== WaiterState.SUCCESS) {
-        throw new Error(`${JSON.stringify(result, getCircularReplacer())}`);
-    }
-    return result;
-};
-
-;// ../../../node_modules/@smithy/util-waiter/dist-es/utils/sleep.js
-const sleep = (seconds) => {
-    return new Promise((resolve) => setTimeout(resolve, seconds * 1000));
-};
-
-;// ../../../node_modules/@smithy/util-waiter/dist-es/poller.js
-
-
-
-const exponentialBackoffWithJitter = (minDelay, maxDelay, attemptCeiling, attempt) => {
-    if (attempt > attemptCeiling)
-        return maxDelay;
-    const delay = minDelay * 2 ** (attempt - 1);
-    return randomInRange(minDelay, delay);
-};
-const randomInRange = (min, max) => min + Math.random() * (max - min);
-const runPolling = async ({ minDelay, maxDelay, maxWaitTime, abortController, client, abortSignal }, input, acceptorChecks) => {
-    const observedResponses = {};
-    const { state, reason } = await acceptorChecks(client, input);
-    if (reason) {
-        const message = createMessageFromResponse(reason);
-        observedResponses[message] |= 0;
-        observedResponses[message] += 1;
-    }
-    if (state !== WaiterState.RETRY) {
-        return { state, reason, observedResponses };
-    }
-    let currentAttempt = 1;
-    const waitUntil = Date.now() + maxWaitTime * 1000;
-    const attemptCeiling = Math.log(maxDelay / minDelay) / Math.log(2) + 1;
-    while (true) {
-        if (abortController?.signal?.aborted || abortSignal?.aborted) {
-            const message = "AbortController signal aborted.";
-            observedResponses[message] |= 0;
-            observedResponses[message] += 1;
-            return { state: WaiterState.ABORTED, observedResponses };
-        }
-        const delay = exponentialBackoffWithJitter(minDelay, maxDelay, attemptCeiling, currentAttempt);
-        if (Date.now() + delay * 1000 > waitUntil) {
-            return { state: WaiterState.TIMEOUT, observedResponses };
-        }
-        await sleep(delay);
-        const { state, reason } = await acceptorChecks(client, input);
-        if (reason) {
-            const message = createMessageFromResponse(reason);
-            observedResponses[message] |= 0;
-            observedResponses[message] += 1;
-        }
-        if (state !== WaiterState.RETRY) {
-            return { state, reason, observedResponses };
-        }
-        currentAttempt += 1;
-    }
-};
-const createMessageFromResponse = (reason) => {
-    if (reason?.$responseBodyText) {
-        return `Deserialization error for body: ${reason.$responseBodyText}`;
-    }
-    if (reason?.$metadata?.httpStatusCode) {
-        if (reason.$response || reason.message) {
-            return `${reason.$response.statusCode ?? reason.$metadata.httpStatusCode ?? "Unknown"}: ${reason.message}`;
-        }
-        return `${reason.$metadata.httpStatusCode}: OK`;
-    }
-    return String(reason?.message ?? JSON.stringify(reason, getCircularReplacer()) ?? "Unknown");
-};
-
-;// ../../../node_modules/@smithy/util-waiter/dist-es/utils/validate.js
-const validateWaiterOptions = (options) => {
-    if (options.maxWaitTime <= 0) {
-        throw new Error(`WaiterConfiguration.maxWaitTime must be greater than 0`);
-    }
-    else if (options.minDelay <= 0) {
-        throw new Error(`WaiterConfiguration.minDelay must be greater than 0`);
-    }
-    else if (options.maxDelay <= 0) {
-        throw new Error(`WaiterConfiguration.maxDelay must be greater than 0`);
-    }
-    else if (options.maxWaitTime <= options.minDelay) {
-        throw new Error(`WaiterConfiguration.maxWaitTime [${options.maxWaitTime}] must be greater than WaiterConfiguration.minDelay [${options.minDelay}] for this waiter`);
-    }
-    else if (options.maxDelay < options.minDelay) {
-        throw new Error(`WaiterConfiguration.maxDelay [${options.maxDelay}] must be greater than WaiterConfiguration.minDelay [${options.minDelay}] for this waiter`);
-    }
-};
-
-;// ../../../node_modules/@smithy/util-waiter/dist-es/createWaiter.js
-
-
-
-const abortTimeout = (abortSignal) => {
-    let onAbort;
-    const promise = new Promise((resolve) => {
-        onAbort = () => resolve({ state: WaiterState.ABORTED });
-        if (typeof abortSignal.addEventListener === "function") {
-            abortSignal.addEventListener("abort", onAbort);
-        }
-        else {
-            abortSignal.onabort = onAbort;
-        }
-    });
-    return {
-        clearListener() {
-            if (typeof abortSignal.removeEventListener === "function") {
-                abortSignal.removeEventListener("abort", onAbort);
-            }
-        },
-        aborted: promise,
-    };
-};
-const createWaiter = async (options, input, acceptorChecks) => {
-    const params = {
-        ...waiterServiceDefaults,
-        ...options,
-    };
-    validateWaiterOptions(params);
-    const exitConditions = [runPolling(params, input, acceptorChecks)];
-    const finalize = [];
-    if (options.abortSignal) {
-        const { aborted, clearListener } = abortTimeout(options.abortSignal);
-        finalize.push(clearListener);
-        exitConditions.push(aborted);
-    }
-    if (options.abortController?.signal) {
-        const { aborted, clearListener } = abortTimeout(options.abortController.signal);
-        finalize.push(clearListener);
-        exitConditions.push(aborted);
-    }
-    return Promise.race(exitConditions).then((result) => {
-        for (const fn of finalize) {
-            fn();
-        }
-        return result;
-    });
-};
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/waiters/waitForAlarmExists.js
-
-
-const checkState = async (client, input) => {
-    let reason;
-    try {
-        let result = await client.send(new DescribeAlarmsCommand(input));
-        reason = result;
-        try {
-            const returnComparator = () => {
-                let flat_1 = [].concat(...result.MetricAlarms);
-                return (flat_1.length > 0.0);
-            };
-            if (returnComparator() == true) {
-                return { state: WaiterState.SUCCESS, reason };
-            }
-        }
-        catch (e) { }
-    }
-    catch (exception) {
-        reason = exception;
-    }
-    return { state: WaiterState.RETRY, reason };
-};
-const waitForAlarmExists = async (params, input) => {
-    const serviceDefaults = { minDelay: 5, maxDelay: 120 };
-    return createWaiter({ ...serviceDefaults, ...params }, input, checkState);
-};
-const waitUntilAlarmExists = async (params, input) => {
-    const serviceDefaults = { minDelay: 5, maxDelay: 120 };
-    const result = await createWaiter({ ...serviceDefaults, ...params }, input, checkState);
-    return checkExceptions(result);
-};
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/waiters/waitForCompositeAlarmExists.js
-
-
-const waitForCompositeAlarmExists_checkState = async (client, input) => {
-    let reason;
-    try {
-        let result = await client.send(new DescribeAlarmsCommand(input));
-        reason = result;
-        try {
-            const returnComparator = () => {
-                let flat_1 = [].concat(...result.CompositeAlarms);
-                return (flat_1.length > 0.0);
-            };
-            if (returnComparator() == true) {
-                return { state: WaiterState.SUCCESS, reason };
-            }
-        }
-        catch (e) { }
-    }
-    catch (exception) {
-        reason = exception;
-    }
-    return { state: WaiterState.RETRY, reason };
-};
-const waitForCompositeAlarmExists = async (params, input) => {
-    const serviceDefaults = { minDelay: 5, maxDelay: 120 };
-    return createWaiter({ ...serviceDefaults, ...params }, input, waitForCompositeAlarmExists_checkState);
-};
-const waitUntilCompositeAlarmExists = async (params, input) => {
-    const serviceDefaults = { minDelay: 5, maxDelay: 120 };
-    const result = await createWaiter({ ...serviceDefaults, ...params }, input, waitForCompositeAlarmExists_checkState);
-    return checkExceptions(result);
-};
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/waiters/index.js
-
-
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/models/enums.js
-const ActionsSuppressedBy = {
-    Alarm: "Alarm",
-    ExtensionPeriod: "ExtensionPeriod",
-    WaitPeriod: "WaitPeriod",
-};
-const AlarmType = {
-    CompositeAlarm: "CompositeAlarm",
-    MetricAlarm: "MetricAlarm",
-};
-const HistoryItemType = {
-    Action: "Action",
-    AlarmContributorAction: "AlarmContributorAction",
-    AlarmContributorStateUpdate: "AlarmContributorStateUpdate",
-    ConfigurationUpdate: "ConfigurationUpdate",
-    StateUpdate: "StateUpdate",
-};
-const StandardUnit = {
-    Bits: "Bits",
-    Bits_Second: "Bits/Second",
-    Bytes: "Bytes",
-    Bytes_Second: "Bytes/Second",
-    Count: "Count",
-    Count_Second: "Count/Second",
-    Gigabits: "Gigabits",
-    Gigabits_Second: "Gigabits/Second",
-    Gigabytes: "Gigabytes",
-    Gigabytes_Second: "Gigabytes/Second",
-    Kilobits: "Kilobits",
-    Kilobits_Second: "Kilobits/Second",
-    Kilobytes: "Kilobytes",
-    Kilobytes_Second: "Kilobytes/Second",
-    Megabits: "Megabits",
-    Megabits_Second: "Megabits/Second",
-    Megabytes: "Megabytes",
-    Megabytes_Second: "Megabytes/Second",
-    Microseconds: "Microseconds",
-    Milliseconds: "Milliseconds",
-    None: "None",
-    Percent: "Percent",
-    Seconds: "Seconds",
-    Terabits: "Terabits",
-    Terabits_Second: "Terabits/Second",
-    Terabytes: "Terabytes",
-    Terabytes_Second: "Terabytes/Second",
-};
-const AnomalyDetectorStateValue = {
-    PENDING_TRAINING: "PENDING_TRAINING",
-    TRAINED: "TRAINED",
-    TRAINED_INSUFFICIENT_DATA: "TRAINED_INSUFFICIENT_DATA",
-};
-const AnomalyDetectorType = {
-    METRIC_MATH: "METRIC_MATH",
-    SINGLE_METRIC: "SINGLE_METRIC",
-};
-const ComparisonOperator = {
-    GreaterThanOrEqualToThreshold: "GreaterThanOrEqualToThreshold",
-    GreaterThanThreshold: "GreaterThanThreshold",
-    GreaterThanUpperThreshold: "GreaterThanUpperThreshold",
-    LessThanLowerOrGreaterThanUpperThreshold: "LessThanLowerOrGreaterThanUpperThreshold",
-    LessThanLowerThreshold: "LessThanLowerThreshold",
-    LessThanOrEqualToThreshold: "LessThanOrEqualToThreshold",
-    LessThanThreshold: "LessThanThreshold",
-};
-const StateValue = {
-    ALARM: "ALARM",
-    INSUFFICIENT_DATA: "INSUFFICIENT_DATA",
-    OK: "OK",
-};
-const ScanBy = {
-    TIMESTAMP_ASCENDING: "TimestampAscending",
-    TIMESTAMP_DESCENDING: "TimestampDescending",
-};
-const EvaluationState = {
-    PARTIAL_DATA: "PARTIAL_DATA",
-};
-const Statistic = {
-    Average: "Average",
-    Maximum: "Maximum",
-    Minimum: "Minimum",
-    SampleCount: "SampleCount",
-    Sum: "Sum",
-};
-const StatusCode = {
-    COMPLETE: "Complete",
-    FORBIDDEN: "Forbidden",
-    INTERNAL_ERROR: "InternalError",
-    PARTIAL_DATA: "PartialData",
-};
-const MetricStreamOutputFormat = {
-    JSON: "json",
-    OPEN_TELEMETRY_0_7: "opentelemetry0.7",
-    OPEN_TELEMETRY_1_0: "opentelemetry1.0",
-};
-const RecentlyActive = {
-    PT3H: "PT3H",
-};
-
-;// ../../../node_modules/@aws-sdk/client-cloudwatch/dist-es/index.js
-
-
-
-
-
-
-
-
-
-
-
-
-/***/ }),
-
-/***/ 8432:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 8432
+(module, __unused_webpack_exports, __webpack_require__) {
 
 var JsonWebTokenError = __webpack_require__(5199);
 
@@ -19769,18 +20098,18 @@ NotBeforeError.prototype.constructor = NotBeforeError;
 
 module.exports = NotBeforeError;
 
-/***/ }),
+/***/ },
 
-/***/ 8611:
-/***/ ((module) => {
+/***/ 8611
+(module) {
 
 "use strict";
 module.exports = require("http");
 
-/***/ }),
+/***/ },
 
-/***/ 8682:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ 8682
+(__unused_webpack_module, exports) {
 
 "use strict";
 
@@ -20032,10 +20361,10 @@ const withLogging = (handler, logger) => {
 exports.withLogging = withLogging;
 
 
-/***/ }),
+/***/ },
 
-/***/ 8902:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 8902
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -20126,18 +20455,18 @@ const inferPhysicalRegion = async () => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 9023:
-/***/ ((module) => {
+/***/ 9023
+(module) {
 
 "use strict";
 module.exports = require("util");
 
-/***/ }),
+/***/ },
 
-/***/ 9074:
-/***/ ((module) => {
+/***/ 9074
+(module) {
 
 /**
  * lodash (Custom Build) <https://lodash.com/>
@@ -20406,10 +20735,10 @@ function toNumber(value) {
 module.exports = isInteger;
 
 
-/***/ }),
+/***/ },
 
-/***/ 9110:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 9110
+(module, __unused_webpack_exports, __webpack_require__) {
 
 /*
  Copyright (c) 2012 Nevins Bartolomeo <nevins.bartolomeo@gmail.com>
@@ -20442,92 +20771,10 @@ module.exports = isInteger;
 module.exports = __webpack_require__(801);
 
 
-/***/ }),
+/***/ },
 
-/***/ 9156:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  hV: () => (/* reexport */ NODE_APP_ID_CONFIG_OPTIONS),
-  pf: () => (/* reexport */ createDefaultUserAgentProvider)
-});
-
-// UNUSED EXPORTS: UA_APP_ID_ENV_NAME, UA_APP_ID_INI_NAME, crtAvailability, defaultUserAgent
-
-// EXTERNAL MODULE: external "os"
-var external_os_ = __webpack_require__(857);
-;// external "process"
-const external_process_namespaceObject = require("process");
-;// ../../../node_modules/@aws-sdk/util-user-agent-node/dist-es/crt-availability.js
-const crtAvailability = {
-    isCrtAvailable: false,
-};
-
-;// ../../../node_modules/@aws-sdk/util-user-agent-node/dist-es/is-crt-available.js
-
-const isCrtAvailable = () => {
-    if (crtAvailability.isCrtAvailable) {
-        return ["md/crt-avail"];
-    }
-    return null;
-};
-
-;// ../../../node_modules/@aws-sdk/util-user-agent-node/dist-es/defaultUserAgent.js
-
-
-
-
-const createDefaultUserAgentProvider = ({ serviceId, clientVersion }) => {
-    return async (config) => {
-        const sections = [
-            ["aws-sdk-js", clientVersion],
-            ["ua", "2.1"],
-            [`os/${(0,external_os_.platform)()}`, (0,external_os_.release)()],
-            ["lang/js"],
-            ["md/nodejs", `${external_process_namespaceObject.versions.node}`],
-        ];
-        const crtAvailable = isCrtAvailable();
-        if (crtAvailable) {
-            sections.push(crtAvailable);
-        }
-        if (serviceId) {
-            sections.push([`api/${serviceId}`, clientVersion]);
-        }
-        if (external_process_namespaceObject.env.AWS_EXECUTION_ENV) {
-            sections.push([`exec-env/${external_process_namespaceObject.env.AWS_EXECUTION_ENV}`]);
-        }
-        const appId = await config?.userAgentAppId?.();
-        const resolvedUserAgent = appId ? [...sections, [`app/${appId}`]] : [...sections];
-        return resolvedUserAgent;
-    };
-};
-const defaultUserAgent = (/* unused pure expression or super */ null && (createDefaultUserAgentProvider));
-
-// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/middleware-user-agent/dist-es/index.js + 6 modules
-var dist_es = __webpack_require__(8359);
-;// ../../../node_modules/@aws-sdk/util-user-agent-node/dist-es/nodeAppIdConfigOptions.js
-
-const UA_APP_ID_ENV_NAME = "AWS_SDK_UA_APP_ID";
-const UA_APP_ID_INI_NAME = "sdk_ua_app_id";
-const UA_APP_ID_INI_NAME_DEPRECATED = "sdk-ua-app-id";
-const NODE_APP_ID_CONFIG_OPTIONS = {
-    environmentVariableSelector: (env) => env[UA_APP_ID_ENV_NAME],
-    configFileSelector: (profile) => profile[UA_APP_ID_INI_NAME] ?? profile[UA_APP_ID_INI_NAME_DEPRECATED],
-    default: dist_es/* DEFAULT_UA_APP_ID */.bM,
-};
-
-;// ../../../node_modules/@aws-sdk/util-user-agent-node/dist-es/index.js
-
-
-
-
-/***/ }),
-
-/***/ 9196:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 9196
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 
@@ -21005,10 +21252,10 @@ const resolveEndpoint = (ruleSetObject, options) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 9206:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 9206
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -21033,10 +21280,10 @@ const INVOCATION_ID_HEADER = "amz-sdk-invocation-id";
 const REQUEST_HEADER = "amz-sdk-request";
 
 
-/***/ }),
+/***/ },
 
-/***/ 9249:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+/***/ 9249
+(module, __unused_webpack_exports, __webpack_require__) {
 
 var ms = __webpack_require__(9339);
 
@@ -21057,10 +21304,10 @@ module.exports = function (time, iat) {
 
 };
 
-/***/ }),
+/***/ },
 
-/***/ 9337:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 9337
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -21081,10 +21328,10 @@ const isValidHostLabel = (value, allowSubDomains = false) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 9339:
-/***/ ((module) => {
+/***/ 9339
+(module) {
 
 /**
  * Helpers.
@@ -21094,7 +21341,6 @@ var s = 1000;
 var m = s * 60;
 var h = m * 60;
 var d = h * 24;
-var w = d * 7;
 var y = d * 365.25;
 
 /**
@@ -21111,12 +21357,12 @@ var y = d * 365.25;
  * @api public
  */
 
-module.exports = function (val, options) {
+module.exports = function(val, options) {
   options = options || {};
   var type = typeof val;
   if (type === 'string' && val.length > 0) {
     return parse(val);
-  } else if (type === 'number' && isFinite(val)) {
+  } else if (type === 'number' && isNaN(val) === false) {
     return options.long ? fmtLong(val) : fmtShort(val);
   }
   throw new Error(
@@ -21138,7 +21384,7 @@ function parse(str) {
   if (str.length > 100) {
     return;
   }
-  var match = /^(-?(?:\d+)?\.?\d+) *(milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|years?|yrs?|y)?$/i.exec(
+  var match = /^((?:\d+)?\.?\d+) *(milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|years?|yrs?|y)?$/i.exec(
     str
   );
   if (!match) {
@@ -21153,10 +21399,6 @@ function parse(str) {
     case 'yr':
     case 'y':
       return n * y;
-    case 'weeks':
-    case 'week':
-    case 'w':
-      return n * w;
     case 'days':
     case 'day':
     case 'd':
@@ -21199,17 +21441,16 @@ function parse(str) {
  */
 
 function fmtShort(ms) {
-  var msAbs = Math.abs(ms);
-  if (msAbs >= d) {
+  if (ms >= d) {
     return Math.round(ms / d) + 'd';
   }
-  if (msAbs >= h) {
+  if (ms >= h) {
     return Math.round(ms / h) + 'h';
   }
-  if (msAbs >= m) {
+  if (ms >= m) {
     return Math.round(ms / m) + 'm';
   }
-  if (msAbs >= s) {
+  if (ms >= s) {
     return Math.round(ms / s) + 's';
   }
   return ms + 'ms';
@@ -21224,36 +21465,32 @@ function fmtShort(ms) {
  */
 
 function fmtLong(ms) {
-  var msAbs = Math.abs(ms);
-  if (msAbs >= d) {
-    return plural(ms, msAbs, d, 'day');
-  }
-  if (msAbs >= h) {
-    return plural(ms, msAbs, h, 'hour');
-  }
-  if (msAbs >= m) {
-    return plural(ms, msAbs, m, 'minute');
-  }
-  if (msAbs >= s) {
-    return plural(ms, msAbs, s, 'second');
-  }
-  return ms + ' ms';
+  return plural(ms, d, 'day') ||
+    plural(ms, h, 'hour') ||
+    plural(ms, m, 'minute') ||
+    plural(ms, s, 'second') ||
+    ms + ' ms';
 }
 
 /**
  * Pluralization helper.
  */
 
-function plural(ms, msAbs, n, name) {
-  var isPlural = msAbs >= n * 1.5;
-  return Math.round(ms / n) + ' ' + name + (isPlural ? 's' : '');
+function plural(ms, n, name) {
+  if (ms < n) {
+    return;
+  }
+  if (ms < n * 1.5) {
+    return Math.floor(ms / n) + ' ' + name;
+  }
+  return Math.ceil(ms / n) + ' ' + name + 's';
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 9373:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 9373
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -21274,10 +21511,10 @@ const fromBase64 = (input) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 9381:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 9381
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -21330,16 +21567,212 @@ const memoize = (provider, isExpired, requiresRefresh) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 9444:
-/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+/***/ 9405
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+"use strict";
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  sM: () => (/* binding */ getUserAgentPlugin)
+});
+
+// UNUSED EXPORTS: getUserAgentMiddlewareOptions, userAgentMiddleware
+
+// EXTERNAL MODULE: ../../../node_modules/@aws-sdk/util-endpoints/dist-es/index.js + 15 modules
+var dist_es = __webpack_require__(1881);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/httpRequest.js
+var httpRequest = __webpack_require__(4274);
+;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/client/setFeature.js
+function setFeature(context, feature, value) {
+    if (!context.__aws_sdk_context) {
+        context.__aws_sdk_context = {
+            features: {},
+        };
+    }
+    else if (!context.__aws_sdk_context.features) {
+        context.__aws_sdk_context.features = {};
+    }
+    context.__aws_sdk_context.features[feature] = value;
+}
+
+;// ../../../node_modules/@aws-sdk/middleware-user-agent/dist-es/check-features.js
+
+const ACCOUNT_ID_ENDPOINT_REGEX = /\d{12}\.ddb/;
+async function checkFeatures(context, config, args) {
+    const request = args.request;
+    if (request?.headers?.["smithy-protocol"] === "rpc-v2-cbor") {
+        setFeature(context, "PROTOCOL_RPC_V2_CBOR", "M");
+    }
+    if (typeof config.retryStrategy === "function") {
+        const retryStrategy = await config.retryStrategy();
+        if (typeof retryStrategy.acquireInitialRetryToken === "function") {
+            if (retryStrategy.constructor?.name?.includes("Adaptive")) {
+                setFeature(context, "RETRY_MODE_ADAPTIVE", "F");
+            }
+            else {
+                setFeature(context, "RETRY_MODE_STANDARD", "E");
+            }
+        }
+        else {
+            setFeature(context, "RETRY_MODE_LEGACY", "D");
+        }
+    }
+    if (typeof config.accountIdEndpointMode === "function") {
+        const endpointV2 = context.endpointV2;
+        if (String(endpointV2?.url?.hostname).match(ACCOUNT_ID_ENDPOINT_REGEX)) {
+            setFeature(context, "ACCOUNT_ID_ENDPOINT", "O");
+        }
+        switch (await config.accountIdEndpointMode?.()) {
+            case "disabled":
+                setFeature(context, "ACCOUNT_ID_MODE_DISABLED", "Q");
+                break;
+            case "preferred":
+                setFeature(context, "ACCOUNT_ID_MODE_PREFERRED", "P");
+                break;
+            case "required":
+                setFeature(context, "ACCOUNT_ID_MODE_REQUIRED", "R");
+                break;
+        }
+    }
+    const identity = context.__smithy_context?.selectedHttpAuthScheme?.identity;
+    if (identity?.$source) {
+        const credentials = identity;
+        if (credentials.accountId) {
+            setFeature(context, "RESOLVED_ACCOUNT_ID", "T");
+        }
+        for (const [key, value] of Object.entries(credentials.$source ?? {})) {
+            setFeature(context, key, value);
+        }
+    }
+}
+
+;// ../../../node_modules/@aws-sdk/middleware-user-agent/dist-es/constants.js
+const USER_AGENT = "user-agent";
+const X_AMZ_USER_AGENT = "x-amz-user-agent";
+const SPACE = " ";
+const UA_NAME_SEPARATOR = "/";
+const UA_NAME_ESCAPE_REGEX = /[^!$%&'*+\-.^_`|~\w]/g;
+const UA_VALUE_ESCAPE_REGEX = /[^!$%&'*+\-.^_`|~\w#]/g;
+const UA_ESCAPE_CHAR = "-";
+
+;// ../../../node_modules/@aws-sdk/middleware-user-agent/dist-es/encode-features.js
+const BYTE_LIMIT = 1024;
+function encodeFeatures(features) {
+    let buffer = "";
+    for (const key in features) {
+        const val = features[key];
+        if (buffer.length + val.length + 1 <= BYTE_LIMIT) {
+            if (buffer.length) {
+                buffer += "," + val;
+            }
+            else {
+                buffer += val;
+            }
+            continue;
+        }
+        break;
+    }
+    return buffer;
+}
+
+;// ../../../node_modules/@aws-sdk/middleware-user-agent/dist-es/user-agent-middleware.js
+
+
+
+
+
+const userAgentMiddleware = (options) => (next, context) => async (args) => {
+    const { request } = args;
+    if (!httpRequest/* HttpRequest */.K.isInstance(request)) {
+        return next(args);
+    }
+    const { headers } = request;
+    const userAgent = context?.userAgent?.map(escapeUserAgent) || [];
+    const defaultUserAgent = (await options.defaultUserAgentProvider()).map(escapeUserAgent);
+    await checkFeatures(context, options, args);
+    const awsContext = context;
+    defaultUserAgent.push(`m/${encodeFeatures(Object.assign({}, context.__smithy_context?.features, awsContext.__aws_sdk_context?.features))}`);
+    const customUserAgent = options?.customUserAgent?.map(escapeUserAgent) || [];
+    const appId = await options.userAgentAppId();
+    if (appId) {
+        defaultUserAgent.push(escapeUserAgent([`app`, `${appId}`]));
+    }
+    const prefix = (0,dist_es/* getUserAgentPrefix */.vL)();
+    const sdkUserAgentValue = (prefix ? [prefix] : [])
+        .concat([...defaultUserAgent, ...userAgent, ...customUserAgent])
+        .join(SPACE);
+    const normalUAValue = [
+        ...defaultUserAgent.filter((section) => section.startsWith("aws-sdk-")),
+        ...customUserAgent,
+    ].join(SPACE);
+    if (options.runtime !== "browser") {
+        if (normalUAValue) {
+            headers[X_AMZ_USER_AGENT] = headers[X_AMZ_USER_AGENT]
+                ? `${headers[USER_AGENT]} ${normalUAValue}`
+                : normalUAValue;
+        }
+        headers[USER_AGENT] = sdkUserAgentValue;
+    }
+    else {
+        headers[X_AMZ_USER_AGENT] = sdkUserAgentValue;
+    }
+    return next({
+        ...args,
+        request,
+    });
+};
+const escapeUserAgent = (userAgentPair) => {
+    const name = userAgentPair[0]
+        .split(UA_NAME_SEPARATOR)
+        .map((part) => part.replace(UA_NAME_ESCAPE_REGEX, UA_ESCAPE_CHAR))
+        .join(UA_NAME_SEPARATOR);
+    const version = userAgentPair[1]?.replace(UA_VALUE_ESCAPE_REGEX, UA_ESCAPE_CHAR);
+    const prefixSeparatorIndex = name.indexOf(UA_NAME_SEPARATOR);
+    const prefix = name.substring(0, prefixSeparatorIndex);
+    let uaName = name.substring(prefixSeparatorIndex + 1);
+    if (prefix === "api") {
+        uaName = uaName.toLowerCase();
+    }
+    return [prefix, uaName, version]
+        .filter((item) => item && item.length > 0)
+        .reduce((acc, item, index) => {
+        switch (index) {
+            case 0:
+                return item;
+            case 1:
+                return `${acc}/${item}`;
+            default:
+                return `${acc}#${item}`;
+        }
+    }, "");
+};
+const getUserAgentMiddlewareOptions = {
+    name: "getUserAgentMiddleware",
+    step: "build",
+    priority: "low",
+    tags: ["SET_USER_AGENT", "USER_AGENT"],
+    override: true,
+};
+const getUserAgentPlugin = (config) => ({
+    applyToStack: (clientStack) => {
+        clientStack.add(userAgentMiddleware(config), getUserAgentMiddlewareOptions);
+    },
+});
+
+
+/***/ },
+
+/***/ 9444
+(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.metricsService = exports.CloudWatchMetricsService = void 0;
-const client_cloudwatch_1 = __webpack_require__(8410);
+const client_cloudwatch_1 = __webpack_require__(1564);
 /**
  * CloudWatch Metrics Service
  * Handles publishing custom metrics to CloudWatch for monitoring and alerting
@@ -21654,10 +22087,10 @@ exports.CloudWatchMetricsService = CloudWatchMetricsService;
 exports.metricsService = new CloudWatchMetricsService();
 
 
-/***/ }),
+/***/ },
 
-/***/ 9467:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 9467
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -21670,31 +22103,200 @@ const DEFAULT_PROFILE = "default";
 const getProfileName = (init) => init.profile || process.env[ENV_PROFILE] || DEFAULT_PROFILE;
 
 
-/***/ }),
+/***/ },
 
-/***/ 9492:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 9562
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   w: () => (/* binding */ collectBodyString)
-/* harmony export */ });
-/* harmony import */ var _smithy_smithy_client__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(242);
 
-const collectBodyString = (streamBody, context) => (0,_smithy_smithy_client__WEBPACK_IMPORTED_MODULE_0__/* .collectBody */ .P)(streamBody, context).then((body) => context.utf8Encoder(body));
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  n: () => (/* binding */ getRecursionDetectionPlugin)
+});
+
+;// ../../../node_modules/@aws-sdk/middleware-recursion-detection/dist-es/configuration.js
+const recursionDetectionMiddlewareOptions = {
+    step: "build",
+    tags: ["RECURSION_DETECTION"],
+    name: "recursionDetectionMiddleware",
+    override: true,
+    priority: "low",
+};
+
+;// ../../../node_modules/@aws/lambda-invoke-store/dist-es/invoke-store.js
+const PROTECTED_KEYS = {
+    REQUEST_ID: Symbol.for("_AWS_LAMBDA_REQUEST_ID"),
+    X_RAY_TRACE_ID: Symbol.for("_AWS_LAMBDA_X_RAY_TRACE_ID"),
+    TENANT_ID: Symbol.for("_AWS_LAMBDA_TENANT_ID"),
+};
+const NO_GLOBAL_AWS_LAMBDA = ["true", "1"].includes(process.env?.AWS_LAMBDA_NODEJS_NO_GLOBAL_AWSLAMBDA ?? "");
+if (!NO_GLOBAL_AWS_LAMBDA) {
+    globalThis.awslambda = globalThis.awslambda || {};
+}
+class InvokeStoreBase {
+    static PROTECTED_KEYS = PROTECTED_KEYS;
+    isProtectedKey(key) {
+        return Object.values(PROTECTED_KEYS).includes(key);
+    }
+    getRequestId() {
+        return this.get(PROTECTED_KEYS.REQUEST_ID) ?? "-";
+    }
+    getXRayTraceId() {
+        return this.get(PROTECTED_KEYS.X_RAY_TRACE_ID);
+    }
+    getTenantId() {
+        return this.get(PROTECTED_KEYS.TENANT_ID);
+    }
+}
+class InvokeStoreSingle extends InvokeStoreBase {
+    currentContext;
+    getContext() {
+        return this.currentContext;
+    }
+    hasContext() {
+        return this.currentContext !== undefined;
+    }
+    get(key) {
+        return this.currentContext?.[key];
+    }
+    set(key, value) {
+        if (this.isProtectedKey(key)) {
+            throw new Error(`Cannot modify protected Lambda context field: ${String(key)}`);
+        }
+        this.currentContext = this.currentContext || {};
+        this.currentContext[key] = value;
+    }
+    run(context, fn) {
+        this.currentContext = context;
+        return fn();
+    }
+}
+class InvokeStoreMulti extends InvokeStoreBase {
+    als;
+    static async create() {
+        const instance = new InvokeStoreMulti();
+        const asyncHooks = await Promise.resolve(/* import() */).then(__webpack_require__.t.bind(__webpack_require__, 6698, 23));
+        instance.als = new asyncHooks.AsyncLocalStorage();
+        return instance;
+    }
+    getContext() {
+        return this.als.getStore();
+    }
+    hasContext() {
+        return this.als.getStore() !== undefined;
+    }
+    get(key) {
+        return this.als.getStore()?.[key];
+    }
+    set(key, value) {
+        if (this.isProtectedKey(key)) {
+            throw new Error(`Cannot modify protected Lambda context field: ${String(key)}`);
+        }
+        const store = this.als.getStore();
+        if (!store) {
+            throw new Error("No context available");
+        }
+        store[key] = value;
+    }
+    run(context, fn) {
+        return this.als.run(context, fn);
+    }
+}
+var InvokeStore;
+(function (InvokeStore) {
+    let instance = null;
+    async function getInstanceAsync() {
+        if (!instance) {
+            instance = (async () => {
+                const isMulti = "AWS_LAMBDA_MAX_CONCURRENCY" in process.env;
+                const newInstance = isMulti
+                    ? await InvokeStoreMulti.create()
+                    : new InvokeStoreSingle();
+                if (!NO_GLOBAL_AWS_LAMBDA && globalThis.awslambda?.InvokeStore) {
+                    return globalThis.awslambda.InvokeStore;
+                }
+                else if (!NO_GLOBAL_AWS_LAMBDA && globalThis.awslambda) {
+                    globalThis.awslambda.InvokeStore = newInstance;
+                    return newInstance;
+                }
+                else {
+                    return newInstance;
+                }
+            })();
+        }
+        return instance;
+    }
+    InvokeStore.getInstanceAsync = getInstanceAsync;
+    InvokeStore._testing = process.env.AWS_LAMBDA_BENCHMARK_MODE === "1"
+        ? {
+            reset: () => {
+                instance = null;
+                if (globalThis.awslambda?.InvokeStore) {
+                    delete globalThis.awslambda.InvokeStore;
+                }
+                globalThis.awslambda = { InvokeStore: undefined };
+            },
+        }
+        : undefined;
+})(InvokeStore || (InvokeStore = {}));
 
 
-/***/ }),
 
-/***/ 9630:
-/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/httpRequest.js
+var httpRequest = __webpack_require__(4274);
+;// ../../../node_modules/@aws-sdk/middleware-recursion-detection/dist-es/recursionDetectionMiddleware.js
+
+
+const TRACE_ID_HEADER_NAME = "X-Amzn-Trace-Id";
+const ENV_LAMBDA_FUNCTION_NAME = "AWS_LAMBDA_FUNCTION_NAME";
+const ENV_TRACE_ID = "_X_AMZN_TRACE_ID";
+const recursionDetectionMiddleware = () => (next) => async (args) => {
+    const { request } = args;
+    if (!httpRequest/* HttpRequest */.K.isInstance(request)) {
+        return next(args);
+    }
+    const traceIdHeader = Object.keys(request.headers ?? {}).find((h) => h.toLowerCase() === TRACE_ID_HEADER_NAME.toLowerCase()) ??
+        TRACE_ID_HEADER_NAME;
+    if (request.headers.hasOwnProperty(traceIdHeader)) {
+        return next(args);
+    }
+    const functionName = process.env[ENV_LAMBDA_FUNCTION_NAME];
+    const traceIdFromEnv = process.env[ENV_TRACE_ID];
+    const invokeStore = await InvokeStore.getInstanceAsync();
+    const traceIdFromInvokeStore = invokeStore?.getXRayTraceId();
+    const traceId = traceIdFromInvokeStore ?? traceIdFromEnv;
+    const nonEmptyString = (str) => typeof str === "string" && str.length > 0;
+    if (nonEmptyString(functionName) && nonEmptyString(traceId)) {
+        request.headers[TRACE_ID_HEADER_NAME] = traceId;
+    }
+    return next({
+        ...args,
+        request,
+    });
+};
+
+;// ../../../node_modules/@aws-sdk/middleware-recursion-detection/dist-es/getRecursionDetectionPlugin.js
+
+
+const getRecursionDetectionPlugin = (options) => ({
+    applyToStack: (clientStack) => {
+        clientStack.add(recursionDetectionMiddleware(), recursionDetectionMiddlewareOptions);
+    },
+});
+
+
+/***/ },
+
+/***/ 9630
+(module, __unused_webpack_exports, __webpack_require__) {
 
 module.exports = { ...__webpack_require__(4715) }
 
-/***/ }),
+/***/ },
 
-/***/ 9673:
-/***/ ((module) => {
+/***/ 9673
+(module) {
 
 /**
  * lodash (Custom Build) <https://lodash.com/>
@@ -22443,10 +23045,10 @@ function values(object) {
 module.exports = includes;
 
 
-/***/ }),
+/***/ },
 
-/***/ 9786:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 9786
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -22508,128 +23110,37 @@ const parseIni = (iniData) => {
 };
 
 
-/***/ }),
+/***/ },
 
-/***/ 9832:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 9825
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  TM: () => (/* binding */ getSerdePlugin),
-  Ou: () => (/* binding */ serializerMiddlewareOption)
-});
-
-// UNUSED EXPORTS: deserializerMiddlewareOption
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/httpResponse.js
-var httpResponse = __webpack_require__(156);
-;// ../../../node_modules/@smithy/middleware-serde/dist-es/deserializerMiddleware.js
-
-const deserializerMiddleware = (options, deserializer) => (next, context) => async (args) => {
-    const { response } = await next(args);
-    try {
-        const parsed = await deserializer(response, options);
-        return {
-            response,
-            output: parsed,
-        };
-    }
-    catch (error) {
-        Object.defineProperty(error, "$response", {
-            value: response,
-            enumerable: false,
-            writable: false,
-            configurable: false,
-        });
-        if (!("$metadata" in error)) {
-            const hint = `Deserialization error: to see the raw response, inspect the hidden field {error}.$response on this object.`;
-            try {
-                error.message += "\n  " + hint;
-            }
-            catch (e) {
-                if (!context.logger || context.logger?.constructor?.name === "NoOpLogger") {
-                    console.warn(hint);
-                }
-                else {
-                    context.logger?.warn?.(hint);
-                }
-            }
-            if (typeof error.$responseBodyText !== "undefined") {
-                if (error.$response) {
-                    error.$response.body = error.$responseBodyText;
-                }
-            }
-            try {
-                if (httpResponse/* HttpResponse */.c.isInstance(response)) {
-                    const { headers = {} } = response;
-                    const headerEntries = Object.entries(headers);
-                    error.$metadata = {
-                        httpStatusCode: response.statusCode,
-                        requestId: findHeader(/^x-[\w-]+-request-?id$/, headerEntries),
-                        extendedRequestId: findHeader(/^x-[\w-]+-id-2$/, headerEntries),
-                        cfId: findHeader(/^x-[\w-]+-cf-id$/, headerEntries),
-                    };
-                }
-            }
-            catch (e) {
-            }
-        }
-        throw error;
-    }
-};
-const findHeader = (pattern, headers) => {
-    return (headers.find(([k]) => {
-        return k.match(pattern);
-    }) || [void 0, void 1])[1];
-};
-
-;// ../../../node_modules/@smithy/middleware-serde/dist-es/serializerMiddleware.js
-const serializerMiddleware = (options, serializer) => (next, context) => async (args) => {
-    const endpointConfig = options;
-    const endpoint = context.endpointV2?.url && endpointConfig.urlParser
-        ? async () => endpointConfig.urlParser(context.endpointV2.url)
-        : endpointConfig.endpoint;
-    if (!endpoint) {
-        throw new Error("No valid endpoint provider available.");
-    }
-    const request = await serializer(args.input, { ...options, endpoint });
-    return next({
-        ...args,
-        request,
-    });
-};
-
-;// ../../../node_modules/@smithy/middleware-serde/dist-es/serdePlugin.js
-
-
-const deserializerMiddlewareOption = {
-    name: "deserializerMiddleware",
-    step: "deserialize",
-    tags: ["DESERIALIZER"],
-    override: true,
-};
-const serializerMiddlewareOption = {
-    name: "serializerMiddleware",
-    step: "serialize",
-    tags: ["SERIALIZER"],
-    override: true,
-};
-function getSerdePlugin(config, serializer, deserializer) {
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   $: () => (/* binding */ resolveAwsRegionExtensionConfiguration),
+/* harmony export */   R: () => (/* binding */ getAwsRegionExtensionConfiguration)
+/* harmony export */ });
+const getAwsRegionExtensionConfiguration = (runtimeConfig) => {
     return {
-        applyToStack: (commandStack) => {
-            commandStack.add(deserializerMiddleware(config, deserializer), deserializerMiddlewareOption);
-            commandStack.add(serializerMiddleware(config, serializer), serializerMiddlewareOption);
+        setRegion(region) {
+            runtimeConfig.region = region;
+        },
+        region() {
+            return runtimeConfig.region;
         },
     };
-}
+};
+const resolveAwsRegionExtensionConfiguration = (awsRegionExtensionConfiguration) => {
+    return {
+        region: awsRegionExtensionConfiguration.region(),
+    };
+};
 
 
-/***/ }),
+/***/ },
 
-/***/ 9884:
-/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+/***/ 9884
+(__unused_webpack_module, exports, __webpack_require__) {
 
 "use strict";
 
@@ -22794,18 +23305,18 @@ async function executeTransaction(callback, transactionName = 'transaction') {
 }
 
 
-/***/ }),
+/***/ },
 
-/***/ 9896:
-/***/ ((module) => {
+/***/ 9896
+(module) {
 
 "use strict";
 module.exports = require("fs");
 
-/***/ }),
+/***/ },
 
-/***/ 9912:
-/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+/***/ 9912
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -22815,7 +23326,7 @@ const IP_V4_REGEX = new RegExp(`^(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]\\d|\\d)(?:\\
 const isIpAddress = (value) => IP_V4_REGEX.test(value) || (value.startsWith("[") && value.endsWith("]"));
 
 
-/***/ })
+/***/ }
 
 /******/ 	});
 /************************************************************************/
@@ -22859,6 +23370,36 @@ const isIpAddress = (value) => IP_V4_REGEX.test(value) || (value.startsWith("[")
 /******/ 				() => (module);
 /******/ 			__webpack_require__.d(getter, { a: getter });
 /******/ 			return getter;
+/******/ 		};
+/******/ 	})();
+/******/ 	
+/******/ 	/* webpack/runtime/create fake namespace object */
+/******/ 	(() => {
+/******/ 		var getProto = Object.getPrototypeOf ? (obj) => (Object.getPrototypeOf(obj)) : (obj) => (obj.__proto__);
+/******/ 		var leafPrototypes;
+/******/ 		// create a fake namespace object
+/******/ 		// mode & 1: value is a module id, require it
+/******/ 		// mode & 2: merge all properties of value into the ns
+/******/ 		// mode & 4: return value when already ns object
+/******/ 		// mode & 16: return value when it's Promise-like
+/******/ 		// mode & 8|1: behave like require
+/******/ 		__webpack_require__.t = function(value, mode) {
+/******/ 			if(mode & 1) value = this(value);
+/******/ 			if(mode & 8) return value;
+/******/ 			if(typeof value === 'object' && value) {
+/******/ 				if((mode & 4) && value.__esModule) return value;
+/******/ 				if((mode & 16) && typeof value.then === 'function') return value;
+/******/ 			}
+/******/ 			var ns = Object.create(null);
+/******/ 			__webpack_require__.r(ns);
+/******/ 			var def = {};
+/******/ 			leafPrototypes = leafPrototypes || [null, getProto({}), getProto([]), getProto(getProto)];
+/******/ 			for(var current = mode & 2 && value; (typeof current == 'object' || typeof current == 'function') && !~leafPrototypes.indexOf(current); current = getProto(current)) {
+/******/ 				Object.getOwnPropertyNames(current).forEach((key) => (def[key] = () => (value[key])));
+/******/ 			}
+/******/ 			def['default'] = () => (value);
+/******/ 			__webpack_require__.d(ns, def);
+/******/ 			return ns;
 /******/ 		};
 /******/ 	})();
 /******/ 	

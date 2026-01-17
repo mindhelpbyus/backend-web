@@ -1,155 +1,126 @@
--- CreateEnum for User roles
-CREATE TYPE "UserRole" AS ENUM ('therapist', 'client', 'admin');
-
--- CreateEnum for Appointment status
-CREATE TYPE "AppointmentStatus" AS ENUM ('scheduled', 'confirmed', 'completed', 'cancelled', 'no-show');
-
--- CreateEnum for Appointment type
-CREATE TYPE "AppointmentType" AS ENUM ('individual', 'couples', 'family', 'group');
-
--- CreateEnum for Clinical Note type
-CREATE TYPE "ClinicalNoteType" AS ENUM ('SOAP', 'DAP', 'progress_note');
-
--- CreateEnum for Safety Risk Level
-CREATE TYPE "SafetyRiskLevel" AS ENUM ('low', 'medium', 'high');
-
--- CreateTable Organization
+-- CreateTable
 CREATE TABLE "Organization" (
-    "id" SERIAL NOT NULL PRIMARY KEY,
-    "name" VARCHAR(255) NOT NULL UNIQUE,
-    "slug" VARCHAR(255) NOT NULL UNIQUE,
+    "id" SERIAL NOT NULL,
+    "name" TEXT NOT NULL,
+    "slug" TEXT NOT NULL,
     "description" TEXT,
-    "logo" VARCHAR(500),
-    "website" VARCHAR(500),
-    "phone" VARCHAR(20),
-    "email" VARCHAR(255),
-    "address" VARCHAR(500),
-    "city" VARCHAR(100),
-    "state" VARCHAR(100),
-    "zipCode" VARCHAR(20),
-    "country" VARCHAR(100),
-    "timezone" VARCHAR(50) NOT NULL DEFAULT 'UTC',
+    "logo" TEXT,
+    "website" TEXT,
+    "phone" TEXT,
+    "email" TEXT,
+    "address" TEXT,
+    "city" TEXT,
+    "state" TEXT,
+    "zipCode" TEXT,
+    "country" TEXT,
+    "timezone" TEXT NOT NULL DEFAULT 'UTC',
     "isActive" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(3) NOT NULL
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "Organization_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex on Organization
-CREATE INDEX "Organization_slug_idx" ON "Organization"("slug");
-CREATE INDEX "Organization_isActive_idx" ON "Organization"("isActive");
-
--- CreateTable User
+-- CreateTable
 CREATE TABLE "User" (
-    "id" SERIAL NOT NULL PRIMARY KEY,
-    "email" VARCHAR(255) NOT NULL UNIQUE,
-    "firstName" VARCHAR(100) NOT NULL,
-    "lastName" VARCHAR(100) NOT NULL,
-    "role" VARCHAR(50) NOT NULL,
+    "id" SERIAL NOT NULL,
+    "email" TEXT NOT NULL,
+    "firstName" TEXT NOT NULL,
+    "lastName" TEXT NOT NULL,
+    "role" TEXT NOT NULL,
+    "gender" TEXT,
+    "dateOfBirth" TIMESTAMP(3),
+    "profilePhoto" TEXT,
     "isActive" BOOLEAN NOT NULL DEFAULT true,
     "organizationId" INTEGER,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
-    CONSTRAINT "User_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+
+    CONSTRAINT "User_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex on User
-CREATE INDEX "User_email_idx" ON "User"("email");
-CREATE INDEX "User_role_idx" ON "User"("role");
-CREATE INDEX "User_organizationId_idx" ON "User"("organizationId");
-CREATE INDEX "User_isActive_idx" ON "User"("isActive");
-
--- CreateTable TherapistProfile
+-- CreateTable
 CREATE TABLE "TherapistProfile" (
-    "id" SERIAL NOT NULL PRIMARY KEY,
-    "userId" INTEGER NOT NULL UNIQUE,
-    "licenseNumber" VARCHAR(100),
-    "licenseState" VARCHAR(50),
+    "userId" INTEGER NOT NULL,
+    "title" TEXT,
+    "licenseNumber" TEXT,
+    "licenseState" TEXT,
     "licenseExpiration" TIMESTAMP(3),
-    "npi" VARCHAR(20),
+    "npi" TEXT,
     "clinicalSpecialties" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "therapeuticModalities" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "languagesSpoken" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "sessionLengthsOffered" INTEGER[] DEFAULT ARRAY[]::INTEGER[],
     "acceptedInsurances" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "sessionFees" DOUBLE PRECISION,
     "bio" TEXT,
-    "profilePhoto" VARCHAR(500),
     "yearsOfExperience" INTEGER,
+    "location" TEXT,
+    "rating" DOUBLE PRECISION,
     "acceptingNewClients" BOOLEAN NOT NULL DEFAULT true,
     "weeklySchedule" JSONB,
-    "timezone" VARCHAR(50) NOT NULL DEFAULT 'UTC',
+    "timezone" TEXT NOT NULL DEFAULT 'UTC',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
-    CONSTRAINT "TherapistProfile_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+
+    CONSTRAINT "TherapistProfile_pkey" PRIMARY KEY ("userId")
 );
 
--- CreateIndex on TherapistProfile
-CREATE INDEX "TherapistProfile_userId_idx" ON "TherapistProfile"("userId");
-CREATE INDEX "TherapistProfile_acceptingNewClients_idx" ON "TherapistProfile"("acceptingNewClients");
-
--- CreateTable ClientProfile
+-- CreateTable
 CREATE TABLE "ClientProfile" (
-    "id" SERIAL NOT NULL PRIMARY KEY,
-    "userId" INTEGER NOT NULL UNIQUE,
+    "userId" INTEGER NOT NULL,
     "assignedTherapistId" INTEGER,
     "medicalHistory" JSONB,
     "treatmentPlan" JSONB,
-    "safetyRiskLevel" VARCHAR(50),
+    "safetyRiskLevel" TEXT,
     "safetyRiskAssessment" JSONB,
     "emergencyContact" JSONB,
-    "insuranceProvider" VARCHAR(255),
-    "insurancePolicyNumber" VARCHAR(100),
-    "insuranceGroupNumber" VARCHAR(100),
+    "insuranceProvider" TEXT,
+    "insurancePolicyNumber" TEXT,
+    "insuranceGroupNumber" TEXT,
     "preferredSessionLength" INTEGER,
-    "preferredTherapyType" VARCHAR(100),
+    "preferredTherapyType" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
-    CONSTRAINT "ClientProfile_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "ClientProfile_assignedTherapistId_fkey" FOREIGN KEY ("assignedTherapistId") REFERENCES "TherapistProfile" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+
+    CONSTRAINT "ClientProfile_pkey" PRIMARY KEY ("userId")
 );
 
--- CreateIndex on ClientProfile
-CREATE INDEX "ClientProfile_userId_idx" ON "ClientProfile"("userId");
-CREATE INDEX "ClientProfile_assignedTherapistId_idx" ON "ClientProfile"("assignedTherapistId");
-CREATE INDEX "ClientProfile_safetyRiskLevel_idx" ON "ClientProfile"("safetyRiskLevel");
-
--- CreateTable Appointment
+-- CreateTable
 CREATE TABLE "Appointment" (
-    "id" SERIAL NOT NULL PRIMARY KEY,
+    "id" SERIAL NOT NULL,
     "organizationId" INTEGER,
     "therapistId" INTEGER NOT NULL,
     "clientId" INTEGER,
     "startTime" TIMESTAMP(3) NOT NULL,
     "endTime" TIMESTAMP(3) NOT NULL,
-    "type" VARCHAR(50) NOT NULL,
-    "status" VARCHAR(50) NOT NULL DEFAULT 'scheduled',
+    "type" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'scheduled',
+    "consultingReason" TEXT,
+    "sessionFees" DOUBLE PRECISION,
+    "gst" DOUBLE PRECISION,
+    "serviceCharge" DOUBLE PRECISION,
+    "totalFees" DOUBLE PRECISION,
     "notes" TEXT,
-    "videoRoomUrl" VARCHAR(500),
-    "videoRoomId" VARCHAR(255),
+    "videoRoomUrl" TEXT,
+    "videoRoomId" TEXT,
     "cancelledAt" TIMESTAMP(3),
     "cancelledBy" INTEGER,
     "cancellationReason" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
-    CONSTRAINT "Appointment_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "Appointment_therapistId_fkey" FOREIGN KEY ("therapistId") REFERENCES "User" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "Appointment_clientId_fkey" FOREIGN KEY ("clientId") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+
+    CONSTRAINT "Appointment_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex on Appointment
-CREATE INDEX "Appointment_therapistId_idx" ON "Appointment"("therapistId");
-CREATE INDEX "Appointment_clientId_idx" ON "Appointment"("clientId");
-CREATE INDEX "Appointment_organizationId_idx" ON "Appointment"("organizationId");
-CREATE INDEX "Appointment_startTime_idx" ON "Appointment"("startTime");
-CREATE INDEX "Appointment_status_idx" ON "Appointment"("status");
-
--- CreateTable ClinicalNote
+-- CreateTable
 CREATE TABLE "ClinicalNote" (
-    "id" SERIAL NOT NULL PRIMARY KEY,
+    "id" SERIAL NOT NULL,
     "organizationId" INTEGER,
     "appointmentId" INTEGER,
     "therapistId" INTEGER NOT NULL,
     "clientId" INTEGER,
-    "noteType" VARCHAR(50) NOT NULL,
+    "noteType" TEXT NOT NULL,
     "subjective" TEXT,
     "objective" TEXT,
     "assessment" TEXT,
@@ -161,19 +132,99 @@ CREATE TABLE "ClinicalNote" (
     "addendums" JSONB[] DEFAULT ARRAY[]::JSONB[],
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
-    CONSTRAINT "ClinicalNote_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "ClinicalNote_appointmentId_fkey" FOREIGN KEY ("appointmentId") REFERENCES "Appointment" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT "ClinicalNote_therapistId_fkey" FOREIGN KEY ("therapistId") REFERENCES "User" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+
+    CONSTRAINT "ClinicalNote_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex on ClinicalNote
+-- CreateIndex
+CREATE UNIQUE INDEX "Organization_name_key" ON "Organization"("name");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Organization_slug_key" ON "Organization"("slug");
+
+-- CreateIndex
+CREATE INDEX "Organization_slug_idx" ON "Organization"("slug");
+
+-- CreateIndex
+CREATE INDEX "Organization_isActive_idx" ON "Organization"("isActive");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
+
+-- CreateIndex
+CREATE INDEX "User_email_idx" ON "User"("email");
+
+-- CreateIndex
+CREATE INDEX "User_role_idx" ON "User"("role");
+
+-- CreateIndex
+CREATE INDEX "User_organizationId_idx" ON "User"("organizationId");
+
+-- CreateIndex
+CREATE INDEX "User_isActive_idx" ON "User"("isActive");
+
+-- CreateIndex
+CREATE INDEX "TherapistProfile_acceptingNewClients_idx" ON "TherapistProfile"("acceptingNewClients");
+
+-- CreateIndex
+CREATE INDEX "ClientProfile_assignedTherapistId_idx" ON "ClientProfile"("assignedTherapistId");
+
+-- CreateIndex
+CREATE INDEX "ClientProfile_safetyRiskLevel_idx" ON "ClientProfile"("safetyRiskLevel");
+
+-- CreateIndex
+CREATE INDEX "Appointment_therapistId_idx" ON "Appointment"("therapistId");
+
+-- CreateIndex
+CREATE INDEX "Appointment_clientId_idx" ON "Appointment"("clientId");
+
+-- CreateIndex
+CREATE INDEX "Appointment_organizationId_idx" ON "Appointment"("organizationId");
+
+-- CreateIndex
+CREATE INDEX "Appointment_startTime_idx" ON "Appointment"("startTime");
+
+-- CreateIndex
+CREATE INDEX "Appointment_status_idx" ON "Appointment"("status");
+
+-- CreateIndex
 CREATE INDEX "ClinicalNote_organizationId_idx" ON "ClinicalNote"("organizationId");
+
+-- CreateIndex
 CREATE INDEX "ClinicalNote_appointmentId_idx" ON "ClinicalNote"("appointmentId");
+
+-- CreateIndex
 CREATE INDEX "ClinicalNote_therapistId_idx" ON "ClinicalNote"("therapistId");
+
+-- CreateIndex
 CREATE INDEX "ClinicalNote_isSigned_idx" ON "ClinicalNote"("isSigned");
 
--- Create performance indexes
-CREATE INDEX "User_email_role_idx" ON "User"("email", "role");
-CREATE INDEX "Appointment_therapistId_startTime_idx" ON "Appointment"("therapistId", "startTime");
-CREATE INDEX "Appointment_clientId_startTime_idx" ON "Appointment"("clientId", "startTime");
-CREATE INDEX "ClinicalNote_therapistId_createdAt_idx" ON "ClinicalNote"("therapistId", "createdAt");
+-- AddForeignKey
+ALTER TABLE "User" ADD CONSTRAINT "User_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "TherapistProfile" ADD CONSTRAINT "TherapistProfile_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ClientProfile" ADD CONSTRAINT "ClientProfile_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ClientProfile" ADD CONSTRAINT "ClientProfile_assignedTherapistId_fkey" FOREIGN KEY ("assignedTherapistId") REFERENCES "TherapistProfile"("userId") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Appointment" ADD CONSTRAINT "Appointment_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Appointment" ADD CONSTRAINT "Appointment_therapistId_fkey" FOREIGN KEY ("therapistId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Appointment" ADD CONSTRAINT "Appointment_clientId_fkey" FOREIGN KEY ("clientId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ClinicalNote" ADD CONSTRAINT "ClinicalNote_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ClinicalNote" ADD CONSTRAINT "ClinicalNote_appointmentId_fkey" FOREIGN KEY ("appointmentId") REFERENCES "Appointment"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ClinicalNote" ADD CONSTRAINT "ClinicalNote_therapistId_fkey" FOREIGN KEY ("therapistId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

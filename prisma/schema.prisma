@@ -48,6 +48,7 @@ model User {
   lastName              String
   role                  String                // 'therapist', 'client', 'admin'
   gender                String?               // 'male', 'female', 'non-binary', 'prefer_not_to_say', etc.
+  dateOfBirth           DateTime?             // Date of birth
   profilePhoto          String?               // Profile photo URL - common for both therapist and client
   isActive              Boolean               @default(true)
   organizationId        Int?
@@ -81,6 +82,7 @@ model TherapistProfile {
   languagesSpoken       String[]              @default([])  // JSON array of languages
   sessionLengthsOffered Int[]                 @default([])  // Array of session lengths in minutes
   acceptedInsurances    String[]              @default([])  // JSON array of insurance providers
+  sessionFees           Float?                // Session fees in currency units
   bio                   String?
   yearsOfExperience     Int?
   location              String?               // City, state or full address
@@ -133,6 +135,11 @@ model Appointment {
   endTime               DateTime
   type                  String                // 'individual', 'couples', 'family', 'group'
   status                String                @default("scheduled")  // 'scheduled', 'confirmed', 'completed', 'cancelled', 'no-show'
+  consultingReason      String?               // Reason for consultation
+  sessionFees           Float?                // Session fees in currency units
+  gst                   Float?                // GST (Goods and Services Tax)
+  serviceCharge         Float?                // Service charge
+  totalFees             Float?                // Total fees (sessionFees + gst + serviceCharge)
   notes                 String?
   videoRoomUrl          String?
   videoRoomId           String?
