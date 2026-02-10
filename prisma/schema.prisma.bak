@@ -1,0 +1,194 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-1.0.x", "linux-musl"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Organization model for multi-tenant support
+model Organization {
+  id                    Int                   @id @default(autoincrement())
+  name                  String                @unique
+  slug                  String                @unique
+  description           String?
+  logo                  String?
+  website               String?
+  phone                 String?
+  email                 String?
+  address               String?
+  city                  String?
+  state                 String?
+  zipCode               String?
+  country               String?
+  timezone              String                @default("UTC")
+  isActive              Boolean               @default(true)
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  
+  // Relations
+  users                 User[]
+  clinicalNotes         ClinicalNote[]
+  appointments          Appointment[]
+
+  @@index([slug])
+  @@index([isActive])
+}
+
+// User model - unified for therapists, clients, and admins
+model User {
+  id                    Int                   @id @default(autoincrement())
+  email                 String                @unique
+  firstName             String
+  lastName              String
+  role                  String                // 'therapist', 'client', 'admin'
+  gender                String?               // 'male', 'female', 'non-binary', 'prefer_not_to_say', etc.
+  dateOfBirth           DateTime?             // Date of birth
+  profilePhoto          String?               // Profile photo URL - common for both therapist and client
+  isActive              Boolean               @default(true)
+  organizationId        Int?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  
+  // Relations
+  organization          Organization?        @relation(fields: [organizationId], references: [id])
+  therapistProfile      TherapistProfile?
+  clientProfile         ClientProfile?
+  appointmentsAsTherapist Appointment[]      @relation("therapist")
+  appointmentsAsClient  Appointment[]        @relation("client")
+  clinicalNotes         ClinicalNote[]
+
+  @@index([email])
+  @@index([role])
+  @@index([organizationId])
+  @@index([isActive])
+}
+
+// Therapist Profile model
+model TherapistProfile {
+  userId                Int                   @id  // Primary key AND foreign key
+  title                 String?               // Professional title (e.g., Clinical Psychologist, Licensed Therapist)
+  licenseNumber         String?
+  licenseState          String?
+  licenseExpiration     DateTime?
+  npi                   String?               // National Provider Identifier
+  clinicalSpecialties   String[]              @default([])  // JSON array of specialties
+  therapeuticModalities String[]              @default([])  // JSON array of modalities
+  languagesSpoken       String[]              @default([])  // JSON array of languages
+  sessionLengthsOffered Int[]                 @default([])  // Array of session lengths in minutes
+  acceptedInsurances    String[]              @default([])  // JSON array of insurance providers
+  sessionFees           Float?                // Session fees in currency units
+  bio                   String?
+  yearsOfExperience     Int?
+  location              String?               // City, state or full address
+  rating                Float?                // Average rating (e.g., 4.5)
+  acceptingNewClients   Boolean               @default(true)
+  weeklySchedule        Json?                 // JSON object for weekly availability
+  timezone              String                @default("UTC")
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  
+  // Relations
+  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientProfiles        ClientProfile[]       @relation("assignedTherapist")
+
+  @@index([acceptingNewClients])
+}
+
+// Client Profile model
+model ClientProfile {
+  userId                Int                   @id  // Primary key AND foreign key
+  assignedTherapistId   Int?
+  medicalHistory        Json?                 // JSON object for medical history
+  treatmentPlan         Json?                 // JSON object for treatment plan
+  safetyRiskLevel       String?               // 'low', 'medium', 'high'
+  safetyRiskAssessment  Json?                 // JSON object for safety assessment
+  emergencyContact      Json?                 // JSON object with name, phone, relationship
+  insuranceProvider     String?
+  insurancePolicyNumber String?
+  insuranceGroupNumber  String?
+  preferredSessionLength Int?                 // in minutes
+  preferredTherapyType  String?               // e.g., 'individual', 'couples', 'family'
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  
+  // Relations
+  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedTherapist     TherapistProfile?     @relation("assignedTherapist", fields: [assignedTherapistId], references: [userId])
+
+  @@index([assignedTherapistId])
+  @@index([safetyRiskLevel])
+}
+
+// Appointment model
+model Appointment {
+  id                    Int                   @id @default(autoincrement())
+  organizationId        Int?
+  therapistId           Int
+  clientId              Int?
+  startTime             DateTime
+  endTime               DateTime
+  type                  String                // 'individual', 'couples', 'family', 'group'
+  status                String                @default("scheduled")  // 'scheduled', 'confirmed', 'completed', 'cancelled', 'no-show'
+  consultingReason      String?               // Reason for consultation
+  sessionFees           Float?                // Session fees in currency units
+  gst                   Float?                // GST (Goods and Services Tax)
+  serviceCharge         Float?                // Service charge
+  totalFees             Float?                // Total fees (sessionFees + gst + serviceCharge)
+  notes                 String?
+  videoRoomUrl          String?
+  videoRoomId           String?
+  cancelledAt           DateTime?
+  cancelledBy           Int?
+  cancellationReason    String?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  
+  // Relations
+  organization          Organization?        @relation(fields: [organizationId], references: [id])
+  therapist             User                  @relation("therapist", fields: [therapistId], references: [id])
+  client                User?                 @relation("client", fields: [clientId], references: [id])
+  clinicalNotes         ClinicalNote[]
+
+  @@index([therapistId])
+  @@index([clientId])
+  @@index([organizationId])
+  @@index([startTime])
+  @@index([status])
+}
+
+// Clinical Note model
+model ClinicalNote {
+  id                    Int                   @id @default(autoincrement())
+  organizationId        Int?
+  appointmentId         Int?
+  therapistId           Int
+  clientId              Int?
+  noteType              String                // 'SOAP', 'DAP', 'progress_note'
+  subjective            String?               // Patient's report
+  objective             String?               // Clinician's observations
+  assessment            String?               // Clinical assessment
+  plan                  String?               // Treatment plan
+  diagnoses             String[]              @default([])  // ICD-10 codes
+  isSigned              Boolean               @default(false)
+  signedAt              DateTime?
+  signedBy              Int?
+  addendums             Json[]                @default([])  // Array of addendum objects
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  
+  // Relations
+  organization          Organization?        @relation(fields: [organizationId], references: [id])
+  appointment           Appointment?         @relation(fields: [appointmentId], references: [id])
+  therapist             User                  @relation(fields: [therapistId], references: [id])
+
+  @@index([organizationId])
+  @@index([appointmentId])
+  @@index([therapistId])
+  @@index([isSigned])
+}

@@ -617,7 +617,34 @@ app.put('/therapists/:therapistId/profile', async (req, res) => {
     const { therapistId } = req.params;
     const { bio, specialties } = req.body;
 
-    c
+    const profile = await prisma.therapistProfile.update({
+      where: { userId: parseInt(therapistId) },
+      data: {
+        ...(bio !== undefined && { bio }),
+        ...(specialties && { specialties })
+      }
+    });
+
+    res.json({
+      success: true,
+      data: profile,
+      message: 'Profile updated successfully'
+    });
+  } catch (error) {
+    console.error('Error updating profile:', error);
+    if (error.code === 'P2025') {
+      return res.status(404).json({
+        error: 'Profile not found'
+      });
+    }
+    res.status(500).json({
+      error: error.message || 'Failed to update profile'
+    });
+  }
+});
+
+// Search doctors
+app.get('/doctors/search', async (req, res) => {
   try {
     const { name, specialty, location, minRating, limit = 20 } = req.query;
     const take = Math.min(parseInt(limit) || 20, 100);
