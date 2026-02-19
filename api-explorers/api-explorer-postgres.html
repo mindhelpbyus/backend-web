@@ -291,7 +291,7 @@
     <div class="container">
         <div class="header">
             <h1>🏥 Healthcare API Explorer</h1>
-            <p>Interactive testing tool for the Doctor API - Postgres Integration</p>
+            <p>Interactive testing tool for the Therapist API - Postgres Integration</p>
             <div class="db-badge">🗄️ PostgreSQL + Prisma</div>
         </div>
 
@@ -311,98 +311,98 @@
                 </div>
 
                 <div class="api-section">
-                    <h3>👨‍⚕️ Doctor Management</h3>
-                    <div class="api-item" onclick="selectAPI('createDoctor')">
+                    <h3>👨‍⚕️ Therapist Management</h3>
+                    <div class="api-item" onclick="selectAPI('createTherapist')">
                         <div class="api-header">
                             <span class="method-badge method-post">POST</span>
                             <div>
-                                <div class="api-path">/doctors/basic</div>
-                                <div class="api-description">Create a new doctor</div>
+                                <div class="api-path">/therapists/basic</div>
+                                <div class="api-description">Create a new therapist</div>
                             </div>
                         </div>
                     </div>
-                    <div class="api-item" onclick="selectAPI('getDoctors')">
+                    <div class="api-item" onclick="selectAPI('getTherapists')">
                         <div class="api-header">
                             <span class="method-badge method-get">GET</span>
                             <div>
-                                <div class="api-path">/doctors/basic</div>
-                                <div class="api-description">Get all doctors with pagination</div>
+                                <div class="api-path">/therapists/basic</div>
+                                <div class="api-description">Get all therapists with pagination</div>
                             </div>
                         </div>
                     </div>
-                    <div class="api-item" onclick="selectAPI('getDoctorById')">
+                    <div class="api-item" onclick="selectAPI('getTherapistById')">
                         <div class="api-header">
                             <span class="method-badge method-get">GET</span>
                             <div>
-                                <div class="api-path">/doctors/basic/{id}</div>
-                                <div class="api-description">Get doctor by ID</div>
+                                <div class="api-path">/therapists/basic/{id}</div>
+                                <div class="api-description">Get therapist by ID</div>
                             </div>
                         </div>
                     </div>
-                    <div class="api-item" onclick="selectAPI('updateDoctor')">
+                    <div class="api-item" onclick="selectAPI('updateTherapist')">
                         <div class="api-header">
                             <span class="method-badge method-put">PUT</span>
                             <div>
-                                <div class="api-path">/doctors/basic/{id}</div>
-                                <div class="api-description">Update doctor information</div>
+                                <div class="api-path">/therapists/basic/{id}</div>
+                                <div class="api-description">Update therapist information</div>
                             </div>
                         </div>
                     </div>
-                    <div class="api-item" onclick="selectAPI('deleteDoctor')">
+                    <div class="api-item" onclick="selectAPI('deleteTherapist')">
                         <div class="api-header">
                             <span class="method-badge method-delete">DELETE</span>
                             <div>
-                                <div class="api-path">/doctors/basic/{id}</div>
-                                <div class="api-description">Delete a doctor</div>
+                                <div class="api-path">/therapists/basic/{id}</div>
+                                <div class="api-description">Delete a therapist</div>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 <div class="api-section">
-                    <h3>👤 Doctor Profile</h3>
-                    <div class="api-item" onclick="selectAPI('getDoctorProfile')">
+                    <h3>👤 Therapist Profile</h3>
+                    <div class="api-item" onclick="selectAPI('getTherapistProfile')">
                         <div class="api-header">
                             <span class="method-badge method-get">GET</span>
                             <div>
-                                <div class="api-path">/doctors/{id}/profile</div>
-                                <div class="api-description">Get doctor profile with details</div>
+                                <div class="api-path">/therapists/{id}/profile</div>
+                                <div class="api-description">Get therapist profile with details</div>
                             </div>
                         </div>
                     </div>
-                    <div class="api-item" onclick="selectAPI('createDoctorProfile')">
+                    <div class="api-item" onclick="selectAPI('createTherapistProfile')">
                         <div class="api-header">
                             <span class="method-badge method-post">POST</span>
                             <div>
-                                <div class="api-path">/doctors/{id}/profile</div>
-                                <div class="api-description">Create doctor profile</div>
+                                <div class="api-path">/therapists/{id}/profile</div>
+                                <div class="api-description">Create therapist profile</div>
                             </div>
                         </div>
                     </div>
-                    <div class="api-item" onclick="selectAPI('updateDoctorProfile')">
+                    <div class="api-item" onclick="selectAPI('updateTherapistProfile')">
                         <div class="api-header">
                             <span class="method-badge method-put">PUT</span>
                             <div>
-                                <div class="api-path">/doctors/{id}/profile</div>
-                                <div class="api-description">Update doctor profile</div>
+                                <div class="api-path">/therapists/{id}/profile</div>
+                                <div class="api-description">Update therapist profile</div>
                             </div>
                         </div>
                     </div>
-                    <div class="api-item" onclick="selectAPI('getDoctorReviews')">
+                    <div class="api-item" onclick="selectAPI('getTherapistReviews')">
                         <div class="api-header">
                             <span class="method-badge method-get">GET</span>
                             <div>
-                                <div class="api-path">/doctors/{id}/profile/reviews</div>
-                                <div class="api-description">Get doctor reviews</div>
+                                <div class="api-path">/therapists/{id}/profile/reviews</div>
+                                <div class="api-description">Get therapist reviews</div>
                             </div>
                         </div>
                     </div>
-                    <div class="api-item" onclick="selectAPI('addDoctorReview')">
+                    <div class="api-item" onclick="selectAPI('addTherapistReview')">
                         <div class="api-header">
                             <span class="method-badge method-post">POST</span>
                             <div>
-                                <div class="api-path">/doctors/{id}/profile/reviews</div>
-                                <div class="api-description">Add review to doctor</div>
+                                <div class="api-path">/therapists/{id}/profile/reviews</div>
+                                <div class="api-description">Add review to therapist</div>
                             </div>
                         </div>
                     </div>
@@ -410,12 +410,12 @@
 
                 <div class="api-section">
                     <h3>🔍 Search & Aggregation</h3>
-                    <div class="api-item" onclick="selectAPI('searchDoctors')">
+                    <div class="api-item" onclick="selectAPI('searchTherapists')">
                         <div class="api-header">
                             <span class="method-badge method-get">GET</span>
                             <div>
-                                <div class="api-path">/doctors/search</div>
-                                <div class="api-description">Search doctors with filters</div>
+                                <div class="api-path">/therapists/search</div>
+                                <div class="api-description">Search therapists with filters</div>
                             </div>
                         </div>
                     </div>
@@ -423,8 +423,8 @@
                         <div class="api-header">
                             <span class="method-badge method-get">GET</span>
                             <div>
-                                <div class="api-path">/doctors/aggregated/{id}</div>
-                                <div class="api-description">Get aggregated doctor profile</div>
+                                <div class="api-path">/therapists/aggregated/{id}</div>
+                                <div class="api-description">Get aggregated therapist profile</div>
                             </div>
                         </div>
                     </div>
@@ -432,8 +432,8 @@
                         <div class="api-header">
                             <span class="method-badge method-post">POST</span>
                             <div>
-                                <div class="api-path">/doctors/aggregated/batch</div>
-                                <div class="api-description">Batch retrieve doctor profiles</div>
+                                <div class="api-path">/therapists/aggregated/batch</div>
+                                <div class="api-description">Batch retrieve therapist profiles</div>
                             </div>
                         </div>
                     </div>
@@ -502,9 +502,9 @@
                     <button class="btn" onclick="executeAPI('health')">Check Health</button>
                 </div>
 
-                <!-- Create Doctor -->
-                <div id="createDoctor-form" class="test-form">
-                    <h2>➕ Create Doctor</h2>
+                <!-- Create Therapist -->
+                <div id="createTherapist-form" class="test-form">
+                    <h2>➕ Create Therapist</h2>
                     <div class="form-group">
                         <label for="create-firstName">First Name *</label>
                         <input type="text" id="create-firstName" placeholder="John" required>
@@ -517,12 +517,12 @@
                         <label for="create-email">Email *</label>
                         <input type="email" id="create-email" placeholder="john@example.com" required>
                     </div>
-                    <button class="btn" onclick="executeAPI('createDoctor')">Create Doctor</button>
+                    <button class="btn" onclick="executeAPI('createTherapist')">Create Therapist</button>
                 </div>
 
-                <!-- Get All Doctors -->
-                <div id="getDoctors-form" class="test-form">
-                    <h2>📋 Get All Doctors</h2>
+                <!-- Get All Therapists -->
+                <div id="getTherapists-form" class="test-form">
+                    <h2>📋 Get All Therapists</h2>
                     <div class="form-group">
                         <label for="get-limit">Limit (max 100)</label>
                         <input type="number" id="get-limit" placeholder="20" value="20" min="1" max="100">
@@ -531,24 +531,24 @@
                         <label for="get-offset">Offset</label>
                         <input type="number" id="get-offset" placeholder="0" value="0" min="0">
                     </div>
-                    <button class="btn" onclick="executeAPI('getDoctors')">Fetch Doctors</button>
+                    <button class="btn" onclick="executeAPI('getTherapists')">Fetch Therapists</button>
                 </div>
 
-                <!-- Get Doctor By ID -->
-                <div id="getDoctorById-form" class="test-form">
-                    <h2>🔎 Get Doctor By ID</h2>
+                <!-- Get Therapist By ID -->
+                <div id="getTherapistById-form" class="test-form">
+                    <h2>🔎 Get Therapist By ID</h2>
                     <div class="form-group">
-                        <label for="get-id">Doctor ID *</label>
+                        <label for="get-id">Therapist ID *</label>
                         <input type="number" id="get-id" placeholder="1" required>
                     </div>
-                    <button class="btn" onclick="executeAPI('getDoctorById')">Get Doctor</button>
+                    <button class="btn" onclick="executeAPI('getTherapistById')">Get Therapist</button>
                 </div>
 
-                <!-- Update Doctor -->
-                <div id="updateDoctor-form" class="test-form">
-                    <h2>✏️ Update Doctor</h2>
+                <!-- Update Therapist -->
+                <div id="updateTherapist-form" class="test-form">
+                    <h2>✏️ Update Therapist</h2>
                     <div class="form-group">
-                        <label for="update-id">Doctor ID *</label>
+                        <label for="update-id">Therapist ID *</label>
                         <input type="number" id="update-id" placeholder="1" required>
                     </div>
                     <div class="form-group">
@@ -563,35 +563,35 @@
                         <label for="update-email">Email</label>
                         <input type="email" id="update-email" placeholder="john@example.com">
                     </div>
-                    <button class="btn" onclick="executeAPI('updateDoctor')">Update Doctor</button>
+                    <button class="btn" onclick="executeAPI('updateTherapist')">Update Therapist</button>
                 </div>
 
-                <!-- Delete Doctor -->
-                <div id="deleteDoctor-form" class="test-form">
-                    <h2>🗑️ Delete Doctor</h2>
+                <!-- Delete Therapist -->
+                <div id="deleteTherapist-form" class="test-form">
+                    <h2>🗑️ Delete Therapist</h2>
                     <div class="form-group">
-                        <label for="delete-id">Doctor ID *</label>
+                        <label for="delete-id">Therapist ID *</label>
                         <input type="number" id="delete-id" placeholder="1" required>
                     </div>
                     <p style="color: #dc3545; margin-bottom: 20px;">⚠️ This action cannot be undone</p>
-                    <button class="btn" style="background: #dc3545;" onclick="executeAPI('deleteDoctor')">Delete Doctor</button>
+                    <button class="btn" style="background: #dc3545;" onclick="executeAPI('deleteTherapist')">Delete Therapist</button>
                 </div>
 
-                <!-- Get Doctor Profile -->
-                <div id="getDoctorProfile-form" class="test-form">
-                    <h2>👤 Get Doctor Profile</h2>
+                <!-- Get Therapist Profile -->
+                <div id="getTherapistProfile-form" class="test-form">
+                    <h2>👤 Get Therapist Profile</h2>
                     <div class="form-group">
-                        <label for="profile-id">Doctor ID *</label>
+                        <label for="profile-id">Therapist ID *</label>
                         <input type="number" id="profile-id" placeholder="1" required>
                     </div>
-                    <button class="btn" onclick="executeAPI('getDoctorProfile')">Get Profile</button>
+                    <button class="btn" onclick="executeAPI('getTherapistProfile')">Get Profile</button>
                 </div>
 
-                <!-- Create Doctor Profile -->
-                <div id="createDoctorProfile-form" class="test-form">
-                    <h2>➕ Create Doctor Profile</h2>
+                <!-- Create Therapist Profile -->
+                <div id="createTherapistProfile-form" class="test-form">
+                    <h2>➕ Create Therapist Profile</h2>
                     <div class="form-group">
-                        <label for="create-profile-id">Doctor ID *</label>
+                        <label for="create-profile-id">Therapist ID *</label>
                         <input type="number" id="create-profile-id" placeholder="1" required>
                     </div>
                     <div class="form-group">
@@ -602,14 +602,14 @@
                         <label for="create-profile-specialties">Specialties (comma-separated)</label>
                         <input type="text" id="create-profile-specialties" placeholder="Psychiatry, Anxiety, Depression">
                     </div>
-                    <button class="btn" onclick="executeAPI('createDoctorProfile')">Create Profile</button>
+                    <button class="btn" onclick="executeAPI('createTherapistProfile')">Create Profile</button>
                 </div>
 
-                <!-- Update Doctor Profile -->
-                <div id="updateDoctorProfile-form" class="test-form">
-                    <h2>✏️ Update Doctor Profile</h2>
+                <!-- Update Therapist Profile -->
+                <div id="updateTherapistProfile-form" class="test-form">
+                    <h2>✏️ Update Therapist Profile</h2>
                     <div class="form-group">
-                        <label for="update-profile-id">Doctor ID *</label>
+                        <label for="update-profile-id">Therapist ID *</label>
                         <input type="number" id="update-profile-id" placeholder="1" required>
                     </div>
                     <div class="form-group">
@@ -620,25 +620,25 @@
                         <label for="update-profile-specialties">Specialties (comma-separated)</label>
                         <input type="text" id="update-profile-specialties" placeholder="Psychiatry, Anxiety, Depression">
                     </div>
-                    <button class="btn" onclick="executeAPI('updateDoctorProfile')">Update Profile</button>
+                    <button class="btn" onclick="executeAPI('updateTherapistProfile')">Update Profile</button>
                 </div>
 
-                <!-- Get Doctor Reviews -->
-                <div id="getDoctorReviews-form" class="test-form">
-                    <h2>⭐ Get Doctor Reviews</h2>
+                <!-- Get Therapist Reviews -->
+                <div id="getTherapistReviews-form" class="test-form">
+                    <h2>⭐ Get Therapist Reviews</h2>
                     <div class="form-group">
-                        <label for="reviews-doctor-id">Doctor ID *</label>
-                        <input type="number" id="reviews-doctor-id" placeholder="1" required>
+                        <label for="reviews-therapist-id">Therapist ID *</label>
+                        <input type="number" id="reviews-therapist-id" placeholder="1" required>
                     </div>
-                    <button class="btn" onclick="executeAPI('getDoctorReviews')">Get Reviews</button>
+                    <button class="btn" onclick="executeAPI('getTherapistReviews')">Get Reviews</button>
                 </div>
 
-                <!-- Add Doctor Review -->
-                <div id="addDoctorReview-form" class="test-form">
+                <!-- Add Therapist Review -->
+                <div id="addTherapistReview-form" class="test-form">
                     <h2>⭐ Add Review</h2>
                     <div class="form-group">
-                        <label for="review-doctor-id">Doctor ID *</label>
-                        <input type="number" id="review-doctor-id" placeholder="1" required>
+                        <label for="review-therapist-id">Therapist ID *</label>
+                        <input type="number" id="review-therapist-id" placeholder="1" required>
                     </div>
                     <div class="form-group">
                         <label for="review-rating">Rating (1-5) *</label>
@@ -649,18 +649,18 @@
                         <textarea id="review-comment" placeholder="Share your experience..."></textarea>
                     </div>
                     <div class="form-group">
-                        <label for="review-patient-id">Patient ID</label>
-                        <input type="number" id="review-patient-id" placeholder="1">
+                        <label for="review-client-id">Client ID</label>
+                        <input type="number" id="review-client-id" placeholder="1">
                     </div>
-                    <button class="btn" onclick="executeAPI('addDoctorReview')">Submit Review</button>
+                    <button class="btn" onclick="executeAPI('addTherapistReview')">Submit Review</button>
                 </div>
 
-                <!-- Search Doctors -->
-                <div id="searchDoctors-form" class="test-form">
-                    <h2>🔍 Search Doctors</h2>
+                <!-- Search Therapists -->
+                <div id="searchTherapists-form" class="test-form">
+                    <h2>🔍 Search Therapists</h2>
                     <div class="form-group">
                         <label for="search-name">Name</label>
-                        <input type="text" id="search-name" placeholder="Doctor name">
+                        <input type="text" id="search-name" placeholder="Therapist name">
                     </div>
                     <div class="form-group">
                         <label for="search-specialty">Specialty</label>
@@ -678,17 +678,17 @@
                         <label for="search-limit">Limit</label>
                         <input type="number" id="search-limit" placeholder="20" value="20" min="1" max="100">
                     </div>
-                    <button class="btn" onclick="executeAPI('searchDoctors')">Search</button>
+                    <button class="btn" onclick="executeAPI('searchTherapists')">Search</button>
                 </div>
 
                 <!-- Get Aggregated Profile -->
                 <div id="getAggregatedProfile-form" class="test-form">
                     <h2>📊 Get Aggregated Profile</h2>
                     <div class="form-group">
-                        <label for="agg-doctor-id">Doctor ID *</label>
-                        <input type="number" id="agg-doctor-id" placeholder="1" required>
+                        <label for="agg-therapist-id">Therapist ID *</label>
+                        <input type="number" id="agg-therapist-id" placeholder="1" required>
                     </div>
-                    <p style="color: #6c757d; margin-bottom: 20px;">Retrieves complete doctor profile with all related data</p>
+                    <p style="color: #6c757d; margin-bottom: 20px;">Retrieves complete therapist profile with all related data</p>
                     <button class="btn" onclick="executeAPI('getAggregatedProfile')">Get Profile</button>
                 </div>
 
@@ -696,8 +696,8 @@
                 <div id="batchAggregation-form" class="test-form">
                     <h2>📦 Batch Aggregation</h2>
                     <div class="form-group">
-                        <label for="batch-doctor-ids">Doctor IDs (comma-separated) *</label>
-                        <input type="text" id="batch-doctor-ids" placeholder="1,2,3" required>
+                        <label for="batch-therapist-ids">Therapist IDs (comma-separated) *</label>
+                        <input type="text" id="batch-therapist-ids" placeholder="1,2,3" required>
                     </div>
                     <button class="btn" onclick="executeAPI('batchAggregation')">Fetch Batch</button>
                 </div>
@@ -706,12 +706,12 @@
                 <div id="createAppointment-form" class="test-form">
                     <h2>📅 Create Appointment</h2>
                     <div class="form-group">
-                        <label for="apt-doctor-id">Doctor ID *</label>
-                        <input type="number" id="apt-doctor-id" placeholder="1" required>
+                        <label for="apt-therapist-id">Therapist ID *</label>
+                        <input type="number" id="apt-therapist-id" placeholder="1" required>
                     </div>
                     <div class="form-group">
-                        <label for="apt-patient-id">Patient ID</label>
-                        <input type="number" id="apt-patient-id" placeholder="1">
+                        <label for="apt-client-id">Client ID</label>
+                        <input type="number" id="apt-client-id" placeholder="1">
                     </div>
                     <div class="form-group">
                         <label for="apt-start-time">Start Time *</label>
@@ -751,12 +751,12 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="apt-doctor-filter">Doctor ID</label>
-                        <input type="number" id="apt-doctor-filter" placeholder="Optional">
+                        <label for="apt-therapist-filter">Therapist ID</label>
+                        <input type="number" id="apt-therapist-filter" placeholder="Optional">
                     </div>
                     <div class="form-group">
-                        <label for="apt-patient-filter">Patient ID</label>
-                        <input type="number" id="apt-patient-filter" placeholder="Optional">
+                        <label for="apt-client-filter">Client ID</label>
+                        <input type="number" id="apt-client-filter" placeholder="Optional">
                     </div>
                     <div class="form-group">
                         <label for="apt-limit">Limit</label>
@@ -863,8 +863,8 @@
                         response = await fetch(`${API_BASE_URL}/health`);
                         break;
 
-                    case 'createDoctor':
-                        response = await fetch(`${API_BASE_URL}/doctors/basic`, {
+                    case 'createTherapist':
+                        response = await fetch(`${API_BASE_URL}/therapists/basic`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
@@ -875,48 +875,48 @@
                         });
                         break;
 
-                    case 'getDoctors':
+                    case 'getTherapists':
                         const limit = document.getElementById('get-limit').value || 20;
                         const offset = document.getElementById('get-offset').value || 0;
-                        response = await fetch(`${API_BASE_URL}/doctors/basic?limit=${limit}&offset=${offset}`);
+                        response = await fetch(`${API_BASE_URL}/therapists/basic?limit=${limit}&offset=${offset}`);
                         break;
 
-                    case 'getDoctorById':
+                    case 'getTherapistById':
                         const id = document.getElementById('get-id').value;
-                        response = await fetch(`${API_BASE_URL}/doctors/basic/${id}`);
+                        response = await fetch(`${API_BASE_URL}/therapists/basic/${id}`);
                         break;
 
-                    case 'updateDoctor':
+                    case 'updateTherapist':
                         const updateId = document.getElementById('update-id').value;
                         const updateData = {};
                         if (document.getElementById('update-firstName').value) updateData.firstName = document.getElementById('update-firstName').value;
                         if (document.getElementById('update-lastName').value) updateData.lastName = document.getElementById('update-lastName').value;
                         if (document.getElementById('update-email').value) updateData.email = document.getElementById('update-email').value;
 
-                        response = await fetch(`${API_BASE_URL}/doctors/basic/${updateId}`, {
+                        response = await fetch(`${API_BASE_URL}/therapists/basic/${updateId}`, {
                             method: 'PUT',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify(updateData)
                         });
                         break;
 
-                    case 'deleteDoctor':
+                    case 'deleteTherapist':
                         const deleteId = document.getElementById('delete-id').value;
-                        response = await fetch(`${API_BASE_URL}/doctors/basic/${deleteId}`, {
+                        response = await fetch(`${API_BASE_URL}/therapists/basic/${deleteId}`, {
                             method: 'DELETE'
                         });
                         break;
 
-                    case 'getDoctorProfile':
+                    case 'getTherapistProfile':
                         const profileId = document.getElementById('profile-id').value;
-                        response = await fetch(`${API_BASE_URL}/doctors/${profileId}/profile`);
+                        response = await fetch(`${API_BASE_URL}/therapists/${profileId}/profile`);
                         break;
 
-                    case 'createDoctorProfile':
+                    case 'createTherapistProfile':
                         const createProfileId = document.getElementById('create-profile-id').value;
                         const specialties = document.getElementById('create-profile-specialties').value
                             .split(',').map(s => s.trim()).filter(s => s);
-                        response = await fetch(`${API_BASE_URL}/doctors/${createProfileId}/profile`, {
+                        response = await fetch(`${API_BASE_URL}/therapists/${createProfileId}/profile`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
@@ -926,11 +926,11 @@
                         });
                         break;
 
-                    case 'updateDoctorProfile':
+                    case 'updateTherapistProfile':
                         const updateProfileId = document.getElementById('update-profile-id').value;
                         const updateSpecialties = document.getElementById('update-profile-specialties').value
                             .split(',').map(s => s.trim()).filter(s => s);
-                        response = await fetch(`${API_BASE_URL}/doctors/${updateProfileId}/profile`, {
+                        response = await fetch(`${API_BASE_URL}/therapists/${updateProfileId}/profile`, {
                             method: 'PUT',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
@@ -940,46 +940,46 @@
                         });
                         break;
 
-                    case 'getDoctorReviews':
-                        const reviewsDoctorId = document.getElementById('reviews-doctor-id').value;
-                        response = await fetch(`${API_BASE_URL}/doctors/${reviewsDoctorId}/profile/reviews`);
+                    case 'getTherapistReviews':
+                        const reviewsTherapistId = document.getElementById('reviews-therapist-id').value;
+                        response = await fetch(`${API_BASE_URL}/therapists/${reviewsTherapistId}/profile/reviews`);
                         break;
 
-                    case 'addDoctorReview':
-                        const reviewDoctorId = document.getElementById('review-doctor-id').value;
-                        response = await fetch(`${API_BASE_URL}/doctors/${reviewDoctorId}/profile/reviews`, {
+                    case 'addTherapistReview':
+                        const reviewTherapistId = document.getElementById('review-therapist-id').value;
+                        response = await fetch(`${API_BASE_URL}/therapists/${reviewTherapistId}/profile/reviews`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
                                 rating: parseInt(document.getElementById('review-rating').value),
                                 comment: document.getElementById('review-comment').value,
-                                patientId: document.getElementById('review-patient-id').value || undefined
+                                clientId: document.getElementById('review-client-id').value || undefined
                             })
                         });
                         break;
 
-                    case 'searchDoctors':
+                    case 'searchTherapists':
                         const params = new URLSearchParams();
                         if (document.getElementById('search-name').value) params.append('name', document.getElementById('search-name').value);
                         if (document.getElementById('search-specialty').value) params.append('specialty', document.getElementById('search-specialty').value);
                         if (document.getElementById('search-location').value) params.append('location', document.getElementById('search-location').value);
                         if (document.getElementById('search-min-rating').value) params.append('minRating', document.getElementById('search-min-rating').value);
                         params.append('limit', document.getElementById('search-limit').value || 20);
-                        response = await fetch(`${API_BASE_URL}/doctors/search?${params.toString()}`);
+                        response = await fetch(`${API_BASE_URL}/therapists/search?${params.toString()}`);
                         break;
 
                     case 'getAggregatedProfile':
-                        const aggDoctorId = document.getElementById('agg-doctor-id').value;
-                        response = await fetch(`${API_BASE_URL}/doctors/aggregated/${aggDoctorId}`);
+                        const aggTherapistId = document.getElementById('agg-therapist-id').value;
+                        response = await fetch(`${API_BASE_URL}/therapists/aggregated/${aggTherapistId}`);
                         break;
 
                     case 'batchAggregation':
-                        const doctorIds = document.getElementById('batch-doctor-ids').value
+                        const therapistIds = document.getElementById('batch-therapist-ids').value
                             .split(',').map(id => parseInt(id.trim())).filter(id => !isNaN(id));
-                        response = await fetch(`${API_BASE_URL}/doctors/aggregated/batch`, {
+                        response = await fetch(`${API_BASE_URL}/therapists/aggregated/batch`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ doctorIds })
+                            body: JSON.stringify({ therapistIds })
                         });
                         break;
 
@@ -988,8 +988,8 @@
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
-                                doctorId: document.getElementById('apt-doctor-id').value,
-                                patientId: document.getElementById('apt-patient-id').value || undefined,
+                                therapistId: document.getElementById('apt-therapist-id').value,
+                                clientId: document.getElementById('apt-client-id').value || undefined,
                                 startTime: document.getElementById('apt-start-time').value,
                                 endTime: document.getElementById('apt-end-time').value,
                                 type: document.getElementById('apt-type').value,
@@ -1001,8 +1001,8 @@
                     case 'getAppointments':
                         const aptParams = new URLSearchParams();
                         if (document.getElementById('apt-status').value) aptParams.append('status', document.getElementById('apt-status').value);
-                        if (document.getElementById('apt-doctor-filter').value) aptParams.append('doctorId', document.getElementById('apt-doctor-filter').value);
-                        if (document.getElementById('apt-patient-filter').value) aptParams.append('patientId', document.getElementById('apt-patient-filter').value);
+                        if (document.getElementById('apt-therapist-filter').value) aptParams.append('therapistId', document.getElementById('apt-therapist-filter').value);
+                        if (document.getElementById('apt-client-filter').value) aptParams.append('clientId', document.getElementById('apt-client-filter').value);
                         aptParams.append('limit', document.getElementById('apt-limit').value || 20);
                         response = await fetch(`${API_BASE_URL}/appointments?${aptParams.toString()}`);
                         break;

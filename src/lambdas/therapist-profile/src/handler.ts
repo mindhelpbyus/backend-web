@@ -3,6 +3,10 @@ import { createErrorHandler, withCorsHeaders } from "../../../shared/error-handl
 import { createLogger, PerformanceMonitor } from "../../../shared/logger";
 import { v4 as uuidv4 } from "uuid";
 import { 
+  TherapistProfile,
+  TherapistUpdateRequest
+} from "../../../shared/types";
+import { 
   DoctorProfile, 
   DoctorProfileCreateRequest, 
   DoctorProfileUpdateRequest,
@@ -19,13 +23,38 @@ import {
 } from "./validation";
 import { getPrisma } from "../../../lib/prisma-service";
 import { TherapistProfileService } from "../../../lib/therapist-profile-service";
-import { DataTransformationService } from "../../../lib/data-transformation-service";
 
 const SERVICE_NAME = 'therapist-extended-profile';
 const logger = createLogger(SERVICE_NAME);
 const errorHandler = createErrorHandler(SERVICE_NAME);
 const prisma = getPrisma();
 const therapistProfileService = new TherapistProfileService(prisma);
+
+/**
+ * Convert camelCase keys to snake_case for API responses
+ */
+function toSnakeCase(obj: any): any {
+  if (obj === null || obj === undefined) {
+    return obj;
+  }
+  
+  if (Array.isArray(obj)) {
+    return obj.map(item => toSnakeCase(item));
+  }
+  
+  if (typeof obj !== 'object' || obj instanceof Date) {
+    return obj;
+  }
+  
+  const snakeCaseObj: any = {};
+  for (const key in obj) {
+    if (obj.hasOwnProperty(key)) {
+      const snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+      snakeCaseObj[snakeKey] = toSnakeCase(obj[key]);
+    }
+  }
+  return snakeCaseObj;
+}
 
 function jsonResponse(statusCode: number, body: any): APIGatewayProxyResultV2 {
   const response = {
@@ -44,36 +73,6 @@ function generateTimeAgo(): string {
     "1 week ago", "3 days ago", "5 days ago", "1 day ago"
   ];
   return timeOptions[Math.floor(Math.random() * timeOptions.length)];
-}
-
-/**
- * Transform therapist profile data to therapist profile format for Prisma storage
- */
-function transformDoctorToTherapistProfile(doctorProfile: any): any {
-  return {
-    clinicalSpecialties: doctorProfile.specialties || [],
-    therapeuticModalities: [],
-    languagesSpoken: [],
-    sessionLengthsOffered: [],
-    acceptedInsurances: [],
-    bio: doctorProfile.bio,
-    profilePhoto: doctorProfile.profileImagePath,
-    yearsOfExperience: undefined,
-    acceptingNewClients: true,
-    timezone: 'UTC',
-  };
-}
-
-/**
- * Transform therapist profile data back to therapist profile format for API compatibility
- */
-function transformTherapistToDoctorProfile(therapistProfile: any): any {
-  return {
-    specialties: therapistProfile.clinicalSpecialties || [],
-    bio: therapistProfile.bio,
-    profileImagePath: therapistProfile.profilePhoto,
-    educationalQualification: undefined,
-  };
 }
 
 const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
@@ -114,7 +113,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info('Fetching therapist profile', therapistContext);
         
         try {
-          // Get therapist profile from Prisma (bedrockhealth schema)
+          // Get therapist profile from Prisma
           const therapistProfile = await therapistProfileService.getProfileByUserId(parseInt(therapistId));
           
           if (!therapistProfile) {
@@ -127,17 +126,15 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
           }
           
-          // Transform therapist profile back to therapist profile format for API compatibility
+          // Return Prisma entity directly with snake_case conversion
           const therapistProfileData = {
             userId: therapistId,
-            ...transformTherapistToDoctorProfile(therapistProfile),
+            ...therapistProfile,
             reviews: [],
-            createdAt: therapistProfile.createdAt,
-            updatedAt: therapistProfile.updatedAt,
           };
           
           monitor.end(true);
-          const successResponse = errorHandler.formatSuccessResponse(therapistProfileData, requestId);
+          const successResponse = errorHandler.formatSuccessResponse(toSnakeCase(therapistProfileData), requestId);
           return jsonResponse(200, JSON.parse(successResponse.body));
         } catch (error) {
           logger.error('Error fetching therapist profile', { ...therapistContext, error });
@@ -193,22 +190,28 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
           }
           
-          // Create therapist profile in Prisma
-          const therapistProfileData = transformDoctorToTherapistProfile(body);
+          // Create therapist profile in Prisma with native format
+          const therapistProfileData: Partial<TherapistProfile> = {
+            clinicalSpecialties: body.specialties || [],
+            therapeuticModalities: [],
+            languagesSpoken: [],
+            sessionLengthsOffered: [],
+            acceptedInsurances: [],
+            bio: body.bio,
+            yearsOfExperience: undefined,
+            acceptingNewClients: true,
+            timezone: 'UTC',
+          };
+          
           const therapistProfile = await therapistProfileService.createProfile({
             userId: parseInt(therapistId),
             ...therapistProfileData
           });
           
-          const now = new Date().toISOString();
           const therapistProfileResponse = {
             userId: therapistId,
-            educationalQualification: body.educationalQualification,
-            specialties: body.specialties,
-            bio: body.bio,
-            profileImagePath: body.profileImagePath,
+            ...therapistProfile,
             reviews: [],
-            createdAt: now
           };
           
           logger.logBusinessLogic('therapist_profile_creation', true, { 
@@ -219,7 +222,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           monitor.end(true, { therapistId });
           
           const successResponse = errorHandler.formatSuccessResponse(
-            therapistProfileResponse,
+            toSnakeCase(therapistProfileResponse),
             requestId,
             "Therapist profile created successfully"
           );
@@ -276,12 +279,10 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
           }
           
-          // Transform update data to therapist profile format
-          const therapistUpdateData: any = {};
+          // Build update data in native Prisma format
+          const therapistUpdateData: Partial<TherapistProfile> = {};
           if (body.specialties) therapistUpdateData.clinicalSpecialties = body.specialties;
           if (body.bio) therapistUpdateData.bio = body.bio;
-          if (body.profileImagePath) therapistUpdateData.profilePhoto = body.profileImagePath;
-          if (body.educationalQualification) therapistUpdateData.bio = body.educationalQualification;
           
           const updated = await therapistProfileService.updateProfile(
             parseInt(therapistId),
@@ -295,7 +296,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           monitor.end(true);
           
           const successResponse = errorHandler.formatSuccessResponse(
-            { ...transformTherapistToDoctorProfile(updated), userId: therapistId },
+            toSnakeCase({ ...updated, userId: therapistId }),
             requestId,
             "Therapist profile updated successfully"
           );

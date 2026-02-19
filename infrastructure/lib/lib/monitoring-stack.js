@@ -59,7 +59,6 @@ class MonitoringStack extends cdk.Stack {
             { name: 'Appointments', func: apiStack.appointmentsFunction },
             { name: 'Chatbot', func: apiStack.chatbotFunction },
             { name: 'WebSocketChatbot', func: apiStack.websocketChatbotFunction },
-            { name: 'Doctors', func: apiStack.doctorsFunction },
         ];
         lambdaFunctions.forEach(({ name, func }) => {
             // Error rate alarm

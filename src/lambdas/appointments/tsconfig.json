@@ -22,8 +22,8 @@
     "experimentalDecorators": true,
     "strictPropertyInitialization": false,
     "typeRoots": ["./node_modules/@types", "../../../node_modules/@types"],
-    "types": ["node"]
+    "types": ["node", "jest"]
   },
-  "include": ["src/**/*", "../../../shared/**/*"],
-  "exclude": ["cdk.out", "node_modules", "jest.config.js", "**/*.test.ts"]
+  "include": ["src/**/*", "../../../shared/**/*", "tests/**/*"],
+  "exclude": ["cdk.out", "node_modules", "jest.config.js"]
 }

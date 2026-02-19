@@ -1,7 +1,7 @@
 describe('Data Validation Unit Tests', () => {
-  describe('Patient Data Validation', () => {
-    test('should validate patient creation data', () => {
-      const validatePatientData = (data: any) => {
+  describe('Client Data Validation', () => {
+    test('should validate client creation data', () => {
+      const validateClientData = (data: any) => {
         const errors: string[] = [];
         
         if (!data.email || typeof data.email !== 'string' || !data.email.trim()) {
@@ -20,41 +20,41 @@ describe('Data Validation Unit Tests', () => {
           errors.push('Last name must be a string');
         }
         
-        if (data.role && !['patient', 'admin'].includes(data.role)) {
-          errors.push('Role must be either patient or admin');
+        if (data.role && !['client', 'admin'].includes(data.role)) {
+          errors.push('Role must be either client or admin');
         }
         
         return errors;
       };
 
       // Valid data
-      expect(validatePatientData({
+      expect(validateClientData({
         email: 'test@example.com',
         firstName: 'John',
         lastName: 'Doe',
-        role: 'patient'
+        role: 'client'
       })).toEqual([]);
 
       // Missing email
-      expect(validatePatientData({
+      expect(validateClientData({
         firstName: 'John',
         lastName: 'Doe'
       })).toContain('Valid email is required');
 
       // Invalid email format
-      expect(validatePatientData({
+      expect(validateClientData({
         email: 'invalid-email',
         firstName: 'John'
       })).toContain('Invalid email format');
 
       // Invalid role
-      expect(validatePatientData({
+      expect(validateClientData({
         email: 'test@example.com',
         role: 'invalid-role'
-      })).toContain('Role must be either patient or admin');
+      })).toContain('Role must be either client or admin');
 
       // Invalid data types
-      expect(validatePatientData({
+      expect(validateClientData({
         email: 'test@example.com',
         firstName: 123,
         lastName: true
@@ -78,8 +78,8 @@ describe('Data Validation Unit Tests', () => {
           errors.push('Comment must be a string');
         }
         
-        if (data.doctorId && typeof data.doctorId !== 'string') {
-          errors.push('Doctor ID must be a string');
+        if (data.therapistId && typeof data.therapistId !== 'string') {
+          errors.push('Therapist ID must be a string');
         }
         
         return errors;
@@ -89,7 +89,7 @@ describe('Data Validation Unit Tests', () => {
       expect(validateReviewData({
         rating: 5,
         comment: 'Great service!',
-        doctorId: 'doctor-123'
+        therapistId: 'therapist-123'
       })).toEqual([]);
 
       // Missing rating
@@ -110,39 +110,39 @@ describe('Data Validation Unit Tests', () => {
       expect(validateReviewData({
         rating: 5,
         comment: 123,
-        doctorId: true
+        therapistId: true
       })).toEqual([
         'Comment must be a string',
-        'Doctor ID must be a string'
+        'Therapist ID must be a string'
       ]);
     });
   });
 
   describe('Route Parameter Validation', () => {
-    test('should validate patient ID format', () => {
-      const isValidPatientId = (id: string) => {
+    test('should validate client ID format', () => {
+      const isValidClientId = (id: string) => {
         return !!(id && typeof id === 'string' && id.trim().length > 0);
       };
 
-      expect(isValidPatientId('valid-patient-id')).toBe(true);
-      expect(isValidPatientId('123e4567-e89b-12d3-a456-426614174000')).toBe(true);
-      expect(isValidPatientId('')).toBe(false);
-      expect(isValidPatientId('   ')).toBe(false);
-      expect(isValidPatientId(null as any)).toBe(false);
-      expect(isValidPatientId(undefined as any)).toBe(false);
+      expect(isValidClientId('valid-client-id')).toBe(true);
+      expect(isValidClientId('123e4567-e89b-12d3-a456-426614174000')).toBe(true);
+      expect(isValidClientId('')).toBe(false);
+      expect(isValidClientId('   ')).toBe(false);
+      expect(isValidClientId(null as any)).toBe(false);
+      expect(isValidClientId(undefined as any)).toBe(false);
     });
 
     test('should extract and validate path parameters', () => {
-      const extractPatientId = (path: string) => {
-        const match = path.match(/\/patients\/([^\/]+)/);
+      const extractClientId = (path: string) => {
+        const match = path.match(/\/clients\/([^\/]+)/);
         return match ? decodeURIComponent(match[1]) : null;
       };
 
-      expect(extractPatientId('/patients/123')).toBe('123');
-      expect(extractPatientId('/patients/patient-id-123')).toBe('patient-id-123');
-      expect(extractPatientId('/patients/123/visits')).toBe('123');
-      expect(extractPatientId('/patients')).toBe(null);
-      expect(extractPatientId('/other/123')).toBe(null);
+      expect(extractClientId('/clients/123')).toBe('123');
+      expect(extractClientId('/clients/client-id-123')).toBe('client-id-123');
+      expect(extractClientId('/clients/123/appointments')).toBe('123');
+      expect(extractClientId('/clients')).toBe(null);
+      expect(extractClientId('/other/123')).toBe(null);
     });
   });
 
@@ -233,66 +233,66 @@ describe('Data Validation Unit Tests', () => {
   });
 
   describe('Data Sanitization', () => {
-    test('should sanitize patient data for response', () => {
-      const sanitizePatientForResponse = (patient: any) => {
-        if (!patient) return null;
+    test('should sanitize client data for response', () => {
+      const sanitizeClientForResponse = (client: any) => {
+        if (!client) return null;
         
-        const { password, ...sanitized } = patient;
+        const { password, ...sanitized } = client;
         return sanitized;
       };
 
-      const patient = {
-        patientId: 'test-id',
+      const client = {
+        clientId: 'test-id',
         email: 'test@example.com',
         firstName: 'John',
         lastName: 'Doe',
         password: 'hashed-password',
-        role: 'patient',
+        role: 'client',
         createdAt: '2023-01-01T00:00:00Z'
       };
 
-      const result = sanitizePatientForResponse(patient);
+      const result = sanitizeClientForResponse(client);
 
       expect(result).not.toHaveProperty('password');
       expect(result).toEqual({
-        patientId: 'test-id',
+        clientId: 'test-id',
         email: 'test@example.com',
         firstName: 'John',
         lastName: 'Doe',
-        role: 'patient',
+        role: 'client',
         createdAt: '2023-01-01T00:00:00Z'
       });
 
       // Handle null input
-      expect(sanitizePatientForResponse(null)).toBe(null);
+      expect(sanitizeClientForResponse(null)).toBe(null);
     });
 
-    test('should sanitize array of patients', () => {
-      const sanitizePatientsArray = (patients: any[]) => {
-        if (!Array.isArray(patients)) return [];
+    test('should sanitize array of clients', () => {
+      const sanitizeClientsArray = (clients: any[]) => {
+        if (!Array.isArray(clients)) return [];
         
-        return patients.map(patient => {
-          const { password, ...sanitized } = patient;
+        return clients.map(client => {
+          const { password, ...sanitized } = client;
           return sanitized;
         });
       };
 
-      const patients = [
+      const clients = [
         {
-          patientId: 'id1',
+          clientId: 'id1',
           email: 'user1@example.com',
           password: 'hash1',
           firstName: 'John'
         },
         {
-          patientId: 'id2',
+          clientId: 'id2',
           email: 'user2@example.com',
           password: 'hash2',
           firstName: 'Jane'
         }
       ];
 
-      const result = sanitizePatientsArray(patients);
+      const result = sanitizeClientsArray(clients);
 
       expect(result).toHaveLength(2);
       expect(result[0]).not.toHaveProperty('password');
@@ -301,7 +301,7 @@ describe('Data Validation Unit Tests', () => {
       expect(result[1].email).toBe('user2@example.com');
 
       // Handle non-array input
-      expect(sanitizePatientsArray(null as any)).toEqual([]);
+      expect(sanitizeClientsArray(null as any)).toEqual([]);
     });
   });
 

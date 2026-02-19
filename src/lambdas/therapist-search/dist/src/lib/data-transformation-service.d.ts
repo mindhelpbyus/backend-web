@@ -68,6 +68,13 @@ export declare class DataTransformationService {
      * @param appointment - Appointment record
      * @returns Appointment in API format
      */
+    /**
+       * Transform Appointment data to API format
+       * Uses snake_case naming convention and enriched data
+       *
+       * @param appointment - Appointment record with client and therapist relations
+       * @returns Appointment in enriched API format
+       */
     static transformAppointmentResponse(appointment: Record<string, any>): Record<string, any>;
     /**
      * Transform list of Appointments to API format
@@ -309,5 +316,42 @@ export declare class DataTransformationService {
      * @returns Session preferences object
      */
     static extractSessionPreferences(clientProfile: Record<string, any>): Record<string, any>;
+    /**
+     * Helper function to aggregate full name from user object
+     * Concatenates firstName and lastName with space separator
+     * Handles null/empty values gracefully
+     *
+     * @param user - User object with firstName and lastName
+     * @returns Trimmed full name string
+     */
+    private static getFullName;
+    /**
+     * Helper function to calculate duration in minutes
+     * Calculates the difference between endTime and startTime
+     * Returns 0 for null values or invalid ranges
+     *
+     * @param startTime - Start time as Date or null
+     * @param endTime - End time as Date or null
+     * @returns Duration in minutes as integer, or 0 if invalid
+     */
+    private static calculateDuration;
+    /**
+     * Helper function to build client object for API response
+     * Constructs nested client object with complete profile information
+     * Returns null if client is null
+     *
+     * @param client - Client user object with profile data
+     * @returns Client object with id, name, gender, dateOfBirth, profilePhoto, or null
+     */
+    private static buildClientObject;
+    /**
+     * Helper function to build therapist object for API response
+     * Constructs nested therapist object with complete profile information
+     * Returns null if therapist is null
+     *
+     * @param therapist - Therapist user object with profile data
+     * @returns Therapist object with id, name, title, location, profilePhoto, or null
+     */
+    private static buildTherapistObject;
 }
 //# sourceMappingURL=data-transformation-service.d.ts.map

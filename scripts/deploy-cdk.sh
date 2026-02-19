@@ -99,7 +99,6 @@ build_lambda_functions() {
         "src/lambdas/appointments"
         "src/lambdas/chatbot"
         "src/lambdas/chatbot-websocket"
-        "src/lambdas/doctors"
     )
     
     for lambda_dir in "${lambda_dirs[@]}"; do

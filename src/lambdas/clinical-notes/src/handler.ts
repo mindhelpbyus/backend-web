@@ -12,7 +12,6 @@ import { createLogger, PerformanceMonitor } from "../../../shared/logger";
 import { createErrorHandler } from "../../../shared/error-handling";
 import { ClinicalNoteService } from "../../../lib/clinical-note-service";
 import { ClinicalNoteBusinessLogicService } from "../../../lib/clinical-note-business-logic-service";
-import { DataTransformationService } from "../../../lib/data-transformation-service";
 import { getPrisma } from "../../../lib/prisma-service";
 
 const SERVICE_NAME = "clinical-notes";
@@ -36,6 +35,35 @@ async function getBusinessLogicService(): Promise<ClinicalNoteBusinessLogicServi
     businessLogicService = new ClinicalNoteBusinessLogicService(prisma);
   }
   return businessLogicService;
+}
+
+/**
+ * Convert camelCase object keys to snake_case for API responses
+ * This ensures API responses follow the snake_case naming convention
+ */
+function toSnakeCase(obj: any): any {
+  if (obj === null || obj === undefined) {
+    return obj;
+  }
+  
+  if (Array.isArray(obj)) {
+    return obj.map(item => toSnakeCase(item));
+  }
+  
+  if (typeof obj !== 'object' || obj instanceof Date) {
+    return obj;
+  }
+  
+  const snakeCaseObj: any = {};
+  for (const key in obj) {
+    if (obj.hasOwnProperty(key)) {
+      // Convert camelCase to snake_case
+      const snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+      snakeCaseObj[snakeKey] = toSnakeCase(obj[key]);
+    }
+  }
+  
+  return snakeCaseObj;
 }
 
 function jsonResponse(statusCode: number, body: string): APIGatewayProxyResultV2 {
@@ -191,8 +219,6 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2> => {
         return jsonResponse(errorResponse.statusCode, errorResponse.body);
       }
 
-      const useRds = featureFlagService.shouldUseRds("clinical-notes");
-
       try {
         const service = await getClinicalNoteService();
         const note = await service.createClinicalNote(body);
@@ -205,9 +231,9 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
         monitor.end(true, { noteId: note.id });
 
-        // Transform to API format
-        const transformedNote = DataTransformationService.transformClinicalNoteResponse(note);
-        const successResponse = errorHandler.createSuccessResponse(transformedNote, requestId, "Clinical note created successfully");
+        // Convert to snake_case for API response
+        const responseNote = toSnakeCase(note);
+        const successResponse = errorHandler.createSuccessResponse(responseNote, requestId, "Clinical note created successfully");
         return jsonResponse(201, JSON.stringify(successResponse));
       } catch (error) {
         logger.error("Clinical note creation failed", {
@@ -246,9 +272,9 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2> => {
         }
 
         monitor.end(true);
-        // Transform to API format
-        const transformedNote = DataTransformationService.transformClinicalNoteResponse(note);
-        const successResponse = errorHandler.formatSuccessResponse(transformedNote, requestId);
+        // Convert to snake_case for API response
+        const responseNote = toSnakeCase(note);
+        const successResponse = errorHandler.formatSuccessResponse(responseNote, requestId);
         return jsonResponse(successResponse.statusCode, successResponse.body);
       } catch (error) {
         logger.error("Error retrieving clinical note", noteContext, error as Error);
@@ -306,9 +332,9 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info("Clinical note updated", noteContext);
         monitor.end(true);
 
-        // Transform to API format
-        const transformedNote = DataTransformationService.transformClinicalNoteResponse(note);
-        const successResponse = errorHandler.formatSuccessResponse(transformedNote, requestId);
+        // Convert to snake_case for API response
+        const responseNote = toSnakeCase(note);
+        const successResponse = errorHandler.formatSuccessResponse(responseNote, requestId);
         return jsonResponse(successResponse.statusCode, successResponse.body);
       } catch (error) {
         logger.error("Error updating clinical note", noteContext, error as Error);
@@ -380,9 +406,9 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info("Clinical note signed", { ...noteContext, signedBy: String(body.therapistId) });
         monitor.end(true);
 
-        // Transform to API format
-        const transformedNote = DataTransformationService.transformClinicalNoteResponse(note);
-        const successResponse = errorHandler.formatSuccessResponse(transformedNote, requestId);
+        // Convert to snake_case for API response
+        const responseNote = toSnakeCase(note);
+        const successResponse = errorHandler.formatSuccessResponse(responseNote, requestId);
         return jsonResponse(successResponse.statusCode, successResponse.body);
       } catch (error) {
         logger.error("Error signing clinical note", noteContext, error as Error);
@@ -445,9 +471,9 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info("Addendum added to clinical note", { ...noteContext, addendumCount: note.addendums.length });
         monitor.end(true);
 
-        // Transform to API format
-        const transformedNote = DataTransformationService.transformClinicalNoteResponse(note);
-        const successResponse = errorHandler.formatSuccessResponse(transformedNote, requestId);
+        // Convert to snake_case for API response
+        const responseNote = toSnakeCase(note);
+        const successResponse = errorHandler.formatSuccessResponse(responseNote, requestId);
         return jsonResponse(successResponse.statusCode, successResponse.body);
       } catch (error) {
         logger.error("Error adding addendum", noteContext, error as Error);
@@ -484,9 +510,9 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info("Found clinical notes for therapist", { therapistId, count: notes.length });
         monitor.end(true, { itemCount: notes.length });
 
-        // Transform to API format
-        const transformedNotes = DataTransformationService.transformClinicalNotesResponse(notes);
-        const successResponse = errorHandler.formatPaginatedResponse(transformedNotes, transformedNotes.length, requestId);
+        // Convert to snake_case for API response
+        const responseNotes = notes.map(note => toSnakeCase(note));
+        const successResponse = errorHandler.formatPaginatedResponse(responseNotes, responseNotes.length, requestId);
         return jsonResponse(successResponse.statusCode, successResponse.body);
       } catch (error) {
         logger.error("Error finding notes by therapist", { therapistId }, error as Error);
@@ -523,9 +549,9 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info("Found clinical notes for client", { clientId, count: notes.length });
         monitor.end(true, { itemCount: notes.length });
 
-        // Transform to API format
-        const transformedNotes = DataTransformationService.transformClinicalNotesResponse(notes);
-        const successResponse = errorHandler.formatPaginatedResponse(transformedNotes, transformedNotes.length, requestId);
+        // Convert to snake_case for API response
+        const responseNotes = notes.map(note => toSnakeCase(note));
+        const successResponse = errorHandler.formatPaginatedResponse(responseNotes, responseNotes.length, requestId);
         return jsonResponse(successResponse.statusCode, successResponse.body);
       } catch (error) {
         logger.error("Error finding notes by client", { clientId }, error as Error);
@@ -562,9 +588,9 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info("Found clinical notes for appointment", { appointmentId, count: notes.length });
         monitor.end(true, { itemCount: notes.length });
 
-        // Transform to API format
-        const transformedNotes = DataTransformationService.transformClinicalNotesResponse(notes);
-        const successResponse = errorHandler.formatPaginatedResponse(transformedNotes, transformedNotes.length, requestId);
+        // Convert to snake_case for API response
+        const responseNotes = notes.map(note => toSnakeCase(note));
+        const successResponse = errorHandler.formatPaginatedResponse(responseNotes, responseNotes.length, requestId);
         return jsonResponse(successResponse.statusCode, successResponse.body);
       } catch (error) {
         logger.error("Error finding notes by appointment", { appointmentId }, error as Error);
@@ -589,9 +615,9 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info("Found signed clinical notes", { count: notes.length });
         monitor.end(true, { itemCount: notes.length });
 
-        // Transform to API format
-        const transformedNotes = DataTransformationService.transformClinicalNotesResponse(notes);
-        const successResponse = errorHandler.formatPaginatedResponse(transformedNotes, transformedNotes.length, requestId);
+        // Convert to snake_case for API response
+        const responseNotes = notes.map(note => toSnakeCase(note));
+        const successResponse = errorHandler.formatPaginatedResponse(responseNotes, responseNotes.length, requestId);
         return jsonResponse(successResponse.statusCode, successResponse.body);
       } catch (error) {
         logger.error("Error finding signed notes", {}, error as Error);
@@ -628,9 +654,9 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info("Found clinical notes by type", { noteType, count: notes.length });
         monitor.end(true, { itemCount: notes.length });
 
-        // Transform to API format
-        const transformedNotes = DataTransformationService.transformClinicalNotesResponse(notes);
-        const successResponse = errorHandler.formatPaginatedResponse(transformedNotes, transformedNotes.length, requestId);
+        // Convert to snake_case for API response
+        const responseNotes = notes.map(note => toSnakeCase(note));
+        const successResponse = errorHandler.formatPaginatedResponse(responseNotes, responseNotes.length, requestId);
         return jsonResponse(successResponse.statusCode, successResponse.body);
       } catch (error) {
         logger.error("Error finding notes by type", { noteType }, error as Error);
@@ -667,9 +693,9 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info("Found clinical notes by diagnosis", { diagnosisCode, count: notes.length });
         monitor.end(true, { itemCount: notes.length });
 
-        // Transform to API format
-        const transformedNotes = DataTransformationService.transformClinicalNotesResponse(notes);
-        const successResponse = errorHandler.formatPaginatedResponse(transformedNotes, transformedNotes.length, requestId);
+        // Convert to snake_case for API response
+        const responseNotes = notes.map(note => toSnakeCase(note));
+        const successResponse = errorHandler.formatPaginatedResponse(responseNotes, responseNotes.length, requestId);
         return jsonResponse(successResponse.statusCode, successResponse.body);
       } catch (error) {
         logger.error("Error finding notes by diagnosis", { diagnosisCode }, error as Error);
@@ -696,9 +722,9 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info("Clinical note deleted", noteContext);
         monitor.end(true);
 
-        // Transform to API format
-        const transformedNote = DataTransformationService.transformClinicalNoteResponse(note);
-        const successResponse = errorHandler.formatSuccessResponse(transformedNote, requestId);
+        // Convert to snake_case for API response
+        const responseNote = toSnakeCase(note);
+        const successResponse = errorHandler.formatSuccessResponse(responseNote, requestId);
         return jsonResponse(successResponse.statusCode, successResponse.body);
       } catch (error) {
         logger.error("Error deleting clinical note", noteContext, error as Error);

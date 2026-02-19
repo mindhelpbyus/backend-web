@@ -3,7 +3,7 @@ import { createErrorHandler, withCorsHeaders } from "../../../shared/error-handl
 import { createLogger, withLogging, PerformanceMonitor } from "../../../shared/logger";
 import { getPrisma } from "../../../lib/prisma-service";
 import { TherapistService } from "../../../lib/therapist-service";
-import { DataTransformationService } from "../../../lib/data-transformation-service";
+import { Therapist } from "../../../shared/types";
 
 const SERVICE_NAME = 'therapist-search';
 
@@ -11,6 +11,32 @@ const logger = createLogger(SERVICE_NAME);
 const errorHandler = createErrorHandler(SERVICE_NAME);
 const prisma = getPrisma();
 const therapistService = new TherapistService(prisma);
+
+/**
+ * Convert camelCase keys to snake_case for API responses
+ */
+function toSnakeCase(obj: any): any {
+  if (obj === null || obj === undefined) {
+    return obj;
+  }
+  
+  if (Array.isArray(obj)) {
+    return obj.map(item => toSnakeCase(item));
+  }
+  
+  if (typeof obj === 'object' && !(obj instanceof Date)) {
+    const snakeCaseObj: any = {};
+    for (const key in obj) {
+      if (obj.hasOwnProperty(key)) {
+        const snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+        snakeCaseObj[snakeKey] = toSnakeCase(obj[key]);
+      }
+    }
+    return snakeCaseObj;
+  }
+  
+  return obj;
+}
 
 function jsonResponse(statusCode: number, body: string): APIGatewayProxyResultV2 {
   return withCorsHeaders({
@@ -221,8 +247,11 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
         monitor.end(true, { itemCount: basicInfoResults.length });
 
+        // Convert to snake_case for API response
+        const responseData = basicInfoResults.map(item => toSnakeCase(item));
+
         const paginatedResponse = errorHandler.formatPaginatedResponse(
-          basicInfoResults,
+          responseData,
           total,
           requestId,
           offset,

@@ -87,7 +87,6 @@ install_lambda_dependencies() {
         "src/lambdas/doctor-aggregation"
         "src/lambdas/appointments"
         "src/lambdas/patients"
-        "src/lambdas/doctors"
         "src/lambdas/clinical-notes"
         "src/lambdas/chatbot"
         "src/lambdas/chatbot-websocket"

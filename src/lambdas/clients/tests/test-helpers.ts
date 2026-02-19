@@ -56,7 +56,7 @@ export const createMockAPIGatewayEvent = (
 };
 
 // Test data generators
-export const generateTestPatient = (overrides: any = {}) => {
+export const generateTestClient = (overrides: any = {}) => {
   return {
     email: `test${Date.now()}@example.com`,
     password: "testpassword123",
@@ -66,13 +66,16 @@ export const generateTestPatient = (overrides: any = {}) => {
   };
 };
 
+// Legacy alias for backward compatibility
+export const generateTestPatient = generateTestClient;
+
 export const generateAuthToken = (payload: any) => {
   return jwt.sign(payload, process.env.JWT_SECRET || "test-secret");
 };
 
 // Environment setup for tests
 export const setupTestEnvironment = () => {
-  process.env.PATIENTS_TABLE = "PatientsTable";
+  process.env.CLIENTS_TABLE = "ClientsTable";
   process.env.JWT_SECRET = "test-secret";
   process.env.AWS_REGION = "us-east-1";
   process.env.DYNAMODB_ENDPOINT = "http://localhost:8000";
@@ -81,15 +84,15 @@ export const setupTestEnvironment = () => {
 };
 
 // Clean up test data
-export const cleanupTestData = async (doc: any, patientIds: string[]) => {
-  for (const id of patientIds) {
+export const cleanupTestData = async (doc: any, clientIds: string[]) => {
+  for (const id of clientIds) {
     try {
       await doc.send(new DeleteCommand({
-        TableName: "PatientsTable",
-        Key: { patientId: id }
+        TableName: "ClientsTable",
+        Key: { clientId: id }
       }));
     } catch (err) {
-      console.error(`Error cleaning up test patient ${id}:`, err);
+      console.error(`Error cleaning up test client ${id}:`, err);
     }
   }
 };

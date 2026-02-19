@@ -9,7 +9,6 @@
 import { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from "aws-lambda";
 import prisma from "@/lib/prisma";
 import { TherapistServicesService } from "@/lib/therapist-services-service";
-import { DataTransformationService } from "@/shared/data-transformation-service";
 import { Logger } from "@/shared/logger";
 import { 
   validateCreateRequest, 

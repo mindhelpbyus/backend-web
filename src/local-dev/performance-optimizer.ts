@@ -125,7 +125,7 @@ export class PerformanceOptimizer extends EventEmitter {
     this.lambdaWarmingConfig = {
       enabled: true,
       functions: [
-        'therapist-basic-info',
+        'therapists',
         'therapist-profile',
         'consultation-services',
         'therapist-availability',

@@ -1,6 +1,7 @@
 import { APIGatewayProxyResultV2 } from "aws-lambda";
 import { createErrorHandler, withCorsHeaders } from "../../../shared/error-handling";
 import { createEnhancedLogger, EnhancedPerformanceMonitor } from "../../../shared/logging";
+import { Therapist, TherapistProfile } from "../../../shared/types";
 import {
   DoctorAvailabilityUpdateRequest
 } from "./types";
@@ -24,6 +25,32 @@ logger.info('Therapist availability service initialized', {
   database: 'PostgreSQL via Prisma',
   operation: 'service_init',
 });
+
+/**
+ * Convert camelCase keys to snake_case for API responses
+ */
+function toSnakeCase(obj: any): any {
+  if (obj === null || obj === undefined) {
+    return obj;
+  }
+  
+  if (Array.isArray(obj)) {
+    return obj.map(item => toSnakeCase(item));
+  }
+  
+  if (typeof obj === 'object' && obj.constructor === Object) {
+    const snakeCaseObj: any = {};
+    for (const key in obj) {
+      if (obj.hasOwnProperty(key)) {
+        const snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+        snakeCaseObj[snakeKey] = toSnakeCase(obj[key]);
+      }
+    }
+    return snakeCaseObj;
+  }
+  
+  return obj;
+}
 
 const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
   // Handle both API Gateway v1 and v2 event formats
@@ -117,11 +144,14 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           body.timezone || 'UTC'
         );
 
+        // Convert to snake_case for API response
+        const responseData = toSnakeCase(doctorAvailability);
+
         const response = errorHandler.formatSuccessResponse(
           {
-            availabilityId: doctorAvailability.availabilityId,
+            availability_id: responseData.availability_id,
             message: "Therapist availability created successfully",
-            data: doctorAvailability
+            data: responseData
           },
           requestId,
           "Therapist availability created successfully"
@@ -200,9 +230,12 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           }, therapistContext);
           monitor.end(true, { availabilityCount: filteredAvailabilities.length });
 
+          // Convert to snake_case for API response
+          const responseData = filteredAvailabilities.map(item => toSnakeCase(item));
+
           const response = errorHandler.formatPaginatedResponse(
-            filteredAvailabilities,
-            filteredAvailabilities.length,
+            responseData,
+            responseData.length,
             requestId
           );
           return withCorsHeaders(response);
@@ -281,10 +314,13 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             updateData.timezone || therapist.therapistProfile.timezone
           );
 
+          // Convert to snake_case for API response
+          const responseData = toSnakeCase(doctorAvailability);
+
           const response = errorHandler.formatSuccessResponse(
             {
               message: "Therapist availability updated successfully",
-              data: doctorAvailability
+              data: responseData
             },
             requestId,
             "Therapist availability updated successfully"
@@ -356,9 +392,12 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           }, therapistContext);
           monitor.end(true, { availabilityCount: filteredAvailabilities.length });
 
+          // Convert to snake_case for API response
+          const responseData = filteredAvailabilities.map(item => toSnakeCase(item));
+
           const response = errorHandler.formatPaginatedResponse(
-            filteredAvailabilities,
-            filteredAvailabilities.length,
+            responseData,
+            responseData.length,
             requestId
           );
           return withCorsHeaders(response);
@@ -437,11 +476,14 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             requestData.timezone || 'UTC'
           );
 
+          // Convert to snake_case for API response
+          const responseData = toSnakeCase(doctorAvailability);
+
           const response = {
             statusCode: 201,
             body: JSON.stringify({
               success: true,
-              data: doctorAvailability,
+              data: responseData,
               message: "Therapist availability created successfully",
               requestId
             })
@@ -530,10 +572,13 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             updateData.timezone || therapist.therapistProfile.timezone
           );
 
+          // Convert to snake_case for API response
+          const responseData = toSnakeCase(doctorAvailability);
+
           const response = errorHandler.formatSuccessResponse(
             {
               message: "Therapist availability updated successfully",
-              data: doctorAvailability
+              data: responseData
             },
             requestId,
             "Therapist availability updated successfully"

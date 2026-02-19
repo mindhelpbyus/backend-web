@@ -152,15 +152,16 @@ export class RdsStack extends cdk.Stack {
   }
 
   /**
-   * Grant Lambda function access to RDS database
+   * Grant Lambda function access to RDS database for client, therapist, and appointment operations
    */
   grantLambdaAccess(lambdaRole: iam.IRole): void {
-    // Grant secret read access
+    // Grant secret read access for database credentials
     this.secret.grantRead(lambdaRole);
 
-    // Grant RDS IAM authentication
+    // Grant RDS IAM authentication for secure database connections
     lambdaRole.addToPrincipalPolicy(
       new iam.PolicyStatement({
+        sid: 'RdsIamAuthentication',
         effect: iam.Effect.ALLOW,
         actions: ['rds-db:connect'],
         resources: [

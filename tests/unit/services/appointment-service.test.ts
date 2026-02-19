@@ -88,6 +88,14 @@ describe('AppointmentService', () => {
       expect(result?.id).toBe(1);
       expect(mockPrisma.appointment.findUnique).toHaveBeenCalledWith({
         where: { id: 1 },
+        include: {
+          client: true,
+          therapist: {
+            include: {
+              therapistProfile: true,
+            },
+          },
+        },
       });
     });
 

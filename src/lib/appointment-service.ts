@@ -6,6 +6,19 @@
 
 import { PrismaClient, Appointment } from '@prisma/client';
 
+/**
+ * Standard include configuration for appointment queries
+ * Loads client and therapist relations with nested therapistProfile
+ */
+const APPOINTMENT_INCLUDE = {
+  client: true,  // Include full client user data
+  therapist: {
+    include: {
+      therapistProfile: true  // Include nested therapist profile data
+    }
+  }
+} as const;
+
 export interface CreateAppointmentInput {
   therapistId: number;
   clientId?: number;
@@ -84,7 +97,7 @@ export class AppointmentService {
   async getAppointments(
     limit: number = 20,
     offset: number = 0,
-    filters?: { therapistId?: number; clientId?: number; status?: string }
+    filters?: { therapistId?: number; clientId?: number; status?: string; startDate?: Date; endDate?: Date }
   ): Promise<{ appointments: Appointment[]; total: number }> {
     const where: any = {};
 
@@ -100,9 +113,20 @@ export class AppointmentService {
       where.status = filters.status;
     }
 
+    if (filters?.startDate || filters?.endDate) {
+      where.startTime = {};
+      if (filters.startDate) {
+        where.startTime.gte = filters.startDate;
+      }
+      if (filters.endDate) {
+        where.startTime.lte = filters.endDate;
+      }
+    }
+
     const [appointments, total] = await Promise.all([
       this.prisma.appointment.findMany({
         where,
+        include: APPOINTMENT_INCLUDE,
         take: Math.min(limit, 100),
         skip: offset,
         orderBy: { startTime: 'desc' },
@@ -119,6 +143,7 @@ export class AppointmentService {
   async getAppointmentById(id: number): Promise<Appointment | null> {
     return this.prisma.appointment.findUnique({
       where: { id },
+      include: APPOINTMENT_INCLUDE,
     });
   }
 
@@ -148,6 +173,7 @@ export class AppointmentService {
 
     return this.prisma.appointment.findMany({
       where,
+      include: APPOINTMENT_INCLUDE,
       take: Math.min(limit, 100),
       orderBy: { startTime: 'asc' },
     });
@@ -179,6 +205,7 @@ export class AppointmentService {
 
     return this.prisma.appointment.findMany({
       where,
+      include: APPOINTMENT_INCLUDE,
       take: Math.min(limit, 100),
       orderBy: { startTime: 'asc' },
     });

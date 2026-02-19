@@ -14,7 +14,12 @@ module.exports = {
     rules: [
       {
         test: /\.ts$/,
-        use: 'ts-loader',
+        use: {
+          loader: 'ts-loader',
+          options: {
+            transpileOnly: true, // Skip type checking during webpack build
+          },
+        },
         exclude: /node_modules/,
       },
     ],

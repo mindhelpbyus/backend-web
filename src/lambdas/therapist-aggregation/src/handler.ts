@@ -5,6 +5,43 @@ import { AggregationOptions } from './types';
 import { createErrorHandler, withCorsHeaders } from '../../../shared/error-handling';
 import { createEnhancedLogger, EnhancedPerformanceMonitor } from '../../../shared/logging';
 import { validateDoctorExists } from '../../../shared/referential-integrity';
+// Import consolidated types
+import { Therapist, TherapistProfile } from '../../../shared/types';
+
+/**
+ * Convert camelCase object keys to snake_case for API responses
+ * This ensures API responses follow the snake_case naming convention
+ */
+function toSnakeCase(obj: any): any {
+  if (obj === null || obj === undefined) {
+    return obj;
+  }
+  
+  if (Array.isArray(obj)) {
+    return obj.map(item => toSnakeCase(item));
+  }
+  
+  if (obj instanceof Date) {
+    return obj.toISOString();
+  }
+  
+  if (typeof obj !== 'object') {
+    return obj;
+  }
+  
+  const snakeCaseObj: any = {};
+  
+  for (const key in obj) {
+    if (obj.hasOwnProperty(key)) {
+      // Convert camelCase to snake_case
+      const snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+      snakeCaseObj[snakeKey] = toSnakeCase(obj[key]);
+    }
+  }
+  
+  return snakeCaseObj;
+}
+
 
 const SERVICE_NAME = 'doctor-aggregation';
 const aggregationService = new DoctorAggregationService();
@@ -176,11 +213,12 @@ async function handleGetCompleteTherapistProfile(
     }, therapistContext);
     monitor.end(true, { cached: result.cached });
 
-    const response = errorHandler.formatSuccessResponse({
+    // Convert response to snake_case for API consistency
+    const response = errorHandler.formatSuccessResponse(toSnakeCase({
       therapist: result.data,
       cached: result.cached,
       timestamp: result.timestamp
-    }, requestId);
+    }), requestId);
     return withCorsHeaders(response);
 
   } catch (error: any) {
@@ -251,11 +289,12 @@ async function handleGetCompleteDoctorProfile(
     }, doctorContext);
     monitor.end(true, { cached: result.cached });
 
-    const response = errorHandler.formatSuccessResponse({
+    // Convert response to snake_case for API consistency
+    const response = errorHandler.formatSuccessResponse(toSnakeCase({
       doctor: legacyDoctor,
       cached: result.cached,
       timestamp: result.timestamp
-    }, requestId);
+    }), requestId);
     return withCorsHeaders(response);
 
   } catch (error: any) {
@@ -324,11 +363,12 @@ async function handleGetAggregatedDoctorProfile(
     }, doctorContext);
     monitor.end(true, { cached: result.cached });
 
-    const response = errorHandler.formatSuccessResponse({
+    // Convert response to snake_case for API consistency
+    const response = errorHandler.formatSuccessResponse(toSnakeCase({
       doctor: result.data,
       cached: result.cached,
       timestamp: result.timestamp
-    }, requestId);
+    }), requestId);
     return withCorsHeaders(response);
 
   } catch (error: any) {
@@ -412,13 +452,14 @@ async function handleBatchAggregation(
       returnedCount: result.data.length 
     });
 
-    const response = errorHandler.formatSuccessResponse({
+    // Convert response to snake_case for API consistency
+    const response = errorHandler.formatSuccessResponse(toSnakeCase({
       doctors: result.data,
       count: result.data.length,
       requestedCount: doctorIds.length,
       cached: result.cached,
       timestamp: result.timestamp
-    }, requestId);
+    }), requestId);
     return withCorsHeaders(response);
 
   } catch (error: any) {
@@ -446,10 +487,11 @@ async function handleGetCacheStats(requestId: string, logContext: any): Promise<
     logger.logBusinessEvent('cache_stats_fetch', true, { stats }, logContext);
     monitor.end(true);
     
-    const response = errorHandler.formatSuccessResponse({
+    // Convert response to snake_case for API consistency
+    const response = errorHandler.formatSuccessResponse(toSnakeCase({
       cache: stats,
       timestamp: new Date().toISOString()
-    }, requestId);
+    }), requestId);
     return withCorsHeaders(response);
 
   } catch (error: any) {
@@ -492,11 +534,12 @@ async function handleInvalidateCache(
     logger.logBusinessEvent('cache_invalidation', true, { doctorId }, doctorContext);
     monitor.end(true, { doctorId });
 
-    const response = errorHandler.formatSuccessResponse({
+    // Convert response to snake_case for API consistency
+    const response = errorHandler.formatSuccessResponse(toSnakeCase({
       message: `Cache invalidated for doctor ${doctorId}`,
       doctorId,
       timestamp: new Date().toISOString()
-    }, requestId);
+    }), requestId);
     return withCorsHeaders(response);
 
   } catch (error: any) {
@@ -524,11 +567,12 @@ async function handleCacheCleanup(requestId: string, logContext: any): Promise<A
     logger.logBusinessEvent('cache_cleanup', true, { removedCount }, logContext);
     monitor.end(true, { removedCount });
 
-    const response = errorHandler.formatSuccessResponse({
+    // Convert response to snake_case for API consistency
+    const response = errorHandler.formatSuccessResponse(toSnakeCase({
       message: `Cleaned up ${removedCount} expired cache entries`,
       removedCount,
       timestamp: new Date().toISOString()
-    }, requestId);
+    }), requestId);
     return withCorsHeaders(response);
 
   } catch (error: any) {
@@ -586,12 +630,13 @@ async function handleSearchTherapists(
     }, logContext);
     monitor.end(true, { resultCount: searchResults.length });
 
-    const response = errorHandler.formatSuccessResponse({
+    // Convert response to snake_case for API consistency
+    const response = errorHandler.formatSuccessResponse(toSnakeCase({
       therapists: searchResults,
       count: searchResults.length,
       searchParams,
       timestamp: new Date().toISOString()
-    }, requestId);
+    }), requestId);
     return withCorsHeaders(response);
 
   } catch (error: any) {
@@ -649,12 +694,13 @@ async function handleSearchDoctors(
     }, logContext);
     monitor.end(true, { resultCount: searchResults.length });
 
-    const response = errorHandler.formatSuccessResponse({
+    // Convert response to snake_case for API consistency
+    const response = errorHandler.formatSuccessResponse(toSnakeCase({
       doctors: searchResults,
       count: searchResults.length,
       searchParams,
       timestamp: new Date().toISOString()
-    }, requestId);
+    }), requestId);
     return withCorsHeaders(response);
 
   } catch (error: any) {

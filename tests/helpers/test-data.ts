@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 
-export interface TestDoctor {
-  doctorId: string;
+export interface TestTherapist {
+  therapistId: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -12,8 +12,8 @@ export interface TestDoctor {
   updatedAt: string;
 }
 
-export interface TestPatient {
-  patientId: string;
+export interface TestClient {
+  clientId: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -25,7 +25,7 @@ export interface TestPatient {
 
 export interface TestConsultationService {
   serviceId: string;
-  doctorId: string;
+  therapistId: string;
   serviceName: string;
   description: string;
   duration: number;
@@ -35,9 +35,9 @@ export interface TestConsultationService {
   updatedAt: string;
 }
 
-export interface TestDoctorAvailability {
+export interface TestTherapistAvailability {
   availabilityId: string;
-  doctorId: string;
+  therapistId: string;
   dayOfWeek: string;
   startTime: string;
   endTime: string;
@@ -47,10 +47,10 @@ export interface TestDoctorAvailability {
 }
 
 export class TestDataFactory {
-  static createDoctor(overrides: Partial<TestDoctor> = {}): TestDoctor {
+  static createTherapist(overrides: Partial<TestTherapist> = {}): TestTherapist {
     const now = new Date().toISOString();
     return {
-      doctorId: uuidv4(),
+      therapistId: uuidv4(),
       firstName: 'John',
       lastName: 'Doe',
       email: 'john.doe@example.com',
@@ -63,10 +63,10 @@ export class TestDataFactory {
     };
   }
 
-  static createPatient(overrides: Partial<TestPatient> = {}): TestPatient {
+  static createClient(overrides: Partial<TestClient> = {}): TestClient {
     const now = new Date().toISOString();
     return {
-      patientId: uuidv4(),
+      clientId: uuidv4(),
       firstName: 'Jane',
       lastName: 'Smith',
       email: 'jane.smith@example.com',
@@ -78,11 +78,11 @@ export class TestDataFactory {
     };
   }
 
-  static createConsultationService(doctorId: string, overrides: Partial<TestConsultationService> = {}): TestConsultationService {
+  static createConsultationService(therapistId: string, overrides: Partial<TestConsultationService> = {}): TestConsultationService {
     const now = new Date().toISOString();
     return {
       serviceId: uuidv4(),
-      doctorId,
+      therapistId,
       serviceName: 'General Consultation',
       description: 'Standard consultation service',
       duration: 30,
@@ -94,11 +94,11 @@ export class TestDataFactory {
     };
   }
 
-  static createDoctorAvailability(doctorId: string, overrides: Partial<TestDoctorAvailability> = {}): TestDoctorAvailability {
+  static createTherapistAvailability(therapistId: string, overrides: Partial<TestTherapistAvailability> = {}): TestTherapistAvailability {
     const now = new Date().toISOString();
     return {
       availabilityId: uuidv4(),
-      doctorId,
+      therapistId,
       dayOfWeek: 'Monday',
       startTime: '09:00',
       endTime: '17:00',
@@ -109,22 +109,23 @@ export class TestDataFactory {
     };
   }
 
-  static createMultipleDoctors(count: number): TestDoctor[] {
+  static createMultipleTherapists(count: number): TestTherapist[] {
     return Array.from({ length: count }, (_, index) => 
-      this.createDoctor({
-        firstName: `Doctor${index + 1}`,
-        email: `doctor${index + 1}@example.com`,
+      this.createTherapist({
+        firstName: `Therapist${index + 1}`,
+        email: `therapist${index + 1}@example.com`,
         licenseNumber: `MD${String(index + 1).padStart(6, '0')}`
       })
     );
   }
 
-  static createMultiplePatients(count: number): TestPatient[] {
+  static createMultipleClients(count: number): TestClient[] {
     return Array.from({ length: count }, (_, index) => 
-      this.createPatient({
-        firstName: `Patient${index + 1}`,
-        email: `patient${index + 1}@example.com`
+      this.createClient({
+        firstName: `Client${index + 1}`,
+        email: `client${index + 1}@example.com`
       })
     );
   }
+
 }

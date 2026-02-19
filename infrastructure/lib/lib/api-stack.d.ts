@@ -23,7 +23,6 @@ export declare class ApiStack extends cdk.Stack {
     readonly appointmentsFunction: lambda.Function;
     readonly chatbotFunction: lambda.Function;
     readonly websocketChatbotFunction: lambda.Function;
-    readonly doctorsFunction: lambda.Function;
     constructor(scope: Construct, id: string, props: ApiStackProps);
     private createLambdaFunction;
     private addHttpApiRoutes;

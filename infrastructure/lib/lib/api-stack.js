@@ -124,11 +124,6 @@ class ApiStack extends cdk.Stack {
             MAX_TOKENS: '1000',
             TEMPERATURE: '0.7',
         });
-        // Legacy doctors function
-        this.doctorsFunction = this.createLambdaFunction('DoctorsFunction', 'doctors', environment, config, {
-            ...commonEnvironment,
-            SERVICE_NAME: 'doctors',
-        });
         // WebSocket Lambda with additional permissions
         const websocketRole = new iam.Role(this, 'WebSocketLambdaRole', {
             assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
@@ -248,7 +243,6 @@ class ApiStack extends cdk.Stack {
         const patientsIntegration = new integrations.HttpLambdaIntegration('PatientsIntegration', this.patientsFunction);
         const appointmentsIntegration = new integrations.HttpLambdaIntegration('AppointmentsIntegration', this.appointmentsFunction);
         const chatbotIntegration = new integrations.HttpLambdaIntegration('ChatbotIntegration', this.chatbotFunction);
-        const doctorsIntegration = new integrations.HttpLambdaIntegration('DoctorsIntegration', this.doctorsFunction);
         // Doctor Basic Info routes
         this.httpApi.addRoutes({
             path: '/doctors/basic',
@@ -352,12 +346,6 @@ class ApiStack extends cdk.Stack {
             path: '/chat/message',
             methods: [apigateway.HttpMethod.POST],
             integration: chatbotIntegration,
-        });
-        // Legacy doctor routes
-        this.httpApi.addRoutes({
-            path: '/legacy/doctors/{proxy+}',
-            methods: [apigateway.HttpMethod.ANY],
-            integration: doctorsIntegration,
         });
     }
     addWebSocketApiRoutes() {

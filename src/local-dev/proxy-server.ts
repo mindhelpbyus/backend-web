@@ -42,11 +42,11 @@ interface RouteMapping {
 
 const routeMappings: RouteMapping[] = [
   // Doctor Basic Info routes
-  { path: '/doctors/basic', method: 'GET', lambdaFunction: 'therapist-basic-info', timeout: 30000 },
-  { path: '/doctors/basic', method: 'POST', lambdaFunction: 'therapist-basic-info', timeout: 30000 },
-  { path: '/doctors/basic/:doctorId', method: 'GET', lambdaFunction: 'therapist-basic-info', timeout: 30000 },
-  { path: '/doctors/basic/:doctorId', method: 'PUT', lambdaFunction: 'therapist-basic-info', timeout: 30000 },
-  { path: '/doctors/basic/:doctorId', method: 'DELETE', lambdaFunction: 'therapist-basic-info', timeout: 30000 },
+  { path: '/doctors/basic', method: 'GET', lambdaFunction: 'therapists', timeout: 30000 },
+  { path: '/doctors/basic', method: 'POST', lambdaFunction: 'therapists', timeout: 30000 },
+  { path: '/doctors/basic/:doctorId', method: 'GET', lambdaFunction: 'therapists', timeout: 30000 },
+  { path: '/doctors/basic/:doctorId', method: 'PUT', lambdaFunction: 'therapists', timeout: 30000 },
+  { path: '/doctors/basic/:doctorId', method: 'DELETE', lambdaFunction: 'therapists', timeout: 30000 },
   
   // Doctor Profile routes
   { path: '/doctors/profile', method: 'POST', lambdaFunction: 'therapist-profile', timeout: 30000 },

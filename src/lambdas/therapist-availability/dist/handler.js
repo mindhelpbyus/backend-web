@@ -10825,7 +10825,6 @@ const config = {
     "db"
   ],
   "activeProvider": "postgresql",
-  "postinstall": false,
   "inlineDatasources": {
     "db": {
       "url": {
@@ -24148,6 +24147,28 @@ logger.info('Therapist availability service initialized', {
     database: 'PostgreSQL via Prisma',
     operation: 'service_init',
 });
+/**
+ * Convert camelCase keys to snake_case for API responses
+ */
+function toSnakeCase(obj) {
+    if (obj === null || obj === undefined) {
+        return obj;
+    }
+    if (Array.isArray(obj)) {
+        return obj.map(item => toSnakeCase(item));
+    }
+    if (typeof obj === 'object' && obj.constructor === Object) {
+        const snakeCaseObj = {};
+        for (const key in obj) {
+            if (obj.hasOwnProperty(key)) {
+                const snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+                snakeCaseObj[snakeKey] = toSnakeCase(obj[key]);
+            }
+        }
+        return snakeCaseObj;
+    }
+    return obj;
+}
 const handlerImpl = async (event) => {
     // Handle both API Gateway v1 and v2 event formats
     const path = event.rawPath || event.path || event.requestContext.http?.path || "/";
@@ -24219,10 +24240,12 @@ const handlerImpl = async (event) => {
                 monitor.end(true, { therapistId });
                 // Transform to response format
                 const doctorAvailability = availability_transformation_service_1.AvailabilityTransformationService.transformWeeklyScheduleToDoctorAvailability(therapistId, body.workSchedule, body.timezone || 'UTC');
+                // Convert to snake_case for API response
+                const responseData = toSnakeCase(doctorAvailability);
                 const response = errorHandler.formatSuccessResponse({
-                    availabilityId: doctorAvailability.availabilityId,
+                    availability_id: responseData.availability_id,
                     message: "Therapist availability created successfully",
-                    data: doctorAvailability
+                    data: responseData
                 }, requestId, "Therapist availability created successfully");
                 response.statusCode = 201;
                 return (0, error_handling_1.withCorsHeaders)(response);
@@ -24282,7 +24305,9 @@ const handlerImpl = async (event) => {
                         source: 'Prisma'
                     }, therapistContext);
                     monitor.end(true, { availabilityCount: filteredAvailabilities.length });
-                    const response = errorHandler.formatPaginatedResponse(filteredAvailabilities, filteredAvailabilities.length, requestId);
+                    // Convert to snake_case for API response
+                    const responseData = filteredAvailabilities.map(item => toSnakeCase(item));
+                    const response = errorHandler.formatPaginatedResponse(responseData, responseData.length, requestId);
                     return (0, error_handling_1.withCorsHeaders)(response);
                 }
                 catch (error) {
@@ -24344,9 +24369,11 @@ const handlerImpl = async (event) => {
                     monitor.end(true);
                     // Transform back to doctor availability format for response
                     const doctorAvailability = availability_transformation_service_1.AvailabilityTransformationService.transformWeeklyScheduleToDoctorAvailability(therapistId, workSchedule, updateData.timezone || therapist.therapistProfile.timezone);
+                    // Convert to snake_case for API response
+                    const responseData = toSnakeCase(doctorAvailability);
                     const response = errorHandler.formatSuccessResponse({
                         message: "Therapist availability updated successfully",
-                        data: doctorAvailability
+                        data: responseData
                     }, requestId, "Therapist availability updated successfully");
                     return (0, error_handling_1.withCorsHeaders)(response);
                 }
@@ -24401,7 +24428,9 @@ const handlerImpl = async (event) => {
                         source: 'Prisma'
                     }, therapistContext);
                     monitor.end(true, { availabilityCount: filteredAvailabilities.length });
-                    const response = errorHandler.formatPaginatedResponse(filteredAvailabilities, filteredAvailabilities.length, requestId);
+                    // Convert to snake_case for API response
+                    const responseData = filteredAvailabilities.map(item => toSnakeCase(item));
+                    const response = errorHandler.formatPaginatedResponse(responseData, responseData.length, requestId);
                     return (0, error_handling_1.withCorsHeaders)(response);
                 }
                 catch (error) {
@@ -24464,11 +24493,13 @@ const handlerImpl = async (event) => {
                     monitor.end(true, { therapistId });
                     // Transform to response format
                     const doctorAvailability = availability_transformation_service_1.AvailabilityTransformationService.transformWeeklyScheduleToDoctorAvailability(therapistId, requestData.workSchedule, requestData.timezone || 'UTC');
+                    // Convert to snake_case for API response
+                    const responseData = toSnakeCase(doctorAvailability);
                     const response = {
                         statusCode: 201,
                         body: JSON.stringify({
                             success: true,
-                            data: doctorAvailability,
+                            data: responseData,
                             message: "Therapist availability created successfully",
                             requestId
                         })
@@ -24542,9 +24573,11 @@ const handlerImpl = async (event) => {
                     monitor.end(true);
                     // Transform back to doctor availability format for response
                     const doctorAvailability = availability_transformation_service_1.AvailabilityTransformationService.transformWeeklyScheduleToDoctorAvailability(therapistId, workSchedule, updateData.timezone || therapist.therapistProfile.timezone);
+                    // Convert to snake_case for API response
+                    const responseData = toSnakeCase(doctorAvailability);
                     const response = errorHandler.formatSuccessResponse({
                         message: "Therapist availability updated successfully",
-                        data: doctorAvailability
+                        data: responseData
                     }, requestId, "Therapist availability updated successfully");
                     return (0, error_handling_1.withCorsHeaders)(response);
                 }

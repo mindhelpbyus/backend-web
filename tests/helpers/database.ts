@@ -6,7 +6,7 @@ import {
   ResourceNotFoundException 
 } from '@aws-sdk/client-dynamodb';
 import { PutCommand, DeleteCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
-import { TestDoctor, TestPatient, TestConsultationService, TestDoctorAvailability } from './test-data';
+import { TestTherapist, TestClient, TestConsultationService, TestTherapistAvailability } from './test-data';
 
 export class DatabaseTestHelper {
   private client = global.testDynamoClient;
@@ -15,20 +15,20 @@ export class DatabaseTestHelper {
   async createTablesIfNotExist(): Promise<void> {
     const tableDefinitions = [
       {
-        name: this.config.tableNames.doctorBasicInfo,
+        name: this.config.tableNames.therapistBasicInfo,
         schema: {
-          TableName: this.config.tableNames.doctorBasicInfo,
-          KeySchema: [{ AttributeName: 'doctorId', KeyType: 'HASH' }],
-          AttributeDefinitions: [{ AttributeName: 'doctorId', AttributeType: 'S' }],
+          TableName: this.config.tableNames.therapistBasicInfo,
+          KeySchema: [{ AttributeName: 'therapistId', KeyType: 'HASH' }],
+          AttributeDefinitions: [{ AttributeName: 'therapistId', AttributeType: 'S' }],
           BillingMode: 'PAY_PER_REQUEST'
         }
       },
       {
-        name: this.config.tableNames.doctorProfile,
+        name: this.config.tableNames.therapistProfile,
         schema: {
-          TableName: this.config.tableNames.doctorProfile,
-          KeySchema: [{ AttributeName: 'doctorId', KeyType: 'HASH' }],
-          AttributeDefinitions: [{ AttributeName: 'doctorId', AttributeType: 'S' }],
+          TableName: this.config.tableNames.therapistProfile,
+          KeySchema: [{ AttributeName: 'therapistId', KeyType: 'HASH' }],
+          AttributeDefinitions: [{ AttributeName: 'therapistId', AttributeType: 'S' }],
           BillingMode: 'PAY_PER_REQUEST'
         }
       },
@@ -37,37 +37,37 @@ export class DatabaseTestHelper {
         schema: {
           TableName: this.config.tableNames.consultationServices,
           KeySchema: [
-            { AttributeName: 'doctorId', KeyType: 'HASH' },
+            { AttributeName: 'therapistId', KeyType: 'HASH' },
             { AttributeName: 'serviceId', KeyType: 'RANGE' }
           ],
           AttributeDefinitions: [
-            { AttributeName: 'doctorId', AttributeType: 'S' },
+            { AttributeName: 'therapistId', AttributeType: 'S' },
             { AttributeName: 'serviceId', AttributeType: 'S' }
           ],
           BillingMode: 'PAY_PER_REQUEST'
         }
       },
       {
-        name: this.config.tableNames.doctorAvailability,
+        name: this.config.tableNames.therapistAvailability,
         schema: {
-          TableName: this.config.tableNames.doctorAvailability,
+          TableName: this.config.tableNames.therapistAvailability,
           KeySchema: [
-            { AttributeName: 'doctorId', KeyType: 'HASH' },
+            { AttributeName: 'therapistId', KeyType: 'HASH' },
             { AttributeName: 'availabilityId', KeyType: 'RANGE' }
           ],
           AttributeDefinitions: [
-            { AttributeName: 'doctorId', AttributeType: 'S' },
+            { AttributeName: 'therapistId', AttributeType: 'S' },
             { AttributeName: 'availabilityId', AttributeType: 'S' }
           ],
           BillingMode: 'PAY_PER_REQUEST'
         }
       },
       {
-        name: this.config.tableNames.patients,
+        name: this.config.tableNames.clients,
         schema: {
-          TableName: this.config.tableNames.patients,
-          KeySchema: [{ AttributeName: 'patientId', KeyType: 'HASH' }],
-          AttributeDefinitions: [{ AttributeName: 'patientId', AttributeType: 'S' }],
+          TableName: this.config.tableNames.clients,
+          KeySchema: [{ AttributeName: 'clientId', KeyType: 'HASH' }],
+          AttributeDefinitions: [{ AttributeName: 'clientId', AttributeType: 'S' }],
           BillingMode: 'PAY_PER_REQUEST'
         }
       },
@@ -131,17 +131,17 @@ export class DatabaseTestHelper {
     throw new Error(`Table ${tableName} did not become active within ${maxAttempts} seconds`);
   }
 
-  async seedDoctor(doctor: TestDoctor): Promise<void> {
+  async seedTherapist(therapist: TestTherapist): Promise<void> {
     await this.client.send(new PutCommand({
-      TableName: this.config.tableNames.doctorBasicInfo,
-      Item: doctor
+      TableName: this.config.tableNames.therapistBasicInfo,
+      Item: therapist
     }));
   }
 
-  async seedPatient(patient: TestPatient): Promise<void> {
+  async seedClient(client: TestClient): Promise<void> {
     await this.client.send(new PutCommand({
-      TableName: this.config.tableNames.patients,
-      Item: patient
+      TableName: this.config.tableNames.clients,
+      Item: client
     }));
   }
 
@@ -152,9 +152,9 @@ export class DatabaseTestHelper {
     }));
   }
 
-  async seedDoctorAvailability(availability: TestDoctorAvailability): Promise<void> {
+  async seedTherapistAvailability(availability: TestTherapistAvailability): Promise<void> {
     await this.client.send(new PutCommand({
-      TableName: this.config.tableNames.doctorAvailability,
+      TableName: this.config.tableNames.therapistAvailability,
       Item: availability
     }));
   }
@@ -179,13 +179,13 @@ export class DatabaseTestHelper {
           let key: any;
           
           if (tableName.includes('ConsultationServices')) {
-            key = { doctorId: item.doctorId, serviceId: item.serviceId };
-          } else if (tableName.includes('DoctorAvailability')) {
-            key = { doctorId: item.doctorId, availabilityId: item.availabilityId };
-          } else if (tableName.includes('Doctor')) {
-            key = { doctorId: item.doctorId };
-          } else if (tableName.includes('Patient')) {
-            key = { patientId: item.patientId };
+            key = { therapistId: item.therapistId, serviceId: item.serviceId };
+          } else if (tableName.includes('TherapistAvailability')) {
+            key = { therapistId: item.therapistId, availabilityId: item.availabilityId };
+          } else if (tableName.includes('Therapist')) {
+            key = { therapistId: item.therapistId };
+          } else if (tableName.includes('Client')) {
+            key = { clientId: item.clientId };
           } else if (tableName.includes('Appointment')) {
             key = { appointmentId: item.appointmentId };
           }
@@ -211,13 +211,13 @@ export class DatabaseTestHelper {
     }
   }
 
-  async verifyDoctorExists(doctorId: string): Promise<boolean> {
+  async verifyTherapistExists(therapistId: string): Promise<boolean> {
     try {
       const result = await this.client.send(new ScanCommand({
-        TableName: this.config.tableNames.doctorBasicInfo,
-        FilterExpression: 'doctorId = :doctorId',
+        TableName: this.config.tableNames.therapistBasicInfo,
+        FilterExpression: 'therapistId = :therapistId',
         ExpressionAttributeValues: {
-          ':doctorId': doctorId
+          ':therapistId': therapistId
         }
       }));
       

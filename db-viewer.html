@@ -291,7 +291,7 @@
     </div>
 
     <script>
-        const API_URL = 'http://localhost:3001';
+        const API_URL = 'http://localhost:3000';
         let currentTable = null;
         let currentPage = 0;
         const pageSize = 50;
@@ -321,12 +321,8 @@
 
         async function loadTables() {
             const tables = [
-                { name: 'User', label: 'Users', icon: '👤' },
-                { name: 'TherapistProfile', label: 'Therapist Profiles', icon: '👨‍⚕️' },
-                { name: 'ClientProfile', label: 'Client Profiles', icon: '👥' },
                 { name: 'Appointment', label: 'Appointments', icon: '📅' },
-                { name: 'ClinicalNote', label: 'Clinical Notes', icon: '📝' },
-                { name: 'Organization', label: 'Organizations', icon: '🏢' }
+                { name: 'TherapistAvailability', label: 'Therapist Availability', icon: '🕐' }
             ];
 
             const grid = document.getElementById('tablesGrid');
@@ -350,9 +346,9 @@
         async function loadTableCount(tableName) {
             try {
                 const endpoint = getEndpoint(tableName);
-                const res = await fetch(`${API_URL}${endpoint}?limit=1`);
+                const res = await fetch(`${API_URL}${endpoint}`);
                 const data = await res.json();
-                const count = data.pagination?.total || data.count || 0;
+                const count = data.data?.count || data.data?.items?.length || 0;
                 document.getElementById(`count-${tableName}`).textContent = `${count} rows`;
             } catch (error) {
                 document.getElementById(`count-${tableName}`).textContent = 'Error loading';
@@ -361,14 +357,10 @@
 
         function getEndpoint(tableName) {
             const endpoints = {
-                'User': '/doctors/basic',
-                'TherapistProfile': '/doctors/basic',
-                'ClientProfile': '/doctors/basic',
                 'Appointment': '/appointments',
-                'ClinicalNote': '/doctors/basic',
-                'Organization': '/doctors/basic'
+                'TherapistAvailability': '/therapist-availability'
             };
-            return endpoints[tableName] || '/doctors/basic';
+            return endpoints[tableName] || '/appointments';
         }
 
         async function selectTable(tableName, label) {
@@ -395,20 +387,15 @@
                 let total = 0;
 
                 // Fetch from appropriate endpoint
-                if (currentTable === 'User') {
-                    const res = await fetch(`${API_URL}/doctors/basic?limit=${pageSize}&offset=${currentPage * pageSize}`);
+                if (currentTable === 'Appointment') {
+                    const res = await fetch(`${API_URL}/appointments`);
                     const result = await res.json();
-                    data = result.data || [];
-                    total = result.pagination?.total || 0;
-                } else if (currentTable === 'Appointment') {
-                    const res = await fetch(`${API_URL}/appointments?limit=${pageSize}`);
+                    data = result.data?.items || [];
+                    total = result.data?.count || 0;
+                } else if (currentTable === 'TherapistAvailability') {
+                    const res = await fetch(`${API_URL}/therapist-availability`);
                     const result = await res.json();
-                    data = result.data || [];
-                    total = result.count || 0;
-                } else if (currentTable === 'TherapistProfile') {
-                    const res = await fetch(`${API_URL}/doctors/basic?limit=${pageSize}&offset=${currentPage * pageSize}`);
-                    const result = await res.json();
-                    data = (result.data || []).map(u => u.therapistProfile).filter(Boolean);
+                    data = result.data?.items || [];
                     total = data.length;
                 } else {
                     content.innerHTML = '<div class="empty-state"><p>Table viewer not yet implemented for this table</p></div>';

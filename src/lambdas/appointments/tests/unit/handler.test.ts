@@ -3,7 +3,6 @@ import { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda';
 // Mock Prisma services
 jest.mock('../../../lib/appointment-service');
 jest.mock('../../../lib/appointment-business-logic-service');
-jest.mock('../../../lib/data-transformation-service');
 jest.mock('../../../lib/prisma');
 
 // Import handler after mocks are set up

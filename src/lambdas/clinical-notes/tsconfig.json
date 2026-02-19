@@ -4,7 +4,6 @@
     "module": "commonjs",
     "lib": ["ES2020", "dom"],
     "outDir": "./dist",
-    "rootDir": "./src",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -14,13 +13,13 @@
     "declarationMap": true,
     "sourceMap": true,
     "moduleResolution": "node",
-    "baseUrl": ".",
+    "baseUrl": "../../..",
     "paths": {
       "@/*": ["../../*"]
     },
     "typeRoots": ["./node_modules/@types", "../../../node_modules/@types"],
     "types": ["node"]
   },
-  "include": ["src/**/*"],
+  "include": ["src/**/*", "../../../shared/**/*", "../../lib/**/*"],
   "exclude": ["node_modules", "dist", "tests"]
 }

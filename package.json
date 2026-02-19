@@ -13,6 +13,7 @@
     "test:watch": "ts-node tests/test-runner.ts --type all --watch",
     "test:health": "ts-node tests/test-runner.ts --health-check",
     "seed": "ts-node scripts/seedPatients.ts",
+    "seed:postgres": "ts-node scripts/seed-postgres.ts",
     "dev:hot": "node watch-and-run.js",
     "start:local": "./start-local-dev.sh",
     "dev:start": "./start-local-dev.sh start",

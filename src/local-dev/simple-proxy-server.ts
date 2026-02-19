@@ -70,7 +70,7 @@ const importLambdaHandler = async (lambdaName: string) => {
 
 // Route mapping for different API paths to Lambda functions
 const getRouteMapping = (path: string) => {
-  if (path.startsWith('/doctors/basic')) return 'therapist-basic-info';
+  if (path.startsWith('/doctors/basic')) return 'therapists';
   if (path.startsWith('/doctors/profile')) return 'therapist-profile';
   if (path.startsWith('/doctors/services')) return 'consultation-services';
   if (path.startsWith('/doctors/availability')) return 'therapist-availability';
@@ -117,7 +117,7 @@ app.all('*', async (req, res) => {
       const pathParams: Record<string, string> = {};
       
       // Extract doctorId from various patterns
-      if (lambdaName === 'therapist-basic-info') {
+      if (lambdaName === 'therapists') {
         const match = path.match(/\/doctors\/basic\/([^\/]+)$/);
         if (match) pathParams.doctorId = match[1];
       } else if (lambdaName === 'therapist-profile') {

@@ -8,11 +8,11 @@ declare global {
     dynamoEndpoint: string;
     region: string;
     tableNames: {
-      doctorBasicInfo: string;
-      doctorProfile: string;
+      therapistBasicInfo: string;
+      therapistProfile: string;
       consultationServices: string;
-      doctorAvailability: string;
-      patients: string;
+      therapistAvailability: string;
+      clients: string;
       appointments: string;
     };
   };
@@ -37,11 +37,11 @@ beforeAll(async () => {
     dynamoEndpoint: process.env.DYNAMODB_ENDPOINT || 'http://localhost:8000',
     region: process.env.AWS_REGION || 'us-east-1',
     tableNames: {
-      doctorBasicInfo: process.env.DOCTOR_BASIC_INFO_TABLE || 'DoctorBasicInfo-local',
-      doctorProfile: process.env.DOCTOR_PROFILE_TABLE || 'DoctorProfile-local',
+      therapistBasicInfo: process.env.THERAPIST_BASIC_INFO_TABLE || 'TherapistBasicInfo-local',
+      therapistProfile: process.env.THERAPIST_PROFILE_TABLE || 'TherapistProfile-local',
       consultationServices: process.env.CONSULTATION_SERVICES_TABLE || 'ConsultationServices-local',
-      doctorAvailability: process.env.DOCTOR_AVAILABILITY_TABLE || 'DoctorAvailability-local',
-      patients: process.env.PATIENTS_TABLE || 'Patients-local',
+      therapistAvailability: process.env.THERAPIST_AVAILABILITY_TABLE || 'TherapistAvailability-local',
+      clients: process.env.CLIENTS_TABLE || 'Clients-local',
       appointments: process.env.APPOINTMENTS_TABLE || 'Appointments-local'
     }
   };

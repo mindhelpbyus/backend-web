@@ -236,12 +236,19 @@ The monitoring stack creates comprehensive alarms for:
 
 2. **Check Lambda Logs**
    ```bash
-   aws logs tail /aws/lambda/dev-doctor-basic-info --follow
+   # Using consolidated entity naming
+   aws logs tail /aws/lambda/therapist-basic-info --follow
+   aws logs tail /aws/lambda/therapists --follow
+   aws logs tail /aws/lambda/clients --follow
+   aws logs tail /aws/lambda/appointments --follow
    ```
 
 3. **Test API Endpoints**
    ```bash
-   curl -X GET https://your-api-id.execute-api.region.amazonaws.com/dev/doctors/basic
+   # Using consolidated entity naming
+   curl -X GET https://your-api-id.execute-api.region.amazonaws.com/dev/therapists/basic
+   curl -X GET https://your-api-id.execute-api.region.amazonaws.com/dev/clients
+   curl -X GET https://your-api-id.execute-api.region.amazonaws.com/dev/appointments
    ```
 
 ## Development Workflow

@@ -38,85 +38,85 @@ export class ApiTestClient {
     });
   }
 
-  // Doctor Basic Info API
-  async createDoctor(doctorData: any): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.post('/api-proxy/doctors', doctorData);
+  // Therapist Basic Info API
+  async createTherapist(therapistData: any): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.post('/api-proxy/therapists', therapistData);
   }
 
-  async getDoctor(doctorId: string): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.get(`/api-proxy/doctors/${doctorId}`);
+  async getTherapist(therapistId: string): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.get(`/api-proxy/therapists/${therapistId}`);
   }
 
-  async updateDoctor(doctorId: string, doctorData: any): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.put(`/api-proxy/doctors/${doctorId}`, doctorData);
+  async updateTherapist(therapistId: string, therapistData: any): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.put(`/api-proxy/therapists/${therapistId}`, therapistData);
   }
 
-  async deleteDoctor(doctorId: string): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.delete(`/api-proxy/doctors/${doctorId}`);
+  async deleteTherapist(therapistId: string): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.delete(`/api-proxy/therapists/${therapistId}`);
   }
 
-  async listDoctors(): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.get('/api-proxy/doctors');
+  async listTherapists(): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.get('/api-proxy/therapists');
   }
 
-  // Doctor Profile API
-  async createDoctorProfile(doctorId: string, profileData: any): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.post(`/api-proxy/doctors/${doctorId}/profile`, profileData);
+  // Therapist Profile API
+  async createTherapistProfile(therapistId: string, profileData: any): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.post(`/api-proxy/therapists/${therapistId}/profile`, profileData);
   }
 
-  async getDoctorProfile(doctorId: string): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.get(`/api-proxy/doctors/${doctorId}/profile`);
+  async getTherapistProfile(therapistId: string): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.get(`/api-proxy/therapists/${therapistId}/profile`);
   }
 
-  async updateDoctorProfile(doctorId: string, profileData: any): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.put(`/api-proxy/doctors/${doctorId}/profile`, profileData);
+  async updateTherapistProfile(therapistId: string, profileData: any): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.put(`/api-proxy/therapists/${therapistId}/profile`, profileData);
   }
 
   // Consultation Services API
-  async createConsultationService(doctorId: string, serviceData: any): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.post(`/api-proxy/doctors/${doctorId}/services`, serviceData);
+  async createConsultationService(therapistId: string, serviceData: any): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.post(`/api-proxy/therapists/${therapistId}/services`, serviceData);
   }
 
-  async getConsultationServices(doctorId: string): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.get(`/api-proxy/doctors/${doctorId}/services`);
+  async getConsultationServices(therapistId: string): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.get(`/api-proxy/therapists/${therapistId}/services`);
   }
 
-  async updateConsultationService(doctorId: string, serviceId: string, serviceData: any): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.put(`/api-proxy/doctors/${doctorId}/services/${serviceId}`, serviceData);
+  async updateConsultationService(therapistId: string, serviceId: string, serviceData: any): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.put(`/api-proxy/therapists/${therapistId}/services/${serviceId}`, serviceData);
   }
 
-  async deleteConsultationService(doctorId: string, serviceId: string): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.delete(`/api-proxy/doctors/${doctorId}/services/${serviceId}`);
+  async deleteConsultationService(therapistId: string, serviceId: string): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.delete(`/api-proxy/therapists/${therapistId}/services/${serviceId}`);
   }
 
-  // Doctor Availability API
-  async createDoctorAvailability(doctorId: string, availabilityData: any): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.post(`/api-proxy/doctors/${doctorId}/availability`, availabilityData);
+  // Therapist Availability API
+  async createTherapistAvailability(therapistId: string, availabilityData: any): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.post(`/api-proxy/therapists/${therapistId}/availability`, availabilityData);
   }
 
-  async getDoctorAvailability(doctorId: string): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.get(`/api-proxy/doctors/${doctorId}/availability`);
+  async getTherapistAvailability(therapistId: string): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.get(`/api-proxy/therapists/${therapistId}/availability`);
   }
 
-  async updateDoctorAvailability(doctorId: string, availabilityId: string, availabilityData: any): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.put(`/api-proxy/doctors/${doctorId}/availability/${availabilityId}`, availabilityData);
+  async updateTherapistAvailability(therapistId: string, availabilityId: string, availabilityData: any): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.put(`/api-proxy/therapists/${therapistId}/availability/${availabilityId}`, availabilityData);
   }
 
-  async deleteDoctorAvailability(doctorId: string, availabilityId: string): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.delete(`/api-proxy/doctors/${doctorId}/availability/${availabilityId}`);
+  async deleteTherapistAvailability(therapistId: string, availabilityId: string): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.delete(`/api-proxy/therapists/${therapistId}/availability/${availabilityId}`);
   }
 
-  // Patient API
-  async createPatient(patientData: any): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.post('/api-proxy/patients', patientData);
+  // Client API
+  async createClient(clientData: any): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.post('/api-proxy/clients', clientData);
   }
 
-  async getPatient(patientId: string): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.get(`/api-proxy/patients/${patientId}`);
+  async getClient(clientId: string): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.get(`/api-proxy/clients/${clientId}`);
   }
 
-  async listPatients(): Promise<AxiosResponse<ApiResponse>> {
-    return this.client.get('/api-proxy/patients');
+  async listClients(): Promise<AxiosResponse<ApiResponse>> {
+    return this.client.get('/api-proxy/clients');
   }
 
   // Appointment API

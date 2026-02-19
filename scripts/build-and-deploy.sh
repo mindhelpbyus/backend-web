@@ -142,23 +142,6 @@ build_lambdas() {
     else
         print_warning "Patients Lambda directory not found, skipping..."
     fi
-    
-    # Build doctors Lambda
-    if [ -d "src/lambdas/doctors" ]; then
-        print_status "Building doctors Lambda..."
-        cd src/lambdas/doctors
-        
-        # Build using webpack with root dependencies
-        if [ -f "webpack.config.js" ]; then
-            print_status "Bundling with webpack..."
-            PATH="../../../node_modules/.bin:$PATH" npx webpack --config webpack.config.js
-        fi
-        
-        cd ../../..
-        print_success "Doctors Lambda built successfully"
-    else
-        print_warning "Doctors Lambda directory not found, skipping..."
-    fi
 }
 
 # Function to bootstrap CDK (if needed)

@@ -130,10 +130,10 @@ describe('FeatureFlagService', () => {
       expect(flags['appointments-rds']).toBeDefined();
       expect(flags['clinical-notes-rds']).toBeDefined();
       expect(flags['organizations-rds']).toBeDefined();
-      expect(flags['doctor-basic-info-rds']).toBeDefined();
-      expect(flags['doctor-profile-rds']).toBeDefined();
+      expect(flags['therapists-rds']).toBeDefined();
+      expect(flags['therapist-profile-rds']).toBeDefined();
       expect(flags['consultation-services-rds']).toBeDefined();
-      expect(flags['doctor-availability-rds']).toBeDefined();
+      expect(flags['therapist-availability-rds']).toBeDefined();
     });
   });
 
@@ -190,10 +190,10 @@ describe('FeatureFlagService', () => {
       expect(apiNames).toContain('appointments');
       expect(apiNames).toContain('clinical-notes');
       expect(apiNames).toContain('organizations');
-      expect(apiNames).toContain('doctor-basic-info');
-      expect(apiNames).toContain('doctor-profile');
+      expect(apiNames).toContain('therapists');
+      expect(apiNames).toContain('therapist-profile');
       expect(apiNames).toContain('consultation-services');
-      expect(apiNames).toContain('doctor-availability');
+      expect(apiNames).toContain('therapist-availability');
     });
 
     it('should correctly reflect migration status for each API', () => {

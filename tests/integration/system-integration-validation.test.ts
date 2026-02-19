@@ -64,40 +64,40 @@ describe('Complete System Integration Validation', () => {
   }
 
   describe('1. Comprehensive End-to-End API Tests', () => {
-    it('should validate complete doctor lifecycle across all APIs', async () => {
-      // Step 1: Create doctor basic information
-      const doctorData = TestDataFactory.createDoctor({
-        firstName: 'Dr. Integration',
-        lastName: 'Test',
+    it('should validate complete therapist lifecycle across all APIs', async () => {
+      // Step 1: Create therapist basic information
+      const therapistData = TestDataFactory.createTherapist({
+        first_name: 'Dr. Integration',
+        last_name: 'Test',
         email: 'integration.test@hospital.com',
         specialization: 'Integration Medicine',
-        licenseNumber: 'INT123456',
-        phoneNumber: '+1555000001'
+        license_number: 'INT123456',
+        phone_number: '+1555000001'
       });
 
-      const createDoctorResponse = await apiClient.createDoctor(doctorData);
-      expect(createDoctorResponse.status).toBe(201);
-      expect(createDoctorResponse.data.success).toBe(true);
+      const createTherapistResponse = await apiClient.createTherapist(therapistData);
+      expect(createTherapistResponse.status).toBe(201);
+      expect(createTherapistResponse.data.success).toBe(true);
 
-      const doctorId = createDoctorResponse.data.data.doctorId;
-      expect(doctorId).toBeDefined();
+      const therapistId = createTherapistResponse.data.data.therapist_id;
+      expect(therapistId).toBeDefined();
 
-      // Step 2: Verify doctor exists and data is consistent
-      const getDoctorResponse = await apiClient.getDoctor(doctorId);
-      expect(getDoctorResponse.status).toBe(200);
-      expect(getDoctorResponse.data.data.firstName).toBe('Dr. Integration');
-      expect(getDoctorResponse.data.data.email).toBe('integration.test@hospital.com');
+      // Step 2: Verify therapist exists and data is consistent
+      const getTherapistResponse = await apiClient.getTherapist(therapistId);
+      expect(getTherapistResponse.status).toBe(200);
+      expect(getTherapistResponse.data.data.first_name).toBe('Dr. Integration');
+      expect(getTherapistResponse.data.data.email).toBe('integration.test@hospital.com');
 
-      // Step 3: Create doctor profile
+      // Step 3: Create therapist profile
       const profileData = {
         bio: 'Specialist in integration testing and system validation',
         education: 'PhD in Integration Sciences',
         certifications: ['Integration Certified', 'System Validation Expert'],
         languages: ['English', 'Technical'],
-        yearsOfExperience: 10
+        years_of_experience: 10
       };
 
-      const createProfileResponse = await apiClient.createDoctorProfile(doctorId, profileData);
+      const createProfileResponse = await apiClient.createTherapistProfile(therapistId, profileData);
       expect(createProfileResponse.status).toBe(201);
       expect(createProfileResponse.data.success).toBe(true);
 
@@ -128,134 +128,134 @@ describe('Complete System Integration Validation', () => {
 
       const serviceIds = [];
       for (const service of services) {
-        const serviceResponse = await apiClient.createConsultationService(doctorId, service);
+        const serviceResponse = await apiClient.createConsultationService(therapistId, service);
         expect(serviceResponse.status).toBe(201);
         expect(serviceResponse.data.success).toBe(true);
-        serviceIds.push(serviceResponse.data.data.serviceId);
+        serviceIds.push(serviceResponse.data.data.service_id);
       }
 
       // Step 5: Set up comprehensive availability schedule
       const availabilitySchedule = [
-        { dayOfWeek: 'Monday', startTime: '08:00', endTime: '18:00', isAvailable: true },
-        { dayOfWeek: 'Tuesday', startTime: '08:00', endTime: '18:00', isAvailable: true },
-        { dayOfWeek: 'Wednesday', startTime: '08:00', endTime: '18:00', isAvailable: true },
-        { dayOfWeek: 'Thursday', startTime: '08:00', endTime: '18:00', isAvailable: true },
-        { dayOfWeek: 'Friday', startTime: '08:00', endTime: '16:00', isAvailable: true },
-        { dayOfWeek: 'Saturday', startTime: '09:00', endTime: '13:00', isAvailable: true },
-        { dayOfWeek: 'Sunday', startTime: '00:00', endTime: '00:00', isAvailable: false }
+        { day_of_week: 'Monday', start_time: '08:00', end_time: '18:00', is_available: true },
+        { day_of_week: 'Tuesday', start_time: '08:00', end_time: '18:00', is_available: true },
+        { day_of_week: 'Wednesday', start_time: '08:00', end_time: '18:00', is_available: true },
+        { day_of_week: 'Thursday', start_time: '08:00', end_time: '18:00', is_available: true },
+        { day_of_week: 'Friday', start_time: '08:00', end_time: '16:00', is_available: true },
+        { day_of_week: 'Saturday', start_time: '09:00', end_time: '13:00', is_available: true },
+        { day_of_week: 'Sunday', start_time: '00:00', end_time: '00:00', is_available: false }
       ];
 
       const availabilityIds = [];
       for (const availability of availabilitySchedule) {
-        const availabilityResponse = await apiClient.createDoctorAvailability(doctorId, availability);
+        const availabilityResponse = await apiClient.createTherapistAvailability(therapistId, availability);
         expect(availabilityResponse.status).toBe(201);
         expect(availabilityResponse.data.success).toBe(true);
-        availabilityIds.push(availabilityResponse.data.data.availabilityId);
+        availabilityIds.push(availabilityResponse.data.data.availability_id);
       }
 
       // Step 6: Comprehensive data validation
-      const finalDoctorResponse = await apiClient.getDoctor(doctorId);
-      expect(finalDoctorResponse.status).toBe(200);
-      expect(finalDoctorResponse.data.data.doctorId).toBe(doctorId);
+      const finalTherapistResponse = await apiClient.getTherapist(therapistId);
+      expect(finalTherapistResponse.status).toBe(200);
+      expect(finalTherapistResponse.data.data.therapist_id).toBe(therapistId);
 
-      const finalProfileResponse = await apiClient.getDoctorProfile(doctorId);
+      const finalProfileResponse = await apiClient.getTherapistProfile(therapistId);
       expect(finalProfileResponse.status).toBe(200);
-      expect(finalProfileResponse.data.data.yearsOfExperience).toBe(10);
+      expect(finalProfileResponse.data.data.years_of_experience).toBe(10);
 
-      const finalServicesResponse = await apiClient.getConsultationServices(doctorId);
+      const finalServicesResponse = await apiClient.getConsultationServices(therapistId);
       expect(finalServicesResponse.status).toBe(200);
       expect(finalServicesResponse.data.data).toHaveLength(3);
 
-      const finalAvailabilityResponse = await apiClient.getDoctorAvailability(doctorId);
+      const finalAvailabilityResponse = await apiClient.getTherapistAvailability(therapistId);
       expect(finalAvailabilityResponse.status).toBe(200);
       expect(finalAvailabilityResponse.data.data).toHaveLength(7);
 
       // Step 7: Update operations validation
-      const updatedDoctorData = {
-        ...doctorData,
-        phoneNumber: '+1555000002',
+      const updatedTherapistData = {
+        ...therapistData,
+        phone_number: '+1555000002',
         specialization: 'Advanced Integration Medicine'
       };
 
-      const updateDoctorResponse = await apiClient.updateDoctor(doctorId, updatedDoctorData);
-      expect(updateDoctorResponse.status).toBe(200);
-      expect(updateDoctorResponse.data.success).toBe(true);
+      const updateTherapistResponse = await apiClient.updateTherapist(therapistId, updatedTherapistData);
+      expect(updateTherapistResponse.status).toBe(200);
+      expect(updateTherapistResponse.data.success).toBe(true);
 
       // Step 8: Verify updates are reflected across all APIs
-      const updatedDoctorCheck = await apiClient.getDoctor(doctorId);
-      expect(updatedDoctorCheck.data.data.phoneNumber).toBe('+1555000002');
-      expect(updatedDoctorCheck.data.data.specialization).toBe('Advanced Integration Medicine');
+      const updatedTherapistCheck = await apiClient.getTherapist(therapistId);
+      expect(updatedTherapistCheck.data.data.phone_number).toBe('+1555000002');
+      expect(updatedTherapistCheck.data.data.specialization).toBe('Advanced Integration Medicine');
     });
 
-    it('should handle complex multi-doctor scenarios', async () => {
-      // Create multiple doctors with different specializations
-      const doctors = [
-        TestDataFactory.createDoctor({ specialization: 'Cardiology', firstName: 'Dr. Heart' }),
-        TestDataFactory.createDoctor({ specialization: 'Neurology', firstName: 'Dr. Brain' }),
-        TestDataFactory.createDoctor({ specialization: 'Orthopedics', firstName: 'Dr. Bone' })
+    it('should handle complex multi-therapist scenarios', async () => {
+      // Create multiple therapists with different specializations
+      const therapists = [
+        TestDataFactory.createTherapist({ specialization: 'Cardiology', first_name: 'Dr. Heart' }),
+        TestDataFactory.createTherapist({ specialization: 'Neurology', first_name: 'Dr. Brain' }),
+        TestDataFactory.createTherapist({ specialization: 'Orthopedics', first_name: 'Dr. Bone' })
       ];
 
-      const doctorIds = [];
-      for (const doctor of doctors) {
-        const response = await apiClient.createDoctor(doctor);
+      const therapistIds = [];
+      for (const therapist of therapists) {
+        const response = await apiClient.createTherapist(therapist);
         expect(response.status).toBe(201);
-        doctorIds.push(response.data.data.doctorId);
+        therapistIds.push(response.data.data.therapist_id);
       }
 
-      // Add services and availability for each doctor
-      for (let i = 0; i < doctorIds.length; i++) {
-        const doctorId = doctorIds[i];
+      // Add services and availability for each therapist
+      for (let i = 0; i < therapistIds.length; i++) {
+        const therapistId = therapistIds[i];
         
         // Add profile
         const profileData = {
-          bio: `Specialist in ${doctors[i].specialization}`,
+          bio: `Specialist in ${therapists[i].specialization}`,
           education: 'Medical School',
-          certifications: [`${doctors[i].specialization} Board Certified`],
+          certifications: [`${therapists[i].specialization} Board Certified`],
           languages: ['English'],
-          yearsOfExperience: 5 + i
+          years_of_experience: 5 + i
         };
         
-        const profileResponse = await apiClient.createDoctorProfile(doctorId, profileData);
+        const profileResponse = await apiClient.createTherapistProfile(therapistId, profileData);
         expect(profileResponse.status).toBe(201);
 
         // Add services
-        const serviceData = TestDataFactory.createConsultationService(doctorId, {
-          serviceName: `${doctors[i].specialization} Consultation`,
+        const serviceData = TestDataFactory.createConsultationService(therapistId, {
+          service_name: `${therapists[i].specialization} Consultation`,
           price: 100 + (i * 50)
         });
         
-        const serviceResponse = await apiClient.createConsultationService(doctorId, serviceData);
+        const serviceResponse = await apiClient.createConsultationService(therapistId, serviceData);
         expect(serviceResponse.status).toBe(201);
 
         // Add availability
-        const availabilityData = TestDataFactory.createDoctorAvailability(doctorId, {
-          dayOfWeek: 'Monday',
-          startTime: `0${8 + i}:00`,
-          endTime: `1${6 + i}:00`
+        const availabilityData = TestDataFactory.createTherapistAvailability(therapistId, {
+          day_of_week: 'Monday',
+          start_time: `0${8 + i}:00`,
+          end_time: `1${6 + i}:00`
         });
         
-        const availabilityResponse = await apiClient.createDoctorAvailability(doctorId, availabilityData);
+        const availabilityResponse = await apiClient.createTherapistAvailability(therapistId, availabilityData);
         expect(availabilityResponse.status).toBe(201);
       }
 
-      // Verify all doctors are listed correctly
-      const listResponse = await apiClient.listDoctors();
+      // Verify all therapists are listed correctly
+      const listResponse = await apiClient.listTherapists();
       expect(listResponse.status).toBe(200);
       expect(listResponse.data.data).toHaveLength(3);
 
-      // Verify each doctor's complete data
-      for (const doctorId of doctorIds) {
-        const doctorResponse = await apiClient.getDoctor(doctorId);
-        expect(doctorResponse.status).toBe(200);
+      // Verify each therapist's complete data
+      for (const therapistId of therapistIds) {
+        const therapistResponse = await apiClient.getTherapist(therapistId);
+        expect(therapistResponse.status).toBe(200);
 
-        const profileResponse = await apiClient.getDoctorProfile(doctorId);
+        const profileResponse = await apiClient.getTherapistProfile(therapistId);
         expect(profileResponse.status).toBe(200);
 
-        const servicesResponse = await apiClient.getConsultationServices(doctorId);
+        const servicesResponse = await apiClient.getConsultationServices(therapistId);
         expect(servicesResponse.status).toBe(200);
         expect(servicesResponse.data.data).toHaveLength(1);
 
-        const availabilityResponse = await apiClient.getDoctorAvailability(doctorId);
+        const availabilityResponse = await apiClient.getTherapistAvailability(therapistId);
         expect(availabilityResponse.status).toBe(200);
         expect(availabilityResponse.data.data).toHaveLength(1);
       }
@@ -264,14 +264,14 @@ describe('Complete System Integration Validation', () => {
 
   describe('2. API Consistency and Error Handling Validation', () => {
     it('should maintain consistent error responses across all endpoints', async () => {
-      const nonExistentId = 'non-existent-doctor-id';
+      const nonExistentId = 'non-existent-therapist-id';
 
       // Test 404 responses across all APIs
       const endpoints = [
-        () => apiClient.getDoctor(nonExistentId),
-        () => apiClient.getDoctorProfile(nonExistentId),
+        () => apiClient.getTherapist(nonExistentId),
+        () => apiClient.getTherapistProfile(nonExistentId),
         () => apiClient.getConsultationServices(nonExistentId),
-        () => apiClient.getDoctorAvailability(nonExistentId)
+        () => apiClient.getTherapistAvailability(nonExistentId)
       ];
 
       for (const endpoint of endpoints) {
@@ -287,16 +287,16 @@ describe('Complete System Integration Validation', () => {
 
     it('should validate request data consistently across all APIs', async () => {
       // Test validation errors with invalid data
-      const invalidDoctorData = {
-        firstName: '', // Empty required field
-        lastName: '', // Empty required field
+      const invalidTherapistData = {
+        first_name: '', // Empty required field
+        last_name: '', // Empty required field
         email: 'invalid-email', // Invalid email format
         specialization: '',
-        licenseNumber: '',
-        phoneNumber: 'invalid-phone'
+        license_number: '',
+        phone_number: 'invalid-phone'
       };
 
-      const response = await apiClient.createDoctor(invalidDoctorData);
+      const response = await apiClient.createTherapist(invalidTherapistData);
       expect(response.status).toBe(400);
       expect(response.data.success).toBe(false);
       expect(response.data.error?.code).toBe('VALIDATION_ERROR');
@@ -306,36 +306,36 @@ describe('Complete System Integration Validation', () => {
     });
 
     it('should prevent referential integrity violations', async () => {
-      const nonExistentDoctorId = 'non-existent-doctor-id';
+      const nonExistentTherapistId = 'non-existent-therapist-id';
 
-      // Attempt to create consultation service for non-existent doctor
-      const serviceData = TestDataFactory.createConsultationService(nonExistentDoctorId);
-      const serviceResponse = await apiClient.createConsultationService(nonExistentDoctorId, serviceData);
+      // Attempt to create consultation service for non-existent therapist
+      const serviceData = TestDataFactory.createConsultationService(nonExistentTherapistId);
+      const serviceResponse = await apiClient.createConsultationService(nonExistentTherapistId, serviceData);
       expect(serviceResponse.status).toBe(404);
       expect(serviceResponse.data.error?.code).toBe('NOT_FOUND');
 
-      // Attempt to create availability for non-existent doctor
-      const availabilityData = TestDataFactory.createDoctorAvailability(nonExistentDoctorId);
-      const availabilityResponse = await apiClient.createDoctorAvailability(nonExistentDoctorId, availabilityData);
+      // Attempt to create availability for non-existent therapist
+      const availabilityData = TestDataFactory.createTherapistAvailability(nonExistentTherapistId);
+      const availabilityResponse = await apiClient.createTherapistAvailability(nonExistentTherapistId, availabilityData);
       expect(availabilityResponse.status).toBe(404);
       expect(availabilityResponse.data.error?.code).toBe('NOT_FOUND');
     });
 
     it('should handle duplicate prevention consistently', async () => {
-      // Create doctor first
-      const doctorData = TestDataFactory.createDoctor();
-      const createResponse = await apiClient.createDoctor(doctorData);
-      const doctorId = createResponse.data.data.doctorId;
+      // Create therapist first
+      const therapistData = TestDataFactory.createTherapist();
+      const createResponse = await apiClient.createTherapist(therapistData);
+      const therapistId = createResponse.data.data.therapist_id;
 
       // Create consultation service
-      const serviceData = TestDataFactory.createConsultationService(doctorId, {
-        serviceName: 'Unique Service Name'
+      const serviceData = TestDataFactory.createConsultationService(therapistId, {
+        service_name: 'Unique Service Name'
       });
-      const firstServiceResponse = await apiClient.createConsultationService(doctorId, serviceData);
+      const firstServiceResponse = await apiClient.createConsultationService(therapistId, serviceData);
       expect(firstServiceResponse.status).toBe(201);
 
       // Attempt to create duplicate service
-      const duplicateServiceResponse = await apiClient.createConsultationService(doctorId, serviceData);
+      const duplicateServiceResponse = await apiClient.createConsultationService(therapistId, serviceData);
       expect(duplicateServiceResponse.status).toBe(409);
       expect(duplicateServiceResponse.data.error?.code).toBe('DUPLICATE_ERROR');
     });
@@ -348,36 +348,36 @@ describe('Complete System Integration Validation', () => {
       
       // Verify tables exist
       const tableNames = [
-        global.testConfig.tableNames.doctorBasicInfo,
-        global.testConfig.tableNames.doctorProfile,
+        global.testConfig.tableNames.therapistBasicInfo,
+        global.testConfig.tableNames.therapistProfile,
         global.testConfig.tableNames.consultationServices,
-        global.testConfig.tableNames.doctorAvailability
+        global.testConfig.tableNames.therapistAvailability
       ];
 
       for (const tableName of tableNames) {
         // This is validated by the successful creation of test data
-        const testDoctor = TestDataFactory.createDoctor();
-        await dbHelper.seedDoctor(testDoctor);
+        const testTherapist = TestDataFactory.createTherapist();
+        await dbHelper.seedTherapist(testTherapist);
         
-        const exists = await dbHelper.verifyDoctorExists(testDoctor.doctorId);
+        const exists = await dbHelper.verifyTherapistExists(testTherapist.therapist_id);
         expect(exists).toBe(true);
       }
     });
 
     it('should validate API Gateway and Lambda integration', async () => {
       // Test that all Lambda functions are properly integrated with API Gateway
-      const testDoctor = TestDataFactory.createDoctor();
+      const testTherapist = TestDataFactory.createTherapist();
       
       // Test each API endpoint integration
-      const createResponse = await apiClient.createDoctor(testDoctor);
+      const createResponse = await apiClient.createTherapist(testTherapist);
       expect(createResponse.status).toBe(201);
       
-      const doctorId = createResponse.data.data.doctorId;
+      const therapistId = createResponse.data.data.therapist_id;
       
-      const getResponse = await apiClient.getDoctor(doctorId);
+      const getResponse = await apiClient.getTherapist(therapistId);
       expect(getResponse.status).toBe(200);
       
-      const listResponse = await apiClient.listDoctors();
+      const listResponse = await apiClient.listTherapists();
       expect(listResponse.status).toBe(200);
       expect(listResponse.data.data).toHaveLength(1);
     });
@@ -403,10 +403,10 @@ describe('Complete System Integration Validation', () => {
   describe('4. Load Testing and Performance Validation', () => {
     it('should handle concurrent API requests without failures', async () => {
       const concurrentRequests = 10;
-      const doctors = TestDataFactory.createMultipleDoctors(concurrentRequests);
+      const therapists = TestDataFactory.createMultipleTherapists(concurrentRequests);
 
-      // Create doctors concurrently
-      const createPromises = doctors.map(doctor => apiClient.createDoctor(doctor));
+      // Create therapists concurrently
+      const createPromises = therapists.map(therapist => apiClient.createTherapist(therapist));
       const createResults = await Promise.all(createPromises);
 
       // Verify all requests succeeded
@@ -415,10 +415,10 @@ describe('Complete System Integration Validation', () => {
         expect(result.data.success).toBe(true);
       });
 
-      const doctorIds = createResults.map(result => result.data.data.doctorId);
+      const therapistIds = createResults.map(result => result.data.data.therapist_id);
 
-      // Read doctors concurrently
-      const readPromises = doctorIds.map(id => apiClient.getDoctor(id));
+      // Read therapists concurrently
+      const readPromises = therapistIds.map(id => apiClient.getTherapist(id));
       const readResults = await Promise.all(readPromises);
 
       // Verify all reads succeeded
@@ -429,29 +429,29 @@ describe('Complete System Integration Validation', () => {
     });
 
     it('should handle rapid sequential operations on the same resource', async () => {
-      // Create doctor
-      const doctorData = TestDataFactory.createDoctor();
-      const createResponse = await apiClient.createDoctor(doctorData);
-      const doctorId = createResponse.data.data.doctorId;
+      // Create therapist
+      const therapistData = TestDataFactory.createTherapist();
+      const createResponse = await apiClient.createTherapist(therapistData);
+      const therapistId = createResponse.data.data.therapist_id;
 
       // Perform rapid sequential operations
       const operations = [];
       
       // Add multiple services rapidly
       for (let i = 0; i < 5; i++) {
-        const serviceData = TestDataFactory.createConsultationService(doctorId, {
-          serviceName: `Service ${i + 1}`
+        const serviceData = TestDataFactory.createConsultationService(therapistId, {
+          service_name: `Service ${i + 1}`
         });
-        operations.push(apiClient.createConsultationService(doctorId, serviceData));
+        operations.push(apiClient.createConsultationService(therapistId, serviceData));
       }
 
       // Add multiple availability slots rapidly
       const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
       for (const day of days) {
-        const availabilityData = TestDataFactory.createDoctorAvailability(doctorId, {
-          dayOfWeek: day
+        const availabilityData = TestDataFactory.createTherapistAvailability(therapistId, {
+          day_of_week: day
         });
-        operations.push(apiClient.createDoctorAvailability(doctorId, availabilityData));
+        operations.push(apiClient.createTherapistAvailability(therapistId, availabilityData));
       }
 
       const results = await Promise.all(operations);
@@ -463,10 +463,10 @@ describe('Complete System Integration Validation', () => {
       });
 
       // Verify final state
-      const servicesResponse = await apiClient.getConsultationServices(doctorId);
+      const servicesResponse = await apiClient.getConsultationServices(therapistId);
       expect(servicesResponse.data.data).toHaveLength(5);
 
-      const availabilityResponse = await apiClient.getDoctorAvailability(doctorId);
+      const availabilityResponse = await apiClient.getTherapistAvailability(therapistId);
       expect(availabilityResponse.data.data).toHaveLength(5);
     });
   });
@@ -481,7 +481,7 @@ describe('Complete System Integration Validation', () => {
       };
 
       try {
-        await apiClient.createDoctor(invalidData as any);
+        await apiClient.createTherapist(invalidData as any);
       } catch (error) {
         // Expected to fail due to validation
       }
@@ -499,12 +499,12 @@ describe('Complete System Integration Validation', () => {
         '',
         '{}',
         { invalidStructure: true },
-        { firstName: null, lastName: undefined }
+        { first_name: null, last_name: undefined }
       ];
 
       for (const malformedData of malformedRequests) {
         try {
-          const response = await apiClient.createDoctor(malformedData as any);
+          const response = await apiClient.createTherapist(malformedData as any);
           // If it doesn't throw, it should return a validation error
           expect(response.status).toBeGreaterThanOrEqual(400);
           expect(response.data.success).toBe(false);
@@ -519,10 +519,10 @@ describe('Complete System Integration Validation', () => {
       // Generate multiple error conditions
       const errorOperations = [];
 
-      // Invalid doctor operations
+      // Invalid therapist operations
       for (let i = 0; i < 5; i++) {
         errorOperations.push(
-          apiClient.getDoctor('invalid-id-' + i).catch(() => ({ status: 404 }))
+          apiClient.getTherapist('invalid-id-' + i).catch(() => ({ status: 404 }))
         );
       }
 
@@ -536,77 +536,77 @@ describe('Complete System Integration Validation', () => {
       await Promise.all(errorOperations);
 
       // Verify system is still functional after errors
-      const testDoctor = TestDataFactory.createDoctor();
-      const createResponse = await apiClient.createDoctor(testDoctor);
+      const testTherapist = TestDataFactory.createTherapist();
+      const createResponse = await apiClient.createTherapist(testTherapist);
       expect(createResponse.status).toBe(201);
       expect(createResponse.data.success).toBe(true);
     });
   });
 
   describe('6. Cross-API Data Consistency Validation', () => {
-    it('should maintain data consistency across all doctor-related APIs', async () => {
-      // Create complete doctor setup
-      const doctorData = TestDataFactory.createDoctor();
-      const createResponse = await apiClient.createDoctor(doctorData);
-      const doctorId = createResponse.data.data.doctorId;
+    it('should maintain data consistency across all therapist-related APIs', async () => {
+      // Create complete therapist setup
+      const therapistData = TestDataFactory.createTherapist();
+      const createResponse = await apiClient.createTherapist(therapistData);
+      const therapistId = createResponse.data.data.therapist_id;
 
       // Add profile
       const profileData = {
-        bio: 'Test doctor for consistency validation',
+        bio: 'Test therapist for consistency validation',
         education: 'Medical School',
         certifications: ['Board Certified'],
         languages: ['English'],
-        yearsOfExperience: 5
+        years_of_experience: 5
       };
-      await apiClient.createDoctorProfile(doctorId, profileData);
+      await apiClient.createTherapistProfile(therapistId, profileData);
 
       // Add service
-      const serviceData = TestDataFactory.createConsultationService(doctorId);
-      const serviceResponse = await apiClient.createConsultationService(doctorId, serviceData);
-      const serviceId = serviceResponse.data.data.serviceId;
+      const serviceData = TestDataFactory.createConsultationService(therapistId);
+      const serviceResponse = await apiClient.createConsultationService(therapistId, serviceData);
+      const serviceId = serviceResponse.data.data.service_id;
 
       // Add availability
-      const availabilityData = TestDataFactory.createDoctorAvailability(doctorId);
-      const availabilityResponse = await apiClient.createDoctorAvailability(doctorId, availabilityData);
-      const availabilityId = availabilityResponse.data.data.availabilityId;
+      const availabilityData = TestDataFactory.createTherapistAvailability(therapistId);
+      const availabilityResponse = await apiClient.createTherapistAvailability(therapistId, availabilityData);
+      const availabilityId = availabilityResponse.data.data.availability_id;
 
-      // Update doctor basic info
-      const updatedDoctorData = {
-        ...doctorData,
-        phoneNumber: '+1555999999'
+      // Update therapist basic info
+      const updatedTherapistData = {
+        ...therapistData,
+        phone_number: '+1555999999'
       };
-      await apiClient.updateDoctor(doctorId, updatedDoctorData);
+      await apiClient.updateTherapist(therapistId, updatedTherapistData);
 
       // Verify consistency across all APIs
-      const doctorResponse = await apiClient.getDoctor(doctorId);
-      expect(doctorResponse.data.data.phoneNumber).toBe('+1555999999');
+      const therapistResponse = await apiClient.getTherapist(therapistId);
+      expect(therapistResponse.data.data.phone_number).toBe('+1555999999');
 
-      const profileResponse = await apiClient.getDoctorProfile(doctorId);
-      expect(profileResponse.data.data.bio).toBe('Test doctor for consistency validation');
+      const profileResponse = await apiClient.getTherapistProfile(therapistId);
+      expect(profileResponse.data.data.bio).toBe('Test therapist for consistency validation');
 
-      const servicesResponse = await apiClient.getConsultationServices(doctorId);
+      const servicesResponse = await apiClient.getConsultationServices(therapistId);
       expect(servicesResponse.data.data).toHaveLength(1);
-      expect(servicesResponse.data.data[0].serviceId).toBe(serviceId);
+      expect(servicesResponse.data.data[0].service_id).toBe(serviceId);
 
-      const availabilityResponseFinal = await apiClient.getDoctorAvailability(doctorId);
+      const availabilityResponseFinal = await apiClient.getTherapistAvailability(therapistId);
       expect(availabilityResponseFinal.data.data).toHaveLength(1);
-      expect(availabilityResponseFinal.data.data[0].availabilityId).toBe(availabilityId);
+      expect(availabilityResponseFinal.data.data[0].availability_id).toBe(availabilityId);
 
-      // Delete doctor and verify cascade behavior
-      await apiClient.deleteDoctor(doctorId);
+      // Delete therapist and verify cascade behavior
+      await apiClient.deleteTherapist(therapistId);
 
-      // Verify doctor is deleted
-      const deletedDoctorResponse = await apiClient.getDoctor(doctorId);
-      expect(deletedDoctorResponse.status).toBe(404);
+      // Verify therapist is deleted
+      const deletedTherapistResponse = await apiClient.getTherapist(therapistId);
+      expect(deletedTherapistResponse.status).toBe(404);
 
-      // Verify related data handling (should return 404 for non-existent doctor)
-      const deletedProfileResponse = await apiClient.getDoctorProfile(doctorId);
+      // Verify related data handling (should return 404 for non-existent therapist)
+      const deletedProfileResponse = await apiClient.getTherapistProfile(therapistId);
       expect(deletedProfileResponse.status).toBe(404);
 
-      const deletedServicesResponse = await apiClient.getConsultationServices(doctorId);
+      const deletedServicesResponse = await apiClient.getConsultationServices(therapistId);
       expect(deletedServicesResponse.status).toBe(404);
 
-      const deletedAvailabilityResponse = await apiClient.getDoctorAvailability(doctorId);
+      const deletedAvailabilityResponse = await apiClient.getTherapistAvailability(therapistId);
       expect(deletedAvailabilityResponse.status).toBe(404);
     });
   });

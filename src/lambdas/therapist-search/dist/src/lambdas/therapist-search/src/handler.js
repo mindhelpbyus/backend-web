@@ -10,6 +10,28 @@ const logger = (0, logger_1.createLogger)(SERVICE_NAME);
 const errorHandler = (0, error_handling_1.createErrorHandler)(SERVICE_NAME);
 const prisma = (0, prisma_service_1.getPrisma)();
 const therapistService = new therapist_service_1.TherapistService(prisma);
+/**
+ * Convert camelCase keys to snake_case for API responses
+ */
+function toSnakeCase(obj) {
+    if (obj === null || obj === undefined) {
+        return obj;
+    }
+    if (Array.isArray(obj)) {
+        return obj.map(item => toSnakeCase(item));
+    }
+    if (typeof obj === 'object' && !(obj instanceof Date)) {
+        const snakeCaseObj = {};
+        for (const key in obj) {
+            if (obj.hasOwnProperty(key)) {
+                const snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+                snakeCaseObj[snakeKey] = toSnakeCase(obj[key]);
+            }
+        }
+        return snakeCaseObj;
+    }
+    return obj;
+}
 function jsonResponse(statusCode, body) {
     return (0, error_handling_1.withCorsHeaders)({
         statusCode,
@@ -192,7 +214,9 @@ const handlerImpl = async (event) => {
                     returnedCount: basicInfoResults.length
                 });
                 monitor.end(true, { itemCount: basicInfoResults.length });
-                const paginatedResponse = errorHandler.formatPaginatedResponse(basicInfoResults, total, requestId, offset, offset + basicInfoResults.length < total ? (offset + basicInfoResults.length).toString() : undefined);
+                // Convert to snake_case for API response
+                const responseData = basicInfoResults.map(item => toSnakeCase(item));
+                const paginatedResponse = errorHandler.formatPaginatedResponse(responseData, total, requestId, offset, offset + basicInfoResults.length < total ? (offset + basicInfoResults.length).toString() : undefined);
                 return jsonResponse(paginatedResponse.statusCode, paginatedResponse.body);
             }
             catch (error) {

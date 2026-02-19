@@ -208,24 +208,40 @@ class DataTransformationService {
      * @param appointment - Appointment record
      * @returns Appointment in API format
      */
+    /**
+       * Transform Appointment data to API format
+       * Uses snake_case naming convention and enriched data
+       *
+       * @param appointment - Appointment record with client and therapist relations
+       * @returns Appointment in enriched API format
+       */
     static transformAppointmentResponse(appointment) {
         try {
             return {
-                appointmentId: appointment.id.toString(),
-                therapistId: appointment.therapistId.toString(),
-                clientId: appointment.clientId?.toString() || null,
-                startTime: appointment.startTime?.toISOString() || '',
-                endTime: appointment.endTime?.toISOString() || '',
-                type: appointment.type || 'individual',
+                // Core fields (snake_case)
+                appointment_id: appointment.id.toString(),
+                therapist_id: appointment.therapistId.toString(),
+                client_id: appointment.clientId?.toString() || null,
+                session_time: appointment.startTime?.toISOString() || '',
+                duration: this.calculateDuration(appointment.startTime, appointment.endTime),
                 status: appointment.status || 'scheduled',
+                session_topic: appointment.consultingReason || null,
                 notes: appointment.notes || '',
-                videoRoomUrl: appointment.videoRoomUrl || '',
-                videoRoomId: appointment.videoRoomId || '',
-                cancelledAt: appointment.cancelledAt?.toISOString() || null,
-                cancelledBy: appointment.cancelledBy?.toString() || null,
-                cancellationReason: appointment.cancellationReason || '',
-                createdAt: appointment.createdAt?.toISOString() || new Date().toISOString(),
-                updatedAt: appointment.updatedAt?.toISOString() || new Date().toISOString(),
+                video_session_name: appointment.videoRoomId || '',
+                created_at: appointment.createdAt?.toISOString() || new Date().toISOString(),
+                // Computed/aggregated fields at root level
+                client_name: appointment.client ? this.getFullName(appointment.client) : null,
+                client_image_path: appointment.client?.profilePhoto || null,
+                // Nested objects
+                client: this.buildClientObject(appointment.client),
+                therapist: this.buildTherapistObject(appointment.therapist),
+                // Additional fields (snake_case)
+                type: appointment.type || 'individual',
+                session_fees: appointment.sessionFees || null,
+                total_fees: appointment.totalFees || null,
+                cancelled_at: appointment.cancelledAt?.toISOString() || null,
+                cancelled_by: appointment.cancelledBy?.toString() || null,
+                cancellation_reason: appointment.cancellationReason || ''
             };
         }
         catch (error) {
@@ -1113,6 +1129,77 @@ class DataTransformationService {
             });
             throw error;
         }
+    }
+    /**
+     * Helper function to aggregate full name from user object
+     * Concatenates firstName and lastName with space separator
+     * Handles null/empty values gracefully
+     *
+     * @param user - User object with firstName and lastName
+     * @returns Trimmed full name string
+     */
+    static getFullName(user) {
+        if (!user)
+            return '';
+        const firstName = user.firstName || '';
+        const lastName = user.lastName || '';
+        return `${firstName} ${lastName}`.trim();
+    }
+    /**
+     * Helper function to calculate duration in minutes
+     * Calculates the difference between endTime and startTime
+     * Returns 0 for null values or invalid ranges
+     *
+     * @param startTime - Start time as Date or null
+     * @param endTime - End time as Date or null
+     * @returns Duration in minutes as integer, or 0 if invalid
+     */
+    static calculateDuration(startTime, endTime) {
+        if (!startTime || !endTime)
+            return 0;
+        const startMs = new Date(startTime).getTime();
+        const endMs = new Date(endTime).getTime();
+        if (endMs < startMs)
+            return 0;
+        return Math.floor((endMs - startMs) / (1000 * 60));
+    }
+    /**
+     * Helper function to build client object for API response
+     * Constructs nested client object with complete profile information
+     * Returns null if client is null
+     *
+     * @param client - Client user object with profile data
+     * @returns Client object with id, name, gender, dateOfBirth, profilePhoto, or null
+     */
+    static buildClientObject(client) {
+        if (!client)
+            return null;
+        return {
+            id: client.id.toString(),
+            name: this.getFullName(client),
+            gender: client.gender || null,
+            dateOfBirth: client.dateOfBirth?.toISOString() || null,
+            profilePhoto: client.profilePhoto || null
+        };
+    }
+    /**
+     * Helper function to build therapist object for API response
+     * Constructs nested therapist object with complete profile information
+     * Returns null if therapist is null
+     *
+     * @param therapist - Therapist user object with profile data
+     * @returns Therapist object with id, name, title, location, profilePhoto, or null
+     */
+    static buildTherapistObject(therapist) {
+        if (!therapist)
+            return null;
+        return {
+            id: therapist.id.toString(),
+            name: this.getFullName(therapist),
+            title: therapist.therapistProfile?.title || null,
+            location: therapist.therapistProfile?.location || null,
+            profilePhoto: therapist.profilePhoto || null
+        };
     }
 }
 exports.DataTransformationService = DataTransformationService;

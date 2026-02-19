@@ -20,11 +20,11 @@ class TelehealthBackendStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
-        patients_table = dynamodb.Table(
-            self, "PatientsTable",
-            table_name="PatientsTable",
+        clients_table = dynamodb.Table(
+            self, "ClientsTable",
+            table_name="ClientsTable",
             partition_key=dynamodb.Attribute(
-                name="patientId",
+                name="clientId",
                 type=dynamodb.AttributeType.STRING
             ),
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
@@ -32,7 +32,7 @@ class TelehealthBackendStack(Stack):
             point_in_time_recovery=True
         )
 
-        patients_table.add_global_secondary_index(
+        clients_table.add_global_secondary_index(
             index_name="email-index",
             partition_key=dynamodb.Attribute(
                 name="email",
@@ -44,12 +44,12 @@ class TelehealthBackendStack(Stack):
             )
         )
 
-        # Create Doctors Table (legacy - will be replaced by normalized tables)
-        doctors_table = dynamodb.Table(
-            self, "DoctorsTable",
-            table_name="DoctorsTable",
+        # Create Therapists Table (consolidated entity naming)
+        therapists_table = dynamodb.Table(
+            self, "TherapistsTable",
+            table_name="TherapistsTable",
             partition_key=dynamodb.Attribute(
-                name="doctorId",
+                name="therapistId",
                 type=dynamodb.AttributeType.STRING
             ),
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
@@ -58,7 +58,7 @@ class TelehealthBackendStack(Stack):
         )
 
         # Add GSI for email-based lookups
-        doctors_table.add_global_secondary_index(
+        therapists_table.add_global_secondary_index(
             index_name="email-index",
             partition_key=dynamodb.Attribute(
                 name="email",
@@ -71,7 +71,7 @@ class TelehealthBackendStack(Stack):
         )
 
         # Add GSI for specialization-based lookups
-        doctors_table.add_global_secondary_index(
+        therapists_table.add_global_secondary_index(
             index_name="specialization-index",
             partition_key=dynamodb.Attribute(
                 name="specialization",
@@ -83,12 +83,12 @@ class TelehealthBackendStack(Stack):
             )
         )
 
-        # Create DoctorBasicInfo Table (normalized schema)
-        doctor_basic_info_table = dynamodb.Table(
-            self, "DoctorBasicInfoTable",
-            table_name="DoctorBasicInfoTable",
+        # Create TherapistBasicInfo Table (consolidated entity naming)
+        therapist_basic_info_table = dynamodb.Table(
+            self, "TherapistBasicInfoTable",
+            table_name="TherapistBasicInfoTable",
             partition_key=dynamodb.Attribute(
-                name="doctorId",
+                name="therapistId",
                 type=dynamodb.AttributeType.STRING
             ),
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
@@ -97,7 +97,7 @@ class TelehealthBackendStack(Stack):
         )
 
         # Add GSI for location and rating lookups
-        doctor_basic_info_table.add_global_secondary_index(
+        therapist_basic_info_table.add_global_secondary_index(
             index_name="location-index",
             partition_key=dynamodb.Attribute(
                 name="location",
@@ -110,7 +110,7 @@ class TelehealthBackendStack(Stack):
         )
 
         # Add GSI for rating-based lookups
-        doctor_basic_info_table.add_global_secondary_index(
+        therapist_basic_info_table.add_global_secondary_index(
             index_name="rating-index",
             partition_key=dynamodb.Attribute(
                 name="rating",
@@ -122,12 +122,12 @@ class TelehealthBackendStack(Stack):
             )
         )
 
-        # Create DoctorProfile Table (normalized schema)
-        doctor_profile_table = dynamodb.Table(
-            self, "DoctorProfileTable",
-            table_name="DoctorProfileTable",
+        # Create TherapistProfile Table (consolidated entity naming)
+        therapist_profile_table = dynamodb.Table(
+            self, "TherapistProfileTable",
+            table_name="TherapistProfileTable",
             partition_key=dynamodb.Attribute(
-                name="doctorId",
+                name="therapistId",
                 type=dynamodb.AttributeType.STRING
             ),
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
@@ -136,7 +136,7 @@ class TelehealthBackendStack(Stack):
         )
 
         # Add GSI for specialty-based searches
-        doctor_profile_table.add_global_secondary_index(
+        therapist_profile_table.add_global_secondary_index(
             index_name="specialty-index",
             partition_key=dynamodb.Attribute(
                 name="specialty",
@@ -161,11 +161,11 @@ class TelehealthBackendStack(Stack):
             point_in_time_recovery=True
         )
 
-        # Add GSI for doctor-services lookups
+        # Add GSI for therapist-services lookups
         consultation_services_table.add_global_secondary_index(
-            index_name="doctor-services-index",
+            index_name="therapist-services-index",
             partition_key=dynamodb.Attribute(
-                name="doctorId",
+                name="therapistId",
                 type=dynamodb.AttributeType.STRING
             ),
             sort_key=dynamodb.Attribute(
@@ -187,10 +187,10 @@ class TelehealthBackendStack(Stack):
             )
         )
 
-        # Create DoctorAvailability Table (normalized schema)
-        doctor_availability_table = dynamodb.Table(
-            self, "DoctorAvailabilityTable",
-            table_name="DoctorAvailabilityTable",
+        # Create TherapistAvailability Table (consolidated entity naming)
+        therapist_availability_table = dynamodb.Table(
+            self, "TherapistAvailabilityTable",
+            table_name="TherapistAvailabilityTable",
             partition_key=dynamodb.Attribute(
                 name="availabilityId",
                 type=dynamodb.AttributeType.STRING
@@ -200,11 +200,11 @@ class TelehealthBackendStack(Stack):
             point_in_time_recovery=True
         )
 
-        # Add GSI for doctor and date lookups
-        doctor_availability_table.add_global_secondary_index(
-            index_name="doctor-availability-index",
+        # Add GSI for therapist and date lookups
+        therapist_availability_table.add_global_secondary_index(
+            index_name="therapist-availability-index",
             partition_key=dynamodb.Attribute(
-                name="doctorId",
+                name="therapistId",
                 type=dynamodb.AttributeType.STRING
             ),
             sort_key=dynamodb.Attribute(
@@ -214,10 +214,10 @@ class TelehealthBackendStack(Stack):
         )
 
         # Add GSI for available slots lookups
-        doctor_availability_table.add_global_secondary_index(
+        therapist_availability_table.add_global_secondary_index(
             index_name="available-slots-index",
             partition_key=dynamodb.Attribute(
-                name="doctorId",
+                name="therapistId",
                 type=dynamodb.AttributeType.STRING
             ),
             sort_key=dynamodb.Attribute(
@@ -265,11 +265,11 @@ class TelehealthBackendStack(Stack):
             point_in_time_recovery=True
         )
 
-        # Add GSI for patient-based lookups
+        # Add GSI for client-based lookups
         appointments_table.add_global_secondary_index(
-            index_name="patient-index",
+            index_name="client-index",
             partition_key=dynamodb.Attribute(
-                name="patientId",
+                name="clientId",
                 type=dynamodb.AttributeType.STRING
             ),
             sort_key=dynamodb.Attribute(
@@ -278,11 +278,11 @@ class TelehealthBackendStack(Stack):
             )
         )
 
-        # Add GSI for doctor-based lookups
+        # Add GSI for therapist-based lookups
         appointments_table.add_global_secondary_index(
-            index_name="doctor-index",
+            index_name="therapist-index",
             partition_key=dynamodb.Attribute(
-                name="doctorId",
+                name="therapistId",
                 type=dynamodb.AttributeType.STRING
             ),
             sort_key=dynamodb.Attribute(
@@ -305,23 +305,24 @@ class TelehealthBackendStack(Stack):
         )
 
         # Create CloudWatch Log Groups for each Lambda function
-        patients_log_group = logs.LogGroup(
-            self, "PatientsLambdaLogGroup",
-            log_group_name="/aws/lambda/PatientsLambda",
+        # Using consolidated entity naming: clients, therapists, appointments
+        clients_log_group = logs.LogGroup(
+            self, "ClientsLambdaLogGroup",
+            log_group_name="/aws/lambda/clients",
             retention=logs.RetentionDays.ONE_MONTH,
             removal_policy=RemovalPolicy.DESTROY
         )
 
-        doctors_log_group = logs.LogGroup(
-            self, "DoctorsLambdaLogGroup",
-            log_group_name="/aws/lambda/DoctorsLambda",
+        therapists_log_group = logs.LogGroup(
+            self, "TherapistsLambdaLogGroup",
+            log_group_name="/aws/lambda/therapists",
             retention=logs.RetentionDays.ONE_MONTH,
             removal_policy=RemovalPolicy.DESTROY
         )
 
         appointments_log_group = logs.LogGroup(
             self, "AppointmentsLambdaLogGroup",
-            log_group_name="/aws/lambda/AppointmentsLambda",
+            log_group_name="/aws/lambda/appointments",
             retention=logs.RetentionDays.ONE_MONTH,
             removal_policy=RemovalPolicy.DESTROY
         )
@@ -355,28 +356,30 @@ class TelehealthBackendStack(Stack):
             resources=["*"]
         ))
 
-        patients_table.grant_read_write_data(lambda_role)
-        doctors_table.grant_read_write_data(lambda_role)
+        clients_table.grant_read_write_data(lambda_role)
+        therapists_table.grant_read_write_data(lambda_role)
         appointments_table.grant_read_write_data(lambda_role)
         
-        # Grant access to new normalized doctor tables
-        doctor_basic_info_table.grant_read_write_data(lambda_role)
-        doctor_profile_table.grant_read_write_data(lambda_role)
+        # Grant access to normalized therapist tables
+        therapist_basic_info_table.grant_read_write_data(lambda_role)
+        therapist_profile_table.grant_read_write_data(lambda_role)
         consultation_services_table.grant_read_write_data(lambda_role)
-        doctor_availability_table.grant_read_write_data(lambda_role)
+        therapist_availability_table.grant_read_write_data(lambda_role)
 
-        # Create Doctor Basic Info Log Group
-        doctor_basic_info_log_group = logs.LogGroup(
-            self, "DoctorBasicInfoLambdaLogGroup",
-            log_group_name="/aws/lambda/DoctorBasicInfoLambda",
+        # Create Therapist Basic Info Log Group
+        # Using consolidated entity naming: therapist-basic-info
+        therapist_basic_info_log_group = logs.LogGroup(
+            self, "TherapistBasicInfoLambdaLogGroup",
+            log_group_name="/aws/lambda/therapist-basic-info",
             retention=logs.RetentionDays.ONE_MONTH,
             removal_policy=RemovalPolicy.DESTROY
         )
 
-        # Create Doctor Profile Log Group
-        doctor_profile_log_group = logs.LogGroup(
-            self, "DoctorProfileLambdaLogGroup",
-            log_group_name="/aws/lambda/DoctorProfileLambda",
+        # Create Therapist Profile Log Group
+        # Using consolidated entity naming: therapist-profile
+        therapist_profile_log_group = logs.LogGroup(
+            self, "TherapistProfileLambdaLogGroup",
+            log_group_name="/aws/lambda/therapist-profile",
             retention=logs.RetentionDays.ONE_MONTH,
             removal_policy=RemovalPolicy.DESTROY
         )
@@ -384,101 +387,82 @@ class TelehealthBackendStack(Stack):
         # Create Consultation Services Log Group
         consultation_services_log_group = logs.LogGroup(
             self, "ConsultationServicesLambdaLogGroup",
-            log_group_name="/aws/lambda/ConsultationServicesLambda",
+            log_group_name="/aws/lambda/consultation-services",
             retention=logs.RetentionDays.ONE_MONTH,
             removal_policy=RemovalPolicy.DESTROY
         )
 
-        # Create Doctor Availability Log Group
-        doctor_availability_log_group = logs.LogGroup(
-            self, "DoctorAvailabilityLambdaLogGroup",
-            log_group_name="/aws/lambda/DoctorAvailabilityLambda",
+        # Create Therapist Availability Log Group
+        # Using consolidated entity naming: therapist-availability
+        therapist_availability_log_group = logs.LogGroup(
+            self, "TherapistAvailabilityLambdaLogGroup",
+            log_group_name="/aws/lambda/therapist-availability",
             retention=logs.RetentionDays.ONE_MONTH,
             removal_policy=RemovalPolicy.DESTROY
         )
 
-        patients_lambda = _lambda.Function(
-            self, "PatientsLambda",
+        clients_lambda = _lambda.Function(
+            self, "ClientsLambda",
             runtime=_lambda.Runtime.NODEJS_18_X,
             handler="dist/handler.handler",
-            code=_lambda.Code.from_asset("../src/lambdas/patients"),
+            code=_lambda.Code.from_asset("../src/lambdas/clients"),
             role=lambda_role,
             timeout=Duration.seconds(30),
-            log_group=patients_log_group,
+            log_group=clients_log_group,
             environment={
-                "PATIENTS_TABLE": patients_table.table_name,
+                "CLIENTS_TABLE": clients_table.table_name,
                 "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
                 "REGION": self.region,
                 "NODE_ENV": "production",
                 "LOG_LEVEL": "INFO",
-                "SERVICE_NAME": "patients"
+                "SERVICE_NAME": "clients"
             }
         )
 
-        # Create Doctors Lambda
-        doctors_lambda = _lambda.Function(
-            self, "DoctorsLambda",
-            runtime=_lambda.Runtime.NODEJS_18_X,
-            handler="dist/handler.handler",
-            code=_lambda.Code.from_asset("../src/lambdas/doctors"),
-            role=lambda_role,
-            timeout=Duration.seconds(30),
-            log_group=doctors_log_group,
-            environment={
-                "DOCTORS_TABLE": doctors_table.table_name,
-                "DOCTOR_BASIC_INFO_TABLE": doctor_basic_info_table.table_name,
-                "DOCTOR_PROFILE_TABLE": doctor_profile_table.table_name,
-                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
-                "REGION": self.region,
-                "NODE_ENV": "production",
-                "LOG_LEVEL": "INFO",
-                "SERVICE_NAME": "doctors"
-            }
-        )
 
-        # Create Doctor Basic Info Lambda
-        doctor_basic_info_lambda = _lambda.Function(
-            self, "DoctorBasicInfoLambda",
+        # Create Therapist Basic Info Lambda
+        therapist_basic_info_lambda = _lambda.Function(
+            self, "TherapistBasicInfoLambda",
             runtime=_lambda.Runtime.NODEJS_18_X,
             handler="dist/handler.handler",
-            code=_lambda.Code.from_asset("../src/lambdas/doctor-basic-info"),
+            code=_lambda.Code.from_asset("../src/lambdas/therapist-basic-info"),
             role=lambda_role,
             timeout=Duration.seconds(30),
             memory_size=512,
-            log_group=doctor_basic_info_log_group,
+            log_group=therapist_basic_info_log_group,
             environment={
-                "DOCTOR_BASIC_INFO_TABLE": doctor_basic_info_table.table_name,
-                "DOCTOR_PROFILE_TABLE": doctor_profile_table.table_name,
+                "THERAPIST_BASIC_INFO_TABLE": therapist_basic_info_table.table_name,
+                "THERAPIST_PROFILE_TABLE": therapist_profile_table.table_name,
                 "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
-                "DOCTOR_AVAILABILITY_TABLE": doctor_availability_table.table_name,
+                "THERAPIST_AVAILABILITY_TABLE": therapist_availability_table.table_name,
                 "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
                 "REGION": self.region,
                 "NODE_ENV": "production",
                 "LOG_LEVEL": "INFO",
-                "SERVICE_NAME": "doctor-basic-info"
+                "SERVICE_NAME": "therapist-basic-info"
             }
         )
 
-        # Create Doctor Profile Lambda
-        doctor_profile_lambda = _lambda.Function(
-            self, "DoctorProfileLambda",
+        # Create Therapist Profile Lambda
+        therapist_profile_lambda = _lambda.Function(
+            self, "TherapistProfileLambda",
             runtime=_lambda.Runtime.NODEJS_18_X,
             handler="dist/handler.handler",
-            code=_lambda.Code.from_asset("../src/lambdas/doctor-profile"),
+            code=_lambda.Code.from_asset("../src/lambdas/therapist-profile"),
             role=lambda_role,
             timeout=Duration.seconds(30),
             memory_size=512,
-            log_group=doctor_profile_log_group,
+            log_group=therapist_profile_log_group,
             environment={
-                "DOCTOR_BASIC_INFO_TABLE": doctor_basic_info_table.table_name,
-                "DOCTOR_PROFILE_TABLE": doctor_profile_table.table_name,
+                "THERAPIST_BASIC_INFO_TABLE": therapist_basic_info_table.table_name,
+                "THERAPIST_PROFILE_TABLE": therapist_profile_table.table_name,
                 "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
-                "DOCTOR_AVAILABILITY_TABLE": doctor_availability_table.table_name,
+                "THERAPIST_AVAILABILITY_TABLE": therapist_availability_table.table_name,
                 "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
                 "REGION": self.region,
                 "NODE_ENV": "production",
                 "LOG_LEVEL": "INFO",
-                "SERVICE_NAME": "doctor-profile"
+                "SERVICE_NAME": "therapist-profile"
             }
         )
 
@@ -493,10 +477,10 @@ class TelehealthBackendStack(Stack):
             memory_size=512,
             log_group=consultation_services_log_group,
             environment={
-                "DOCTOR_BASIC_INFO_TABLE": doctor_basic_info_table.table_name,
-                "DOCTOR_PROFILE_TABLE": doctor_profile_table.table_name,
+                "THERAPIST_BASIC_INFO_TABLE": therapist_basic_info_table.table_name,
+                "THERAPIST_PROFILE_TABLE": therapist_profile_table.table_name,
                 "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
-                "DOCTOR_AVAILABILITY_TABLE": doctor_availability_table.table_name,
+                "THERAPIST_AVAILABILITY_TABLE": therapist_availability_table.table_name,
                 "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
                 "REGION": self.region,
                 "NODE_ENV": "production",
@@ -505,58 +489,59 @@ class TelehealthBackendStack(Stack):
             }
         )
 
-        # Create Doctor Availability Lambda
-        doctor_availability_lambda = _lambda.Function(
-            self, "DoctorAvailabilityLambda",
+        # Create Therapist Availability Lambda
+        therapist_availability_lambda = _lambda.Function(
+            self, "TherapistAvailabilityLambda",
             runtime=_lambda.Runtime.NODEJS_18_X,
             handler="dist/handler.handler",
-            code=_lambda.Code.from_asset("../src/lambdas/doctor-availability"),
+            code=_lambda.Code.from_asset("../src/lambdas/therapist-availability"),
             role=lambda_role,
             timeout=Duration.seconds(30),
             memory_size=512,
-            log_group=doctor_availability_log_group,
+            log_group=therapist_availability_log_group,
             environment={
-                "DOCTOR_BASIC_INFO_TABLE": doctor_basic_info_table.table_name,
-                "DOCTOR_PROFILE_TABLE": doctor_profile_table.table_name,
+                "THERAPIST_BASIC_INFO_TABLE": therapist_basic_info_table.table_name,
+                "THERAPIST_PROFILE_TABLE": therapist_profile_table.table_name,
                 "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
-                "DOCTOR_AVAILABILITY_TABLE": doctor_availability_table.table_name,
+                "THERAPIST_AVAILABILITY_TABLE": therapist_availability_table.table_name,
                 "APPOINTMENTS_TABLE": appointments_table.table_name,
                 "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
                 "REGION": self.region,
                 "NODE_ENV": "production",
                 "LOG_LEVEL": "INFO",
-                "SERVICE_NAME": "doctor-availability"
+                "SERVICE_NAME": "therapist-availability"
             }
         )
 
-        # Create Doctor Aggregation Log Group
-        doctor_aggregation_log_group = logs.LogGroup(
-            self, "DoctorAggregationLambdaLogGroup",
-            log_group_name="/aws/lambda/DoctorAggregationLambda",
+        # Create Therapist Aggregation Log Group
+        # Using consolidated entity naming: therapist-aggregation
+        therapist_aggregation_log_group = logs.LogGroup(
+            self, "TherapistAggregationLambdaLogGroup",
+            log_group_name="/aws/lambda/therapist-aggregation",
             retention=logs.RetentionDays.ONE_MONTH,
             removal_policy=RemovalPolicy.DESTROY
         )
 
-        # Create Doctor Aggregation Lambda
-        doctor_aggregation_lambda = _lambda.Function(
-            self, "DoctorAggregationLambda",
+        # Create Therapist Aggregation Lambda
+        therapist_aggregation_lambda = _lambda.Function(
+            self, "TherapistAggregationLambda",
             runtime=_lambda.Runtime.NODEJS_18_X,
             handler="dist/handler.handler",
-            code=_lambda.Code.from_asset("../src/lambdas/doctor-aggregation"),
+            code=_lambda.Code.from_asset("../src/lambdas/therapist-aggregation"),
             role=lambda_role,
             timeout=Duration.seconds(30),
             memory_size=1024,  # Higher memory for aggregation operations
-            log_group=doctor_aggregation_log_group,
+            log_group=therapist_aggregation_log_group,
             environment={
-                "DOCTOR_BASIC_INFO_TABLE": doctor_basic_info_table.table_name,
-                "DOCTOR_PROFILE_TABLE": doctor_profile_table.table_name,
+                "THERAPIST_BASIC_INFO_TABLE": therapist_basic_info_table.table_name,
+                "THERAPIST_PROFILE_TABLE": therapist_profile_table.table_name,
                 "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
-                "DOCTOR_AVAILABILITY_TABLE": doctor_availability_table.table_name,
+                "THERAPIST_AVAILABILITY_TABLE": therapist_availability_table.table_name,
                 "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
                 "REGION": self.region,
                 "NODE_ENV": "production",
                 "LOG_LEVEL": "INFO",
-                "SERVICE_NAME": "doctor-aggregation",
+                "SERVICE_NAME": "therapist-aggregation",
                 "CACHE_TTL": "300000",
                 "CACHE_MAX_ENTRIES": "1000"
             }
@@ -584,7 +569,7 @@ class TelehealthBackendStack(Stack):
         # Create Chatbot Log Group
         chatbot_log_group = logs.LogGroup(
             self, "ChatbotLambdaLogGroup",
-            log_group_name="/aws/lambda/ChatbotLambda",
+            log_group_name="/aws/lambda/chatbot",
             retention=logs.RetentionDays.ONE_MONTH,
             removal_policy=RemovalPolicy.DESTROY
         )
@@ -618,7 +603,7 @@ class TelehealthBackendStack(Stack):
         # Create WebSocket Chatbot Log Group
         websocket_chatbot_log_group = logs.LogGroup(
             self, "WebSocketChatbotLambdaLogGroup",
-            log_group_name="/aws/lambda/WebSocketChatbotLambda",
+            log_group_name="/aws/lambda/chatbot-websocket",
             retention=logs.RetentionDays.ONE_MONTH,
             removal_policy=RemovalPolicy.DESTROY
         )
@@ -753,12 +738,12 @@ class TelehealthBackendStack(Stack):
         )
 
         # Create CloudWatch Alarms for Lambda Functions
-        # Doctor Basic Info Lambda Alarms
+        # Therapist Basic Info Lambda Alarms
         cloudwatch.Alarm(
-            self, "DoctorBasicInfoLambdaErrorAlarm",
-            alarm_name="DoctorBasicInfoLambda-Errors",
-            alarm_description="Alarm for Doctor Basic Info Lambda errors",
-            metric=doctor_basic_info_lambda.metric_errors(
+            self, "TherapistBasicInfoLambdaErrorAlarm",
+            alarm_name="TherapistBasicInfoLambda-Errors",
+            alarm_description="Alarm for Therapist Basic Info Lambda errors",
+            metric=therapist_basic_info_lambda.metric_errors(
                 period=Duration.minutes(5),
                 statistic="Sum"
             ),
@@ -768,10 +753,10 @@ class TelehealthBackendStack(Stack):
         )
 
         cloudwatch.Alarm(
-            self, "DoctorBasicInfoLambdaDurationAlarm",
-            alarm_name="DoctorBasicInfoLambda-Duration",
-            alarm_description="Alarm for Doctor Basic Info Lambda high duration",
-            metric=doctor_basic_info_lambda.metric_duration(
+            self, "TherapistBasicInfoLambdaDurationAlarm",
+            alarm_name="TherapistBasicInfoLambda-Duration",
+            alarm_description="Alarm for Therapist Basic Info Lambda high duration",
+            metric=therapist_basic_info_lambda.metric_duration(
                 period=Duration.minutes(5),
                 statistic="Average"
             ),
@@ -780,12 +765,12 @@ class TelehealthBackendStack(Stack):
             treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
         )
 
-        # Doctor Profile Lambda Alarms
+        # Therapist Profile Lambda Alarms
         cloudwatch.Alarm(
-            self, "DoctorProfileLambdaErrorAlarm",
-            alarm_name="DoctorProfileLambda-Errors",
-            alarm_description="Alarm for Doctor Profile Lambda errors",
-            metric=doctor_profile_lambda.metric_errors(
+            self, "TherapistProfileLambdaErrorAlarm",
+            alarm_name="TherapistProfileLambda-Errors",
+            alarm_description="Alarm for Therapist Profile Lambda errors",
+            metric=therapist_profile_lambda.metric_errors(
                 period=Duration.minutes(5),
                 statistic="Sum"
             ),
@@ -795,10 +780,10 @@ class TelehealthBackendStack(Stack):
         )
 
         cloudwatch.Alarm(
-            self, "DoctorProfileLambdaDurationAlarm",
-            alarm_name="DoctorProfileLambda-Duration",
-            alarm_description="Alarm for Doctor Profile Lambda high duration",
-            metric=doctor_profile_lambda.metric_duration(
+            self, "TherapistProfileLambdaDurationAlarm",
+            alarm_name="TherapistProfileLambda-Duration",
+            alarm_description="Alarm for Therapist Profile Lambda high duration",
+            metric=therapist_profile_lambda.metric_duration(
                 period=Duration.minutes(5),
                 statistic="Average"
             ),
@@ -834,12 +819,12 @@ class TelehealthBackendStack(Stack):
             treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
         )
 
-        # Doctor Availability Lambda Alarms
+        # Therapist Availability Lambda Alarms
         cloudwatch.Alarm(
-            self, "DoctorAvailabilityLambdaErrorAlarm",
-            alarm_name="DoctorAvailabilityLambda-Errors",
-            alarm_description="Alarm for Doctor Availability Lambda errors",
-            metric=doctor_availability_lambda.metric_errors(
+            self, "TherapistAvailabilityLambdaErrorAlarm",
+            alarm_name="TherapistAvailabilityLambda-Errors",
+            alarm_description="Alarm for Therapist Availability Lambda errors",
+            metric=therapist_availability_lambda.metric_errors(
                 period=Duration.minutes(5),
                 statistic="Sum"
             ),
@@ -849,10 +834,10 @@ class TelehealthBackendStack(Stack):
         )
 
         cloudwatch.Alarm(
-            self, "DoctorAvailabilityLambdaDurationAlarm",
-            alarm_name="DoctorAvailabilityLambda-Duration",
-            alarm_description="Alarm for Doctor Availability Lambda high duration",
-            metric=doctor_availability_lambda.metric_duration(
+            self, "TherapistAvailabilityLambdaDurationAlarm",
+            alarm_name="TherapistAvailabilityLambda-Duration",
+            alarm_description="Alarm for Therapist Availability Lambda high duration",
+            metric=therapist_availability_lambda.metric_duration(
                 period=Duration.minutes(5),
                 statistic="Average"
             ),
@@ -861,12 +846,12 @@ class TelehealthBackendStack(Stack):
             treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
         )
 
-        # Doctor Aggregation Lambda Alarms (higher thresholds due to aggregation complexity)
+        # Therapist Aggregation Lambda Alarms (higher thresholds due to aggregation complexity)
         cloudwatch.Alarm(
-            self, "DoctorAggregationLambdaErrorAlarm",
-            alarm_name="DoctorAggregationLambda-Errors",
-            alarm_description="Alarm for Doctor Aggregation Lambda errors",
-            metric=doctor_aggregation_lambda.metric_errors(
+            self, "TherapistAggregationLambdaErrorAlarm",
+            alarm_name="TherapistAggregationLambda-Errors",
+            alarm_description="Alarm for Therapist Aggregation Lambda errors",
+            metric=therapist_aggregation_lambda.metric_errors(
                 period=Duration.minutes(5),
                 statistic="Sum"
             ),
@@ -876,10 +861,10 @@ class TelehealthBackendStack(Stack):
         )
 
         cloudwatch.Alarm(
-            self, "DoctorAggregationLambdaDurationAlarm",
-            alarm_name="DoctorAggregationLambda-Duration",
-            alarm_description="Alarm for Doctor Aggregation Lambda high duration",
-            metric=doctor_aggregation_lambda.metric_duration(
+            self, "TherapistAggregationLambdaDurationAlarm",
+            alarm_name="TherapistAggregationLambda-Duration",
+            alarm_description="Alarm for Therapist Aggregation Lambda high duration",
+            metric=therapist_aggregation_lambda.metric_duration(
                 period=Duration.minutes(5),
                 statistic="Average"
             ),
@@ -944,24 +929,20 @@ class TelehealthBackendStack(Stack):
             treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
         )
 
-        patients_integration = apigw_integrations.HttpLambdaIntegration(
-            "PatientsIntegration",
-            patients_lambda
+        clients_integration = apigw_integrations.HttpLambdaIntegration(
+            "ClientsIntegration",
+            clients_lambda
         )
 
-        doctors_integration = apigw_integrations.HttpLambdaIntegration(
-            "DoctorsIntegration",
-            doctors_lambda
+
+        therapist_basic_info_integration = apigw_integrations.HttpLambdaIntegration(
+            "TherapistBasicInfoIntegration",
+            therapist_basic_info_lambda
         )
 
-        doctor_basic_info_integration = apigw_integrations.HttpLambdaIntegration(
-            "DoctorBasicInfoIntegration",
-            doctor_basic_info_lambda
-        )
-
-        doctor_profile_integration = apigw_integrations.HttpLambdaIntegration(
-            "DoctorProfileIntegration",
-            doctor_profile_lambda
+        therapist_profile_integration = apigw_integrations.HttpLambdaIntegration(
+            "TherapistProfileIntegration",
+            therapist_profile_lambda
         )
 
         consultation_services_integration = apigw_integrations.HttpLambdaIntegration(
@@ -969,14 +950,14 @@ class TelehealthBackendStack(Stack):
             consultation_services_lambda
         )
 
-        doctor_availability_integration = apigw_integrations.HttpLambdaIntegration(
-            "DoctorAvailabilityIntegration",
-            doctor_availability_lambda
+        therapist_availability_integration = apigw_integrations.HttpLambdaIntegration(
+            "TherapistAvailabilityIntegration",
+            therapist_availability_lambda
         )
 
-        doctor_aggregation_integration = apigw_integrations.HttpLambdaIntegration(
-            "DoctorAggregationIntegration",
-            doctor_aggregation_lambda
+        therapist_aggregation_integration = apigw_integrations.HttpLambdaIntegration(
+            "TherapistAggregationIntegration",
+            therapist_aggregation_lambda
         )
 
         appointments_integration = apigw_integrations.HttpLambdaIntegration(
@@ -989,195 +970,157 @@ class TelehealthBackendStack(Stack):
             chatbot_lambda
         )
 
-        # Auth routes (handled by patients lambda)
+        # Client routes
         http_api.add_routes(
-            path="/auth/signup",
-            methods=[apigw.HttpMethod.POST],
-            integration=patients_integration
-        )
-
-        http_api.add_routes(
-            path="/auth/login",
-            methods=[apigw.HttpMethod.POST],
-            integration=patients_integration
-        )
-
-        # Patient routes
-        http_api.add_routes(
-            path="/patients",
+            path="/clients",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.POST],
-            integration=patients_integration
+            integration=clients_integration
         )
 
         http_api.add_routes(
-            path="/patients/{patientId}",
+            path="/clients/{clientId}",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE],
-            integration=patients_integration
+            integration=clients_integration
         )
 
         http_api.add_routes(
-            path="/patients/by-email",
+            path="/clients/by-email",
             methods=[apigw.HttpMethod.GET],
-            integration=patients_integration
+            integration=clients_integration
         )
 
         http_api.add_routes(
-            path="/patients/{patientId}/visits",
+            path="/clients/{clientId}/appointments",
             methods=[apigw.HttpMethod.GET],
-            integration=patients_integration
+            integration=clients_integration
         )
 
         http_api.add_routes(
-            path="/patients/{patientId}/reviews",
+            path="/clients/{clientId}/reviews",
             methods=[apigw.HttpMethod.POST],
-            integration=patients_integration
+            integration=clients_integration
         )
 
-        # Doctor routes
+        # Therapist Basic Info routes
         http_api.add_routes(
-            path="/doctors",
-            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.POST],
-            integration=doctors_integration
-        )
-
-        http_api.add_routes(
-            path="/doctors/{doctorId}",
-            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE],
-            integration=doctors_integration
-        )
-
-        http_api.add_routes(
-            path="/doctors/by-email",
-            methods=[apigw.HttpMethod.GET],
-            integration=doctors_integration
-        )
-
-        http_api.add_routes(
-            path="/doctors/by-specialization",
-            methods=[apigw.HttpMethod.GET],
-            integration=doctors_integration
-        )
-
-        # Doctor Basic Info routes
-        http_api.add_routes(
-            path="/doctors/basic",
+            path="/therapists/basic",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
-            integration=doctor_basic_info_integration
+            integration=therapist_basic_info_integration
         )
 
         http_api.add_routes(
-            path="/doctors/basic/{doctorId}",
+            path="/therapists/basic/{therapistId}",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE, apigw.HttpMethod.OPTIONS],
-            integration=doctor_basic_info_integration
+            integration=therapist_basic_info_integration
         )
 
-        # Doctor Profile routes
+        # Therapist Profile routes
         http_api.add_routes(
-            path="/doctors/{doctorId}/profile",
+            path="/therapists/{therapistId}/profile",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.POST, apigw.HttpMethod.PUT, apigw.HttpMethod.OPTIONS],
-            integration=doctor_profile_integration
+            integration=therapist_profile_integration
         )
 
-        # Doctor Profile Review routes
+        # Therapist Profile Review routes
         http_api.add_routes(
-            path="/doctors/{doctorId}/profile/reviews",
+            path="/therapists/{therapistId}/profile/reviews",
             methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
-            integration=doctor_profile_integration
+            integration=therapist_profile_integration
         )
 
         http_api.add_routes(
-            path="/doctors/{doctorId}/profile/reviews/{reviewId}",
+            path="/therapists/{therapistId}/profile/reviews/{reviewId}",
             methods=[apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE, apigw.HttpMethod.OPTIONS],
-            integration=doctor_profile_integration
+            integration=therapist_profile_integration
         )
 
         # Consultation Services routes
         http_api.add_routes(
-            path="/doctors/services",
+            path="/therapists/services",
             methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
             integration=consultation_services_integration
         )
 
         http_api.add_routes(
-            path="/doctors/services/{doctorId}",
+            path="/therapists/services/{therapistId}",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
             integration=consultation_services_integration
         )
 
         http_api.add_routes(
-            path="/doctors/services/{doctorId}/{serviceType}",
+            path="/therapists/services/{therapistId}/{serviceType}",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE, apigw.HttpMethod.OPTIONS],
             integration=consultation_services_integration
         )
 
-        # Doctor Availability routes
+        # Therapist Availability routes
         http_api.add_routes(
-            path="/doctors/availability",
+            path="/therapists/availability",
             methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
-            integration=doctor_availability_integration
+            integration=therapist_availability_integration
         )
 
         http_api.add_routes(
-            path="/doctors/availability/{doctorId}",
+            path="/therapists/availability/{therapistId}",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.PUT, apigw.HttpMethod.OPTIONS],
-            integration=doctor_availability_integration
+            integration=therapist_availability_integration
         )
 
         http_api.add_routes(
-            path="/doctors/availability/{doctorId}/slots",
+            path="/therapists/availability/{therapistId}/slots",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
-            integration=doctor_availability_integration
+            integration=therapist_availability_integration
         )
 
         http_api.add_routes(
-            path="/doctors/availability/{doctorId}/generate-slots",
+            path="/therapists/availability/{therapistId}/generate-slots",
             methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
-            integration=doctor_availability_integration
+            integration=therapist_availability_integration
         )
 
-        # Doctor Aggregation routes (new normalized API endpoints)
+        # Therapist Aggregation routes (consolidated API endpoints)
         http_api.add_routes(
-            path="/doctors/aggregated/{doctorId}",
+            path="/therapists/aggregated/{therapistId}",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
-            integration=doctor_aggregation_integration
+            integration=therapist_aggregation_integration
         )
 
         http_api.add_routes(
-            path="/doctors/aggregated/batch",
+            path="/therapists/aggregated/batch",
             methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
-            integration=doctor_aggregation_integration
+            integration=therapist_aggregation_integration
         )
 
         http_api.add_routes(
-            path="/doctors/aggregated/cache/stats",
+            path="/therapists/aggregated/cache/stats",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
-            integration=doctor_aggregation_integration
+            integration=therapist_aggregation_integration
         )
 
         http_api.add_routes(
-            path="/doctors/aggregated/cache/{doctorId}",
+            path="/therapists/aggregated/cache/{therapistId}",
             methods=[apigw.HttpMethod.DELETE, apigw.HttpMethod.OPTIONS],
-            integration=doctor_aggregation_integration
+            integration=therapist_aggregation_integration
         )
 
         http_api.add_routes(
-            path="/doctors/aggregated/cache/cleanup",
+            path="/therapists/aggregated/cache/cleanup",
             methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
-            integration=doctor_aggregation_integration
+            integration=therapist_aggregation_integration
         )
 
         # Backward compatibility endpoint
         http_api.add_routes(
-            path="/doctors/{doctorId}/complete",
+            path="/therapists/{therapistId}/complete",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
-            integration=doctor_aggregation_integration
+            integration=therapist_aggregation_integration
         )
 
-        # Doctor Search endpoint (NEW - uses aggregation service for enhanced search)
+        # Therapist Search endpoint (uses aggregation service for enhanced search)
         http_api.add_routes(
-            path="/doctors/search",
+            path="/therapists/search",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
-            integration=doctor_aggregation_integration
+            integration=therapist_aggregation_integration
         )
 
         # Appointment routes
@@ -1194,13 +1137,13 @@ class TelehealthBackendStack(Stack):
         )
 
         http_api.add_routes(
-            path="/appointments/patient",
+            path="/appointments/client",
             methods=[apigw.HttpMethod.GET],
             integration=appointments_integration
         )
 
         http_api.add_routes(
-            path="/appointments/doctor",
+            path="/appointments/therapist",
             methods=[apigw.HttpMethod.GET],
             integration=appointments_integration
         )
@@ -1227,10 +1170,9 @@ class TelehealthBackendStack(Stack):
         # Outputs
         CfnOutput(self, "ApiUrl", value=http_api.url)
         CfnOutput(self, "WebSocketApiUrl", value=websocket_api.api_endpoint)
-        CfnOutput(self, "PatientsTableName", value=patients_table.table_name)
-        CfnOutput(self, "PatientsLambdaArn", value=patients_lambda.function_arn)
-        CfnOutput(self, "DoctorsTableName", value=doctors_table.table_name)
-        CfnOutput(self, "DoctorsLambdaArn", value=doctors_lambda.function_arn)
+        CfnOutput(self, "ClientsTableName", value=clients_table.table_name)
+        CfnOutput(self, "ClientsLambdaArn", value=clients_lambda.function_arn)
+        CfnOutput(self, "TherapistsTableName", value=therapists_table.table_name)
         CfnOutput(self, "AppointmentsTableName", value=appointments_table.table_name)
         CfnOutput(self, "AppointmentsLambdaArn", value=appointments_lambda.function_arn)
         CfnOutput(self, "ChatSessionsTableName", value=chat_sessions_table.table_name)
@@ -1238,13 +1180,13 @@ class TelehealthBackendStack(Stack):
         CfnOutput(self, "WebSocketConnectionsTableName", value=websocket_connections_table.table_name)
         CfnOutput(self, "WebSocketChatbotLambdaArn", value=websocket_chatbot_lambda.function_arn)
         
-        # Outputs for new normalized doctor tables
-        CfnOutput(self, "DoctorBasicInfoTableName", value=doctor_basic_info_table.table_name)
-        CfnOutput(self, "DoctorProfileTableName", value=doctor_profile_table.table_name)
+        # Outputs for consolidated therapist tables
+        CfnOutput(self, "TherapistBasicInfoTableName", value=therapist_basic_info_table.table_name)
+        CfnOutput(self, "TherapistProfileTableName", value=therapist_profile_table.table_name)
         CfnOutput(self, "ConsultationServicesTableName", value=consultation_services_table.table_name)
-        CfnOutput(self, "DoctorAvailabilityTableName", value=doctor_availability_table.table_name)
-        CfnOutput(self, "DoctorBasicInfoLambdaArn", value=doctor_basic_info_lambda.function_arn)
-        CfnOutput(self, "DoctorProfileLambdaArn", value=doctor_profile_lambda.function_arn)
+        CfnOutput(self, "TherapistAvailabilityTableName", value=therapist_availability_table.table_name)
+        CfnOutput(self, "TherapistBasicInfoLambdaArn", value=therapist_basic_info_lambda.function_arn)
+        CfnOutput(self, "TherapistProfileLambdaArn", value=therapist_profile_lambda.function_arn)
         CfnOutput(self, "ConsultationServicesLambdaArn", value=consultation_services_lambda.function_arn)
-        CfnOutput(self, "DoctorAvailabilityLambdaArn", value=doctor_availability_lambda.function_arn)
-        CfnOutput(self, "DoctorAggregationLambdaArn", value=doctor_aggregation_lambda.function_arn)
+        CfnOutput(self, "TherapistAvailabilityLambdaArn", value=therapist_availability_lambda.function_arn)
+        CfnOutput(self, "TherapistAggregationLambdaArn", value=therapist_aggregation_lambda.function_arn)

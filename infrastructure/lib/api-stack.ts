@@ -29,7 +29,6 @@ export class ApiStack extends cdk.Stack {
   public readonly appointmentsFunction: lambda.Function;
   public readonly chatbotFunction: lambda.Function;
   public readonly websocketChatbotFunction: lambda.Function;
-  public readonly doctorsFunction: lambda.Function; // Legacy
 
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props);
@@ -44,8 +43,9 @@ export class ApiStack extends cdk.Stack {
       ],
     });
 
-    // Grant CloudWatch Logs permissions
+    // Grant CloudWatch Logs permissions for client, therapist, and appointment Lambda functions
     this.lambdaRole.addToPolicy(new iam.PolicyStatement({
+      sid: 'CloudWatchLogsAccess',
       effect: iam.Effect.ALLOW,
       actions: [
         'logs:CreateLogGroup',
@@ -57,7 +57,7 @@ export class ApiStack extends cdk.Stack {
       resources: ['*'],
     }));
 
-    // Grant DynamoDB permissions to all tables
+    // Grant DynamoDB permissions to client, therapist, and appointment tables
     databaseStack.patientsTable.grantReadWriteData(this.lambdaRole);
     databaseStack.doctorsTable.grantReadWriteData(this.lambdaRole);
     databaseStack.appointmentsTable.grantReadWriteData(this.lambdaRole);
@@ -187,19 +187,7 @@ export class ApiStack extends cdk.Stack {
       }
     );
 
-    // Legacy doctors function
-    this.doctorsFunction = this.createLambdaFunction(
-      'DoctorsFunction',
-      'doctors',
-      environment,
-      config,
-      {
-        ...commonEnvironment,
-        SERVICE_NAME: 'doctors',
-      }
-    );
-
-    // WebSocket Lambda with additional permissions
+    // WebSocket Lambda role with permissions for chatbot functionality
     const websocketRole = new iam.Role(this, 'WebSocketLambdaRole', {
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
       managedPolicies: [
@@ -207,7 +195,9 @@ export class ApiStack extends cdk.Stack {
       ],
     });
 
+    // Grant WebSocket API and Bedrock permissions for chatbot interactions
     websocketRole.addToPolicy(new iam.PolicyStatement({
+      sid: 'WebSocketAndBedrockAccess',
       effect: iam.Effect.ALLOW,
       actions: [
         'execute-api:ManageConnections',
@@ -373,11 +363,6 @@ export class ApiStack extends cdk.Stack {
       this.chatbotFunction
     );
 
-    const doctorsIntegration = new integrations.HttpLambdaIntegration(
-      'DoctorsIntegration',
-      this.doctorsFunction
-    );
-
     // Doctor Basic Info routes
     this.httpApi.addRoutes({
       path: '/doctors/basic',
@@ -499,13 +484,6 @@ export class ApiStack extends cdk.Stack {
       path: '/chat/message',
       methods: [apigateway.HttpMethod.POST],
       integration: chatbotIntegration,
-    });
-
-    // Legacy doctor routes
-    this.httpApi.addRoutes({
-      path: '/legacy/doctors/{proxy+}',
-      methods: [apigateway.HttpMethod.ANY],
-      integration: doctorsIntegration,
     });
   }
 
