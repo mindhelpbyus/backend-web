@@ -9,6 +9,11 @@ const dbOpLogger = getDatabaseOperationLogger();
 const securityConfig = getDatabaseSecurityConfig();
 const secretsManager = getSecretsManagerService();
 
+// Add global prisma object to persist across require cache clearing in local runner
+declare global {
+  var prisma: PrismaClient | undefined;
+}
+
 let prisma: PrismaClient;
 let databaseUrlPromise: Promise<string> | null = null;
 
@@ -42,10 +47,10 @@ async function buildDatabaseUrl(): Promise<string> {
  * Includes SSL/TLS configuration and enhanced logging
  */
 async function getPrismaClient(): Promise<PrismaClient> {
-  if (!prisma) {
+  if (!global.prisma) {
     const databaseUrl = await buildDatabaseUrl();
 
-    prisma = new PrismaClient({
+    global.prisma = new PrismaClient({
       datasources: {
         db: {
           url: databaseUrl,
@@ -59,12 +64,13 @@ async function getPrismaClient(): Promise<PrismaClient> {
     });
 
     // Setup event listeners for monitoring
-    setupPrismaEventListeners(prisma);
+    setupPrismaEventListeners(global.prisma);
 
     // Log security configuration
     securityConfig.logSecurityConfiguration();
   }
 
+  prisma = global.prisma;
   return prisma;
 }
 
@@ -90,7 +96,7 @@ function setupPrismaEventListeners(client: PrismaClient): void {
   // Log errors
   (client as any).$on('error', (e: any) => {
     const errorCode = (e as any).code;
-    
+
     // Log SSL/TLS specific errors
     if (errorCode === 'ECONNREFUSED' || errorCode === 'ENOTFOUND' || errorCode === 'ECONNRESET') {
       dbOpLogger.logConnectionError(e as Error, {

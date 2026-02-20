@@ -17,22 +17,36 @@ process.env.DATABASE_URL = "postgresql://postgres:password@localhost:5432/telehe
 process.env.AWS_REGION = "us-east-1";
 process.env.TABLE_NAME_PREFIX = "local"; // Adjust based on your table naming convention
 
-// Helper to create API Gateway event structure
+// Helper to create API Gateway event structure (v2 format)
 const createEvent = (req, customPath) => {
     return {
-        body: JSON.stringify(req.body),
+        version: '2.0',
+        routeKey: `${req.method} ${customPath || req.path}`,
+        rawPath: customPath || req.path,
+        rawQueryString: new URLSearchParams(req.query).toString(),
         headers: req.headers,
-        httpMethod: req.method,
-        path: customPath || req.path,
-        pathParameters: req.params || {},
-        queryStringParameters: req.query || {},
+        queryStringParameters: Object.keys(req.query).length > 0 ? req.query : null,
+        pathParameters: Object.keys(req.params).length > 0 ? req.params : null,
         requestContext: {
+            accountId: '123456789012',
+            apiId: 'local-api',
+            domainName: 'localhost',
+            domainPrefix: 'local',
             http: {
                 method: req.method,
-                path: customPath || req.path
+                path: customPath || req.path,
+                protocol: 'HTTP/1.1',
+                sourceIp: req.ip || '127.0.0.1',
+                userAgent: req.headers['user-agent'] || 'local-runner'
             },
-            stage: 'local'
-        }
+            requestId: 'local-' + Date.now(),
+            routeKey: `${req.method} ${customPath || req.path}`,
+            stage: 'local',
+            time: new Date().toISOString(),
+            timeEpoch: Date.now()
+        },
+        body: req.method !== 'GET' && req.body ? JSON.stringify(req.body) : null,
+        isBase64Encoded: false
     };
 };
 
@@ -67,14 +81,41 @@ const handleResponse = (res, result) => {
 
 // --- Route Handlers ---
 
+// Map function names to actual Lambda directories
+const lambdaFunctionMap = {
+    'TherapistsFunction': 'therapists',
+    'ClientsFunction': 'clients',
+    'AppointmentsFunction': 'appointments',
+    'ClinicalNotesFunction': 'clinical-notes',
+    'TherapistSearchFunction': 'therapist-search',
+    'TherapistAggregationFunction': 'therapist-aggregation',
+    'TherapistAvailabilityFunction': 'therapist-availability',
+    'TherapistProfileFunction': 'therapist-profile',
+    'ConsultationServicesFunction': 'consultation-services',
+    'ChatbotFunction': 'chatbot',
+    'ChatbotWebSocketFunction': 'chatbot-websocket'
+};
+
 // Wrapper for invoking Lambda handlers
 const invokeLambda = async (req, res, lambdaPath, handlerName = 'handler', customPath = null) => {
     try {
-        const fullPath = path.resolve(__dirname, '.aws-sam/build', lambdaPath, 'handler.js');
+        // Map the function name to the actual directory
+        const lambdaDir = lambdaFunctionMap[lambdaPath] || lambdaPath.toLowerCase();
+        
+        // Try the new location first (src/lambdas/*/dist/)
+        let fullPath = path.resolve(__dirname, 'src/lambdas', lambdaDir, 'dist', 'handler.js');
+        
+        // Fallback to .aws-sam/build if the new location doesn't exist
+        if (!require('fs').existsSync(fullPath)) {
+            fullPath = path.resolve(__dirname, '.aws-sam/build', lambdaPath, 'handler.js');
+        }
+        
         console.log(`Invoking Lambda: ${fullPath}`);
 
         // Clear the require cache for this module to ensure fresh code
-        delete require.cache[require.resolve(fullPath)];
+        if (require.cache[fullPath]) {
+            delete require.cache[fullPath];
+        }
 
         // Dynamic import to support both CJS and ESM if needed (assuming CJS for now)
         const lambdaModule = require(fullPath);
@@ -85,7 +126,6 @@ const invokeLambda = async (req, res, lambdaPath, handlerName = 'handler', custo
         }
 
         const event = createEvent(req, customPath);
-
 
         const context = {
             functionName: lambdaPath,
