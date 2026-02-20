@@ -1,12 +1,15 @@
 from aws_cdk import (
     Stack,
-    aws_dynamodb as dynamodb,
+    aws_dynamodb as dynamodb,  # Only for chatbot/websocket tables
     aws_lambda as _lambda,
     aws_apigatewayv2 as apigw,
     aws_apigatewayv2_integrations as apigw_integrations,
     aws_iam as iam,
     aws_logs as logs,
     aws_cloudwatch as cloudwatch,
+    aws_ec2 as ec2,
+    aws_rds as rds,
+    aws_secretsmanager as secretsmanager,
     Duration,
     RemovalPolicy,
     CfnOutput
@@ -20,226 +23,62 @@ class TelehealthBackendStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
-        clients_table = dynamodb.Table(
-            self, "ClientsTable",
-            table_name="ClientsTable",
-            partition_key=dynamodb.Attribute(
-                name="clientId",
-                type=dynamodb.AttributeType.STRING
-            ),
-            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
-            removal_policy=RemovalPolicy.DESTROY,
-            point_in_time_recovery=True
+        # ========================================
+        # VPC and Networking Configuration for RDS
+        # ========================================
+        
+        # Create VPC for RDS with public, private, and isolated subnets
+        vpc = ec2.Vpc(
+            self, "TelehealthVPC",
+            max_azs=2,  # Multi-AZ for high availability
+            nat_gateways=1,  # NAT gateway for private subnet internet access
+            subnet_configuration=[
+                ec2.SubnetConfiguration(
+                    name="Public",
+                    subnet_type=ec2.SubnetType.PUBLIC,
+                    cidr_mask=24
+                ),
+                ec2.SubnetConfiguration(
+                    name="Private",
+                    subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS,
+                    cidr_mask=24
+                ),
+                ec2.SubnetConfiguration(
+                    name="Isolated",
+                    subnet_type=ec2.SubnetType.PRIVATE_ISOLATED,
+                    cidr_mask=24
+                )
+            ]
         )
 
-        clients_table.add_global_secondary_index(
-            index_name="email-index",
-            partition_key=dynamodb.Attribute(
-                name="email",
-                type=dynamodb.AttributeType.STRING
-            ),
-            sort_key=dynamodb.Attribute(
-                name="createdAt",
-                type=dynamodb.AttributeType.STRING
-            )
+        # Security group for RDS
+        rds_security_group = ec2.SecurityGroup(
+            self, "RDSSecurityGroup",
+            vpc=vpc,
+            description="Security group for RDS PostgreSQL",
+            allow_all_outbound=True
         )
 
-        # Create Therapists Table (consolidated entity naming)
-        therapists_table = dynamodb.Table(
-            self, "TherapistsTable",
-            table_name="TherapistsTable",
-            partition_key=dynamodb.Attribute(
-                name="therapistId",
-                type=dynamodb.AttributeType.STRING
-            ),
-            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
-            removal_policy=RemovalPolicy.DESTROY,
-            point_in_time_recovery=True
+        # Security group for Lambda functions
+        lambda_security_group = ec2.SecurityGroup(
+            self, "LambdaSecurityGroup",
+            vpc=vpc,
+            description="Security group for Lambda functions accessing RDS",
+            allow_all_outbound=True
         )
 
-        # Add GSI for email-based lookups
-        therapists_table.add_global_secondary_index(
-            index_name="email-index",
-            partition_key=dynamodb.Attribute(
-                name="email",
-                type=dynamodb.AttributeType.STRING
-            ),
-            sort_key=dynamodb.Attribute(
-                name="createdAt",
-                type=dynamodb.AttributeType.STRING
-            )
+        # Allow Lambda to connect to RDS on PostgreSQL port (5432)
+        rds_security_group.add_ingress_rule(
+            peer=lambda_security_group,
+            connection=ec2.Port.tcp(5432),
+            description="Allow Lambda functions to connect to RDS"
         )
 
-        # Add GSI for specialization-based lookups
-        therapists_table.add_global_secondary_index(
-            index_name="specialization-index",
-            partition_key=dynamodb.Attribute(
-                name="specialization",
-                type=dynamodb.AttributeType.STRING
-            ),
-            sort_key=dynamodb.Attribute(
-                name="createdAt",
-                type=dynamodb.AttributeType.STRING
-            )
-        )
+        # ========================================
+        # DynamoDB Tables (Chatbot/WebSocket only - Core data moved to RDS)
+        # ========================================
 
-        # Create TherapistBasicInfo Table (consolidated entity naming)
-        therapist_basic_info_table = dynamodb.Table(
-            self, "TherapistBasicInfoTable",
-            table_name="TherapistBasicInfoTable",
-            partition_key=dynamodb.Attribute(
-                name="therapistId",
-                type=dynamodb.AttributeType.STRING
-            ),
-            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
-            removal_policy=RemovalPolicy.DESTROY,
-            point_in_time_recovery=True
-        )
-
-        # Add GSI for location and rating lookups
-        therapist_basic_info_table.add_global_secondary_index(
-            index_name="location-index",
-            partition_key=dynamodb.Attribute(
-                name="location",
-                type=dynamodb.AttributeType.STRING
-            ),
-            sort_key=dynamodb.Attribute(
-                name="rating",
-                type=dynamodb.AttributeType.NUMBER
-            )
-        )
-
-        # Add GSI for rating-based lookups
-        therapist_basic_info_table.add_global_secondary_index(
-            index_name="rating-index",
-            partition_key=dynamodb.Attribute(
-                name="rating",
-                type=dynamodb.AttributeType.NUMBER
-            ),
-            sort_key=dynamodb.Attribute(
-                name="yearsExperience",
-                type=dynamodb.AttributeType.NUMBER
-            )
-        )
-
-        # Create TherapistProfile Table (consolidated entity naming)
-        therapist_profile_table = dynamodb.Table(
-            self, "TherapistProfileTable",
-            table_name="TherapistProfileTable",
-            partition_key=dynamodb.Attribute(
-                name="therapistId",
-                type=dynamodb.AttributeType.STRING
-            ),
-            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
-            removal_policy=RemovalPolicy.DESTROY,
-            point_in_time_recovery=True
-        )
-
-        # Add GSI for specialty-based searches
-        therapist_profile_table.add_global_secondary_index(
-            index_name="specialty-index",
-            partition_key=dynamodb.Attribute(
-                name="specialty",
-                type=dynamodb.AttributeType.STRING
-            ),
-            sort_key=dynamodb.Attribute(
-                name="createdAt",
-                type=dynamodb.AttributeType.STRING
-            )
-        )
-
-        # Create ConsultationServices Table (normalized schema)
-        consultation_services_table = dynamodb.Table(
-            self, "ConsultationServicesTable",
-            table_name="ConsultationServicesTable",
-            partition_key=dynamodb.Attribute(
-                name="serviceId",
-                type=dynamodb.AttributeType.STRING
-            ),
-            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
-            removal_policy=RemovalPolicy.DESTROY,
-            point_in_time_recovery=True
-        )
-
-        # Add GSI for therapist-services lookups
-        consultation_services_table.add_global_secondary_index(
-            index_name="therapist-services-index",
-            partition_key=dynamodb.Attribute(
-                name="therapistId",
-                type=dynamodb.AttributeType.STRING
-            ),
-            sort_key=dynamodb.Attribute(
-                name="isEnabled",
-                type=dynamodb.AttributeType.STRING
-            )
-        )
-
-        # Add GSI for service-type lookups
-        consultation_services_table.add_global_secondary_index(
-            index_name="service-type-index",
-            partition_key=dynamodb.Attribute(
-                name="type",
-                type=dynamodb.AttributeType.STRING
-            ),
-            sort_key=dynamodb.Attribute(
-                name="pricePerHour",
-                type=dynamodb.AttributeType.NUMBER
-            )
-        )
-
-        # Create TherapistAvailability Table (consolidated entity naming)
-        therapist_availability_table = dynamodb.Table(
-            self, "TherapistAvailabilityTable",
-            table_name="TherapistAvailabilityTable",
-            partition_key=dynamodb.Attribute(
-                name="availabilityId",
-                type=dynamodb.AttributeType.STRING
-            ),
-            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
-            removal_policy=RemovalPolicy.DESTROY,
-            point_in_time_recovery=True
-        )
-
-        # Add GSI for therapist and date lookups
-        therapist_availability_table.add_global_secondary_index(
-            index_name="therapist-availability-index",
-            partition_key=dynamodb.Attribute(
-                name="therapistId",
-                type=dynamodb.AttributeType.STRING
-            ),
-            sort_key=dynamodb.Attribute(
-                name="specificDate",
-                type=dynamodb.AttributeType.STRING
-            )
-        )
-
-        # Add GSI for available slots lookups
-        therapist_availability_table.add_global_secondary_index(
-            index_name="available-slots-index",
-            partition_key=dynamodb.Attribute(
-                name="therapistId",
-                type=dynamodb.AttributeType.STRING
-            ),
-            sort_key=dynamodb.Attribute(
-                name="isRecurring",
-                type=dynamodb.AttributeType.STRING
-            )
-        )
-
-        # Create Appointments Table
-        appointments_table = dynamodb.Table(
-            self, "AppointmentsTable",
-            table_name="AppointmentsTable",
-            partition_key=dynamodb.Attribute(
-                name="appointmentId",
-                type=dynamodb.AttributeType.STRING
-            ),
-            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
-            removal_policy=RemovalPolicy.DESTROY,
-            point_in_time_recovery=True
-        )
-
-        # Create Chat Sessions Table
+        # Create Chat Sessions Table (for chatbot functionality)
         chat_sessions_table = dynamodb.Table(
             self, "ChatSessionsTable",
             table_name="ChatSessionsTable",
@@ -252,7 +91,7 @@ class TelehealthBackendStack(Stack):
             point_in_time_recovery=True
         )
 
-        # Create WebSocket Connections Table
+        # Create WebSocket Connections Table (for WebSocket functionality)
         websocket_connections_table = dynamodb.Table(
             self, "WebSocketConnectionsTable",
             table_name="WebSocketConnectionsTable",
@@ -263,45 +102,6 @@ class TelehealthBackendStack(Stack):
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
             removal_policy=RemovalPolicy.DESTROY,
             point_in_time_recovery=True
-        )
-
-        # Add GSI for client-based lookups
-        appointments_table.add_global_secondary_index(
-            index_name="client-index",
-            partition_key=dynamodb.Attribute(
-                name="clientId",
-                type=dynamodb.AttributeType.STRING
-            ),
-            sort_key=dynamodb.Attribute(
-                name="scheduleDate",
-                type=dynamodb.AttributeType.STRING
-            )
-        )
-
-        # Add GSI for therapist-based lookups
-        appointments_table.add_global_secondary_index(
-            index_name="therapist-index",
-            partition_key=dynamodb.Attribute(
-                name="therapistId",
-                type=dynamodb.AttributeType.STRING
-            ),
-            sort_key=dynamodb.Attribute(
-                name="scheduleDate",
-                type=dynamodb.AttributeType.STRING
-            )
-        )
-
-        # Add GSI for status-based lookups
-        appointments_table.add_global_secondary_index(
-            index_name="status-index",
-            partition_key=dynamodb.Attribute(
-                name="appointmentStatus",
-                type=dynamodb.AttributeType.STRING
-            ),
-            sort_key=dynamodb.Attribute(
-                name="createdAt",
-                type=dynamodb.AttributeType.STRING
-            )
         )
 
         # Create CloudWatch Log Groups for each Lambda function
@@ -356,15 +156,129 @@ class TelehealthBackendStack(Stack):
             resources=["*"]
         ))
 
-        clients_table.grant_read_write_data(lambda_role)
-        therapists_table.grant_read_write_data(lambda_role)
-        appointments_table.grant_read_write_data(lambda_role)
-        
-        # Grant access to normalized therapist tables
-        therapist_basic_info_table.grant_read_write_data(lambda_role)
-        therapist_profile_table.grant_read_write_data(lambda_role)
-        consultation_services_table.grant_read_write_data(lambda_role)
-        therapist_availability_table.grant_read_write_data(lambda_role)
+        # Grant RDS database connection permissions
+        lambda_role.add_to_policy(iam.PolicyStatement(
+            effect=iam.Effect.ALLOW,
+            actions=[
+                "rds-db:connect"
+            ],
+            resources=[
+                f"arn:aws:rds-db:{self.region}:{self.account}:dbuser:*/*"
+            ]
+        ))
+
+        # Grant Secrets Manager permissions for database credentials
+        lambda_role.add_to_policy(iam.PolicyStatement(
+            effect=iam.Effect.ALLOW,
+            actions=[
+                "secretsmanager:GetSecretValue",
+                "secretsmanager:DescribeSecret"
+            ],
+            resources=[db_credentials.secret_arn]
+        ))
+
+        # Grant VPC networking permissions for Lambda ENI management
+        lambda_role.add_to_policy(iam.PolicyStatement(
+            effect=iam.Effect.ALLOW,
+            actions=[
+                "ec2:CreateNetworkInterface",
+                "ec2:DescribeNetworkInterfaces",
+                "ec2:DeleteNetworkInterface",
+                "ec2:AssignPrivateIpAddresses",
+                "ec2:UnassignPrivateIpAddresses"
+            ],
+            resources=["*"]
+        ))
+
+        # Grant access to chatbot DynamoDB tables
+        chat_sessions_table.grant_read_write_data(lambda_role)
+        websocket_connections_table.grant_read_write_data(lambda_role)
+
+        # ========================================
+        # RDS PostgreSQL Database Infrastructure
+        # ========================================
+
+        # Create database credentials in Secrets Manager
+        db_credentials = secretsmanager.Secret(
+            self, "DBCredentials",
+            secret_name="telehealth/rds/credentials",
+            description="Database credentials for Telehealth RDS PostgreSQL",
+            generate_secret_string=secretsmanager.SecretStringGenerator(
+                secret_string_template='{"username": "postgres"}',
+                generate_string_key="password",
+                exclude_punctuation=True,
+                password_length=32
+            )
+        )
+
+        # Create RDS parameter group for performance tuning
+        rds_parameter_group = rds.ParameterGroup(
+            self, "RDSParameterGroup",
+            engine=rds.DatabaseInstanceEngine.postgres(
+                version=rds.PostgresEngineVersion.VER_15_4
+            ),
+            description="Parameter group for Telehealth RDS with query logging",
+            parameters={
+                "shared_preload_libraries": "pg_stat_statements",
+                "log_statement": "all",
+                "log_min_duration_statement": "1000",  # Log queries > 1 second
+                "log_connections": "1",
+                "log_disconnections": "1"
+            }
+        )
+
+        # Create RDS PostgreSQL instance
+        rds_instance = rds.DatabaseInstance(
+            self, "TelehealthRDS",
+            engine=rds.DatabaseInstanceEngine.postgres(
+                version=rds.PostgresEngineVersion.VER_15_4
+            ),
+            instance_type=ec2.InstanceType.of(
+                ec2.InstanceClass.BURSTABLE3,
+                ec2.InstanceSize.MEDIUM  # db.t3.medium
+            ),
+            vpc=vpc,
+            vpc_subnets=ec2.SubnetSelection(
+                subnet_type=ec2.SubnetType.PRIVATE_ISOLATED
+            ),
+            security_groups=[rds_security_group],
+            credentials=rds.Credentials.from_secret(db_credentials),
+            database_name="bedrockhealth",
+            allocated_storage=20,  # 20 GB initial storage
+            max_allocated_storage=100,  # Enable storage autoscaling up to 100 GB
+            storage_encrypted=True,
+            multi_az=True,  # High availability with Multi-AZ deployment
+            backup_retention=Duration.days(7),  # 7-day backup retention
+            deletion_protection=True,  # Prevent accidental deletion
+            removal_policy=RemovalPolicy.SNAPSHOT,  # Create snapshot on stack deletion
+            cloudwatch_logs_exports=["postgresql"],  # Enable CloudWatch logs
+            parameter_group=rds_parameter_group,
+            publicly_accessible=False  # Not accessible from internet
+        )
+
+        # Create RDS Proxy for efficient Lambda connection pooling
+        rds_proxy = rds.DatabaseProxy(
+            self, "TelehealthRDSProxy",
+            proxy_target=rds.ProxyTarget.from_instance(rds_instance),
+            secrets=[db_credentials],
+            vpc=vpc,
+            vpc_subnets=ec2.SubnetSelection(
+                subnet_type=ec2.SubnetType.PRIVATE_ISOLATED
+            ),
+            security_groups=[rds_security_group],
+            db_proxy_name="telehealth-rds-proxy",
+            require_tls=True,  # Enforce TLS for secure connections
+            idle_client_timeout=Duration.minutes(30),  # 30 minute idle timeout
+            max_connections_percent=90,  # Use up to 90% of max connections
+            max_idle_connections_percent=50  # Keep up to 50% idle connections
+        )
+
+        # Grant Lambda role access to RDS Proxy
+        rds_proxy.grant_connect(lambda_role, "postgres")
+
+        # ========================================
+        # CloudWatch Log Groups
+        # ========================================
 
         # Create Therapist Basic Info Log Group
         # Using consolidated entity naming: therapist-basic-info
@@ -409,8 +323,17 @@ class TelehealthBackendStack(Stack):
             role=lambda_role,
             timeout=Duration.seconds(30),
             log_group=clients_log_group,
+            vpc=vpc,
+            vpc_subnets=ec2.SubnetSelection(
+                subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS
+            ),
+            security_groups=[lambda_security_group],
             environment={
-                "CLIENTS_TABLE": clients_table.table_name,
+                # RDS configuration
+                "DATABASE_URL": f"postgresql://postgres:{{{{resolve:secretsmanager:{db_credentials.secret_arn}:SecretString:password}}}}@{rds_proxy.endpoint}:5432/bedrockhealth",
+                "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
+                "DB_SECRET_ARN": db_credentials.secret_arn,
+                # Configuration
                 "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
                 "REGION": self.region,
                 "NODE_ENV": "production",
@@ -430,11 +353,17 @@ class TelehealthBackendStack(Stack):
             timeout=Duration.seconds(30),
             memory_size=512,
             log_group=therapist_basic_info_log_group,
+            vpc=vpc,
+            vpc_subnets=ec2.SubnetSelection(
+                subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS
+            ),
+            security_groups=[lambda_security_group],
             environment={
-                "THERAPIST_BASIC_INFO_TABLE": therapist_basic_info_table.table_name,
-                "THERAPIST_PROFILE_TABLE": therapist_profile_table.table_name,
-                "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
-                "THERAPIST_AVAILABILITY_TABLE": therapist_availability_table.table_name,
+                # RDS configuration
+                "DATABASE_URL": f"postgresql://postgres:{{{{resolve:secretsmanager:{db_credentials.secret_arn}:SecretString:password}}}}@{rds_proxy.endpoint}:5432/bedrockhealth",
+                "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
+                "DB_SECRET_ARN": db_credentials.secret_arn,
+                # Configuration
                 "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
                 "REGION": self.region,
                 "NODE_ENV": "production",
@@ -453,11 +382,17 @@ class TelehealthBackendStack(Stack):
             timeout=Duration.seconds(30),
             memory_size=512,
             log_group=therapist_profile_log_group,
+            vpc=vpc,
+            vpc_subnets=ec2.SubnetSelection(
+                subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS
+            ),
+            security_groups=[lambda_security_group],
             environment={
-                "THERAPIST_BASIC_INFO_TABLE": therapist_basic_info_table.table_name,
-                "THERAPIST_PROFILE_TABLE": therapist_profile_table.table_name,
-                "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
-                "THERAPIST_AVAILABILITY_TABLE": therapist_availability_table.table_name,
+                # RDS configuration
+                "DATABASE_URL": f"postgresql://postgres:{{{{resolve:secretsmanager:{db_credentials.secret_arn}:SecretString:password}}}}@{rds_proxy.endpoint}:5432/bedrockhealth",
+                "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
+                "DB_SECRET_ARN": db_credentials.secret_arn,
+                # Configuration
                 "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
                 "REGION": self.region,
                 "NODE_ENV": "production",
@@ -476,11 +411,17 @@ class TelehealthBackendStack(Stack):
             timeout=Duration.seconds(30),
             memory_size=512,
             log_group=consultation_services_log_group,
+            vpc=vpc,
+            vpc_subnets=ec2.SubnetSelection(
+                subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS
+            ),
+            security_groups=[lambda_security_group],
             environment={
-                "THERAPIST_BASIC_INFO_TABLE": therapist_basic_info_table.table_name,
-                "THERAPIST_PROFILE_TABLE": therapist_profile_table.table_name,
-                "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
-                "THERAPIST_AVAILABILITY_TABLE": therapist_availability_table.table_name,
+                # RDS configuration
+                "DATABASE_URL": f"postgresql://postgres:{{{{resolve:secretsmanager:{db_credentials.secret_arn}:SecretString:password}}}}@{rds_proxy.endpoint}:5432/bedrockhealth",
+                "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
+                "DB_SECRET_ARN": db_credentials.secret_arn,
+                # Configuration
                 "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
                 "REGION": self.region,
                 "NODE_ENV": "production",
@@ -499,12 +440,17 @@ class TelehealthBackendStack(Stack):
             timeout=Duration.seconds(30),
             memory_size=512,
             log_group=therapist_availability_log_group,
+            vpc=vpc,
+            vpc_subnets=ec2.SubnetSelection(
+                subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS
+            ),
+            security_groups=[lambda_security_group],
             environment={
-                "THERAPIST_BASIC_INFO_TABLE": therapist_basic_info_table.table_name,
-                "THERAPIST_PROFILE_TABLE": therapist_profile_table.table_name,
-                "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
-                "THERAPIST_AVAILABILITY_TABLE": therapist_availability_table.table_name,
-                "APPOINTMENTS_TABLE": appointments_table.table_name,
+                # RDS configuration
+                "DATABASE_URL": f"postgresql://postgres:{{{{resolve:secretsmanager:{db_credentials.secret_arn}:SecretString:password}}}}@{rds_proxy.endpoint}:5432/bedrockhealth",
+                "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
+                "DB_SECRET_ARN": db_credentials.secret_arn,
+                # Configuration
                 "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
                 "REGION": self.region,
                 "NODE_ENV": "production",
@@ -532,11 +478,17 @@ class TelehealthBackendStack(Stack):
             timeout=Duration.seconds(30),
             memory_size=1024,  # Higher memory for aggregation operations
             log_group=therapist_aggregation_log_group,
+            vpc=vpc,
+            vpc_subnets=ec2.SubnetSelection(
+                subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS
+            ),
+            security_groups=[lambda_security_group],
             environment={
-                "THERAPIST_BASIC_INFO_TABLE": therapist_basic_info_table.table_name,
-                "THERAPIST_PROFILE_TABLE": therapist_profile_table.table_name,
-                "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
-                "THERAPIST_AVAILABILITY_TABLE": therapist_availability_table.table_name,
+                # RDS configuration
+                "DATABASE_URL": f"postgresql://postgres:{{{{resolve:secretsmanager:{db_credentials.secret_arn}:SecretString:password}}}}@{rds_proxy.endpoint}:5432/bedrockhealth",
+                "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
+                "DB_SECRET_ARN": db_credentials.secret_arn,
+                # Configuration
                 "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
                 "REGION": self.region,
                 "NODE_ENV": "production",
@@ -556,8 +508,17 @@ class TelehealthBackendStack(Stack):
             role=lambda_role,
             timeout=Duration.seconds(30),
             log_group=appointments_log_group,
+            vpc=vpc,
+            vpc_subnets=ec2.SubnetSelection(
+                subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS
+            ),
+            security_groups=[lambda_security_group],
             environment={
-                "APPOINTMENTS_TABLE": appointments_table.table_name,
+                # RDS configuration
+                "DATABASE_URL": f"postgresql://postgres:{{{{resolve:secretsmanager:{db_credentials.secret_arn}:SecretString:password}}}}@{rds_proxy.endpoint}:5432/bedrockhealth",
+                "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
+                "DB_SECRET_ARN": db_credentials.secret_arn,
+                # Configuration
                 "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
                 "REGION": self.region,
                 "NODE_ENV": "production",
@@ -737,7 +698,57 @@ class TelehealthBackendStack(Stack):
             auto_deploy=True
         )
 
-        # Create CloudWatch Alarms for Lambda Functions
+        # ========================================
+        # CloudWatch Alarms for RDS
+        # ========================================
+
+        # RDS CPU Utilization Alarm
+        cloudwatch.Alarm(
+            self, "RDSCPUAlarm",
+            alarm_name="TelehealthRDS-HighCPU",
+            alarm_description="Alarm for RDS high CPU utilization",
+            metric=rds_instance.metric_cpu_utilization(
+                period=Duration.minutes(5),
+                statistic="Average"
+            ),
+            threshold=80,  # 80% CPU utilization
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        # RDS Database Connections Alarm
+        cloudwatch.Alarm(
+            self, "RDSConnectionsAlarm",
+            alarm_name="TelehealthRDS-HighConnections",
+            alarm_description="Alarm for RDS high database connections",
+            metric=rds_instance.metric_database_connections(
+                period=Duration.minutes(5),
+                statistic="Average"
+            ),
+            threshold=80,  # 80 connections
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        # RDS Free Storage Space Alarm
+        cloudwatch.Alarm(
+            self, "RDSStorageAlarm",
+            alarm_name="TelehealthRDS-LowStorage",
+            alarm_description="Alarm for RDS low free storage space",
+            metric=rds_instance.metric_free_storage_space(
+                period=Duration.minutes(5),
+                statistic="Average"
+            ),
+            threshold=5 * 1024 * 1024 * 1024,  # 5 GB
+            comparison_operator=cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
+            evaluation_periods=1,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        # ========================================
+        # CloudWatch Alarms for Lambda Functions
+        # ========================================
+
         # Therapist Basic Info Lambda Alarms
         cloudwatch.Alarm(
             self, "TherapistBasicInfoLambdaErrorAlarm",
@@ -1170,23 +1181,25 @@ class TelehealthBackendStack(Stack):
         # Outputs
         CfnOutput(self, "ApiUrl", value=http_api.url)
         CfnOutput(self, "WebSocketApiUrl", value=websocket_api.api_endpoint)
-        CfnOutput(self, "ClientsTableName", value=clients_table.table_name)
-        CfnOutput(self, "ClientsLambdaArn", value=clients_lambda.function_arn)
-        CfnOutput(self, "TherapistsTableName", value=therapists_table.table_name)
-        CfnOutput(self, "AppointmentsTableName", value=appointments_table.table_name)
-        CfnOutput(self, "AppointmentsLambdaArn", value=appointments_lambda.function_arn)
-        CfnOutput(self, "ChatSessionsTableName", value=chat_sessions_table.table_name)
-        CfnOutput(self, "ChatbotLambdaArn", value=chatbot_lambda.function_arn)
-        CfnOutput(self, "WebSocketConnectionsTableName", value=websocket_connections_table.table_name)
-        CfnOutput(self, "WebSocketChatbotLambdaArn", value=websocket_chatbot_lambda.function_arn)
         
-        # Outputs for consolidated therapist tables
-        CfnOutput(self, "TherapistBasicInfoTableName", value=therapist_basic_info_table.table_name)
-        CfnOutput(self, "TherapistProfileTableName", value=therapist_profile_table.table_name)
-        CfnOutput(self, "ConsultationServicesTableName", value=consultation_services_table.table_name)
-        CfnOutput(self, "TherapistAvailabilityTableName", value=therapist_availability_table.table_name)
+        # RDS Outputs
+        CfnOutput(self, "RDSInstanceEndpoint", value=rds_instance.db_instance_endpoint_address)
+        CfnOutput(self, "RDSProxyEndpoint", value=rds_proxy.endpoint)
+        CfnOutput(self, "DBSecretArn", value=db_credentials.secret_arn)
+        CfnOutput(self, "VPCId", value=vpc.vpc_id)
+        CfnOutput(self, "DatabaseName", value="bedrockhealth")
+        
+        # Lambda Outputs
+        CfnOutput(self, "ClientsLambdaArn", value=clients_lambda.function_arn)
         CfnOutput(self, "TherapistBasicInfoLambdaArn", value=therapist_basic_info_lambda.function_arn)
         CfnOutput(self, "TherapistProfileLambdaArn", value=therapist_profile_lambda.function_arn)
         CfnOutput(self, "ConsultationServicesLambdaArn", value=consultation_services_lambda.function_arn)
-        CfnOutput(self, "TherapistAvailabilityLambdaArn", value=therapist_availability_lambda.function_arn)
+        CfnOutput(self, "TherapistAvailabilityLambdaArn", value=therapist_aggregation_lambda.function_arn)
         CfnOutput(self, "TherapistAggregationLambdaArn", value=therapist_aggregation_lambda.function_arn)
+        CfnOutput(self, "AppointmentsLambdaArn", value=appointments_lambda.function_arn)
+        CfnOutput(self, "ChatbotLambdaArn", value=chatbot_lambda.function_arn)
+        CfnOutput(self, "WebSocketChatbotLambdaArn", value=websocket_chatbot_lambda.function_arn)
+        
+        # Chatbot DynamoDB Tables (still using DynamoDB)
+        CfnOutput(self, "ChatSessionsTableName", value=chat_sessions_table.table_name)
+        CfnOutput(self, "WebSocketConnectionsTableName", value=websocket_connections_table.table_name)

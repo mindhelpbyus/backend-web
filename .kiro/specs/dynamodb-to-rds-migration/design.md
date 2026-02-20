@@ -130,9 +130,301 @@ graph LR
 4. **Maintain existing error handling** and response formats
 5. **Keep same environment variables** and configuration patterns
 
+## CDK Infrastructure Components
+
+### 1. VPC and Networking Configuration
+
+The RDS database requires a VPC with proper subnet configuration for security and isolation:
+
+```python
+from aws_cdk import (
+    aws_ec2 as ec2,
+    aws_rds as rds,
+    aws_secretsmanager as secretsmanager,
+)
+
+# Create VPC for RDS
+vpc = ec2.Vpc(
+    self, "TelehealthVPC",
+    max_azs=2,  # Multi-AZ for high availability
+    nat_gateways=1,
+    subnet_configuration=[
+        ec2.SubnetConfiguration(
+            name="Public",
+            subnet_type=ec2.SubnetType.PUBLIC,
+            cidr_mask=24
+        ),
+        ec2.SubnetConfiguration(
+            name="Private",
+            subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS,
+            cidr_mask=24
+        ),
+        ec2.SubnetConfiguration(
+            name="Isolated",
+            subnet_type=ec2.SubnetType.PRIVATE_ISOLATED,
+            cidr_mask=24
+        )
+    ]
+)
+
+# Security group for RDS
+rds_security_group = ec2.SecurityGroup(
+    self, "RDSSecurityGroup",
+    vpc=vpc,
+    description="Security group for RDS PostgreSQL",
+    allow_all_outbound=True
+)
+
+# Security group for Lambda functions
+lambda_security_group = ec2.SecurityGroup(
+    self, "LambdaSecurityGroup",
+    vpc=vpc,
+    description="Security group for Lambda functions accessing RDS",
+    allow_all_outbound=True
+)
+
+# Allow Lambda to connect to RDS on PostgreSQL port
+rds_security_group.add_ingress_rule(
+    peer=lambda_security_group,
+    connection=ec2.Port.tcp(5432),
+    description="Allow Lambda functions to connect to RDS"
+)
+```
+
+### 2. RDS PostgreSQL Database
+
+```python
+# Create database credentials in Secrets Manager
+db_credentials = secretsmanager.Secret(
+    self, "DBCredentials",
+    secret_name="telehealth/rds/credentials",
+    generate_secret_string=secretsmanager.SecretStringGenerator(
+        secret_string_template='{"username": "postgres"}',
+        generate_string_key="password",
+        exclude_punctuation=True,
+        password_length=32
+    )
+)
+
+# Create RDS PostgreSQL instance
+rds_instance = rds.DatabaseInstance(
+    self, "TelehealthRDS",
+    engine=rds.DatabaseInstanceEngine.postgres(
+        version=rds.PostgresEngineVersion.VER_15_4
+    ),
+    instance_type=ec2.InstanceType.of(
+        ec2.InstanceClass.BURSTABLE3,
+        ec2.InstanceSize.MEDIUM  # db.t3.medium
+    ),
+    vpc=vpc,
+    vpc_subnets=ec2.SubnetSelection(
+        subnet_type=ec2.SubnetType.PRIVATE_ISOLATED
+    ),
+    security_groups=[rds_security_group],
+    credentials=rds.Credentials.from_secret(db_credentials),
+    database_name="bedrockhealth",
+    allocated_storage=20,
+    max_allocated_storage=100,  # Enable storage autoscaling
+    storage_encrypted=True,
+    multi_az=True,  # High availability
+    backup_retention=Duration.days(7),
+    deletion_protection=True,  # Prevent accidental deletion
+    removal_policy=RemovalPolicy.SNAPSHOT,  # Create snapshot on deletion
+    cloudwatch_logs_exports=["postgresql"],  # Enable CloudWatch logs
+    parameter_group=rds.ParameterGroup(
+        self, "RDSParameterGroup",
+        engine=rds.DatabaseInstanceEngine.postgres(
+            version=rds.PostgresEngineVersion.VER_15_4
+        ),
+        parameters={
+            "shared_preload_libraries": "pg_stat_statements",
+            "log_statement": "all",
+            "log_min_duration_statement": "1000",  # Log queries > 1s
+        }
+    )
+)
+```
+
+### 3. RDS Proxy for Lambda Connection Pooling
+
+```python
+# Create RDS Proxy for efficient Lambda connection pooling
+rds_proxy = rds.DatabaseProxy(
+    self, "TelehealthRDSProxy",
+    proxy_target=rds.ProxyTarget.from_instance(rds_instance),
+    secrets=[db_credentials],
+    vpc=vpc,
+    vpc_subnets=ec2.SubnetSelection(
+        subnet_type=ec2.SubnetType.PRIVATE_ISOLATED
+    ),
+    security_groups=[rds_security_group],
+    db_proxy_name="telehealth-rds-proxy",
+    require_tls=True,
+    idle_client_timeout=Duration.minutes(30),
+    max_connections_percent=90,
+    max_idle_connections_percent=50
+)
+
+# Grant Lambda role access to RDS Proxy
+rds_proxy.grant_connect(lambda_role, "postgres")
+```
+
+### 4. Lambda Environment Variables Update
+
+All Lambda functions need updated environment variables to support both DynamoDB and RDS:
+
+```python
+# Common environment variables for all Lambdas
+common_env = {
+    # Existing DynamoDB tables (keep during migration)
+    "CLIENTS_TABLE": clients_table.table_name,
+    "THERAPISTS_TABLE": therapists_table.table_name,
+    "APPOINTMENTS_TABLE": appointments_table.table_name,
+    "THERAPIST_BASIC_INFO_TABLE": therapist_basic_info_table.table_name,
+    "THERAPIST_PROFILE_TABLE": therapist_profile_table.table_name,
+    "CONSULTATION_SERVICES_TABLE": consultation_services_table.table_name,
+    "THERAPIST_AVAILABILITY_TABLE": therapist_availability_table.table_name,
+    
+    # New RDS configuration
+    "DATABASE_URL": f"postgresql://postgres:{{resolve:secretsmanager:{db_credentials.secret_arn}:SecretString:password}}@{rds_proxy.endpoint}:5432/bedrockhealth",
+    "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
+    "DB_SECRET_ARN": db_credentials.secret_arn,
+    
+    # Feature flags for API-wise migration
+    "USERS_RDS": "false",
+    "THERAPIST_PROFILES_RDS": "false",
+    "CLIENT_PROFILES_RDS": "false",
+    "APPOINTMENTS_RDS": "false",
+    "CLINICAL_NOTES_RDS": "false",
+    "ORGANIZATIONS_RDS": "false",
+    
+    # Existing configuration
+    "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
+    "REGION": self.region,
+    "NODE_ENV": "production",
+    "LOG_LEVEL": "INFO"
+}
+
+# Update Lambda functions with VPC configuration and new environment variables
+therapist_basic_info_lambda = _lambda.Function(
+    self, "TherapistBasicInfoLambda",
+    runtime=_lambda.Runtime.NODEJS_18_X,
+    handler="dist/handler.handler",
+    code=_lambda.Code.from_asset("../src/lambdas/therapist-basic-info"),
+    role=lambda_role,
+    timeout=Duration.seconds(30),
+    memory_size=512,
+    log_group=therapist_basic_info_log_group,
+    vpc=vpc,  # Add VPC configuration
+    vpc_subnets=ec2.SubnetSelection(
+        subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS
+    ),
+    security_groups=[lambda_security_group],  # Add security group
+    environment={
+        **common_env,
+        "SERVICE_NAME": "therapist-basic-info"
+    }
+)
+```
+
+### 5. IAM Permissions for RDS Access
+
+```python
+# Grant Lambda role permissions for RDS and Secrets Manager
+lambda_role.add_to_policy(iam.PolicyStatement(
+    effect=iam.Effect.ALLOW,
+    actions=[
+        "rds-db:connect"
+    ],
+    resources=[
+        f"arn:aws:rds-db:{self.region}:{self.account}:dbuser:*/*"
+    ]
+))
+
+lambda_role.add_to_policy(iam.PolicyStatement(
+    effect=iam.Effect.ALLOW,
+    actions=[
+        "secretsmanager:GetSecretValue",
+        "secretsmanager:DescribeSecret"
+    ],
+    resources=[db_credentials.secret_arn]
+))
+
+# Grant access to VPC networking
+lambda_role.add_to_policy(iam.PolicyStatement(
+    effect=iam.Effect.ALLOW,
+    actions=[
+        "ec2:CreateNetworkInterface",
+        "ec2:DescribeNetworkInterfaces",
+        "ec2:DeleteNetworkInterface",
+        "ec2:AssignPrivateIpAddresses",
+        "ec2:UnassignPrivateIpAddresses"
+    ],
+    resources=["*"]
+))
+```
+
+### 6. CloudWatch Monitoring for RDS
+
+```python
+# RDS CPU Utilization Alarm
+cloudwatch.Alarm(
+    self, "RDSCPUAlarm",
+    alarm_name="TelehealthRDS-HighCPU",
+    alarm_description="Alarm for RDS high CPU utilization",
+    metric=rds_instance.metric_cpu_utilization(
+        period=Duration.minutes(5),
+        statistic="Average"
+    ),
+    threshold=80,
+    evaluation_periods=2,
+    treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+)
+
+# RDS Database Connections Alarm
+cloudwatch.Alarm(
+    self, "RDSConnectionsAlarm",
+    alarm_name="TelehealthRDS-HighConnections",
+    alarm_description="Alarm for RDS high database connections",
+    metric=rds_instance.metric_database_connections(
+        period=Duration.minutes(5),
+        statistic="Average"
+    ),
+    threshold=80,
+    evaluation_periods=2,
+    treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+)
+
+# RDS Free Storage Space Alarm
+cloudwatch.Alarm(
+    self, "RDSStorageAlarm",
+    alarm_name="TelehealthRDS-LowStorage",
+    alarm_description="Alarm for RDS low free storage space",
+    metric=rds_instance.metric_free_storage_space(
+        period=Duration.minutes(5),
+        statistic="Average"
+    ),
+    threshold=5 * 1024 * 1024 * 1024,  # 5 GB
+    comparison_operator=cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
+    evaluation_periods=1,
+    treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+)
+```
+
+### 7. CDK Outputs for RDS
+
+```python
+# Add outputs for RDS resources
+CfnOutput(self, "RDSInstanceEndpoint", value=rds_instance.db_instance_endpoint_address)
+CfnOutput(self, "RDSProxyEndpoint", value=rds_proxy.endpoint)
+CfnOutput(self, "DBSecretArn", value=db_credentials.secret_arn)
+CfnOutput(self, "VPCId", value=vpc.vpc_id)
+CfnOutput(self, "DatabaseName", value="bedrockhealth")
+```
+
 ## Components and Interfaces
 
-### 1. Prisma Schema Configuration (bedrockhealth)
+### 8. Prisma Schema Configuration (bedrockhealth)
 
 The Prisma schema is defined in `prisma/schema.prisma` and maps to the comprehensive bedrockhealth PostgreSQL database with the following models:
 

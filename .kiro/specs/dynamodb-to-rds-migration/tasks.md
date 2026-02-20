@@ -244,6 +244,104 @@ This implementation plan converts the existing DynamoDB-based telehealth backend
 - [x] 15. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
+- [x] 16. Update CDK infrastructure for RDS deployment
+  - [x] 16.1 Add VPC and networking configuration to CDK stack
+    - Create VPC with public, private, and isolated subnets
+    - Configure NAT gateway for private subnet internet access
+    - Create security groups for RDS and Lambda
+    - Configure security group rules for Lambda-to-RDS connectivity
+    - _Requirements: 2.2, 10.2_
+
+  - [x] 16.2 Add RDS PostgreSQL instance to CDK stack
+    - Create Secrets Manager secret for database credentials
+    - Configure RDS PostgreSQL 15.4 instance with db.t3.medium
+    - Enable Multi-AZ deployment for high availability
+    - Configure automated backups with 7-day retention
+    - Enable storage encryption and autoscaling (20GB-100GB)
+    - Configure CloudWatch logs export for PostgreSQL
+    - Set up parameter group for query logging and performance
+    - _Requirements: 2.1, 10.1_
+
+  - [x] 16.3 Add RDS Proxy for Lambda connection pooling
+    - Create RDS Proxy connected to RDS instance
+    - Configure connection pooling parameters (90% max, 50% idle)
+    - Enable TLS requirement for secure connections
+    - Set idle client timeout to 30 minutes
+    - Grant Lambda role RDS Proxy connect permissions
+    - _Requirements: 2.5, 10.3_
+
+  - [x] 16.4 Update Lambda functions with VPC and RDS configuration
+    - Add VPC configuration to all Lambda functions
+    - Add Lambda security group to all functions
+    - Update environment variables with DATABASE_URL
+    - Add RDS Proxy endpoint to environment variables
+    - Add DB secret ARN to environment variables
+    - Add feature flags for API-wise migration control
+    - Keep existing DynamoDB table environment variables
+    - _Requirements: 10.5_
+
+  - [x] 16.5 Add IAM permissions for RDS and Secrets Manager
+    - Grant Lambda role rds-db:connect permission
+    - Grant Lambda role Secrets Manager read permissions
+    - Grant Lambda role VPC networking permissions (ENI management)
+    - _Requirements: 7.3, 10.3_
+
+  - [x] 16.6 Add CloudWatch monitoring and alarms for RDS
+    - Create CPU utilization alarm (threshold: 80%)
+    - Create database connections alarm (threshold: 80)
+    - Create free storage space alarm (threshold: 5GB)
+    - Configure alarm actions and notifications
+    - _Requirements: 5.1, 10.4_
+
+  - [x] 16.7 Add CDK outputs for RDS resources
+    - Output RDS instance endpoint
+    - Output RDS Proxy endpoint
+    - Output database secret ARN
+    - Output VPC ID
+    - Output database name
+    - _Requirements: 10.1_
+
+- [-] 17. Deploy CDK stack to AWS
+  - [ ] 17.1 Install CDK dependencies and bootstrap environment
+    - Install AWS CDK CLI if not already installed
+    - Bootstrap CDK environment for target AWS account/region
+    - Verify AWS credentials and permissions
+    - _Requirements: 10.1_
+
+  - [ ] 17.2 Synthesize and review CDK stack
+    - Run `cdk synth` to generate CloudFormation template
+    - Review generated template for correctness
+    - Verify all resources are properly configured
+    - Check for any security or cost concerns
+    - _Requirements: 10.1_
+
+  - [ ] 17.3 Deploy CDK stack to AWS
+    - Run `cdk deploy` to deploy infrastructure
+    - Monitor deployment progress and handle any errors
+    - Verify all resources are created successfully
+    - Capture stack outputs (RDS endpoint, proxy endpoint, etc.)
+    - _Requirements: 2.1, 2.2, 2.5, 10.1, 10.2, 10.3_
+
+  - [ ] 17.4 Run Prisma migrations against deployed RDS
+    - Set DATABASE_URL to deployed RDS Proxy endpoint
+    - Run `npx prisma migrate deploy` to apply schema
+    - Verify all tables and indexes are created
+    - Test database connectivity from local environment
+    - _Requirements: 1.2, 3.1_
+
+  - [ ] 17.5 Verify Lambda functions can connect to RDS
+    - Test Lambda function invocation with RDS connectivity
+    - Verify DATABASE_URL is correctly resolved from Secrets Manager
+    - Check CloudWatch logs for successful database connections
+    - Test feature flag functionality (DynamoDB vs RDS routing)
+    - _Requirements: 4.3, 9.2_
+
+- [ ] 18. Final deployment checkpoint
+  - Ensure all infrastructure is deployed and functional
+  - Verify API endpoints are working with DynamoDB (feature flags off)
+  - Document RDS endpoints and connection details
+  - Ask the user if questions arise or if ready to begin API migration
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for faster MVP
