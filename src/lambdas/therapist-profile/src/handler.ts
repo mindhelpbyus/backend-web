@@ -2,20 +2,20 @@ import { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from "aws-lambda";
 import { createErrorHandler, withCorsHeaders } from "../../../shared/error-handling";
 import { createLogger, PerformanceMonitor } from "../../../shared/logger";
 import { v4 as uuidv4 } from "uuid";
-import { 
+import {
   TherapistProfile,
   TherapistUpdateRequest
 } from "../../../shared/types";
-import { 
-  DoctorProfile, 
-  DoctorProfileCreateRequest, 
+import {
+  DoctorProfile,
+  DoctorProfileCreateRequest,
   DoctorProfileUpdateRequest,
   Review,
   ReviewCreateRequest,
   ReviewUpdateRequest
 } from "./types";
-import { 
-  validateCreateRequest, 
+import {
+  validateCreateRequest,
   validateUpdateRequest,
   validateReviewCreateRequest,
   validateReviewUpdateRequest,
@@ -37,15 +37,15 @@ function toSnakeCase(obj: any): any {
   if (obj === null || obj === undefined) {
     return obj;
   }
-  
+
   if (Array.isArray(obj)) {
     return obj.map(item => toSnakeCase(item));
   }
-  
+
   if (typeof obj !== 'object' || obj instanceof Date) {
     return obj;
   }
-  
+
   const snakeCaseObj: any = {};
   for (const key in obj) {
     if (obj.hasOwnProperty(key)) {
@@ -65,14 +65,35 @@ function jsonResponse(statusCode: number, body: any): APIGatewayProxyResultV2 {
 }
 
 /**
- * Generates a human-readable "time ago" string
+ * Recompute and store average rating for a therapist
  */
-function generateTimeAgo(): string {
-  const timeOptions = [
-    "2 weeks ago", "1 month ago", "3 weeks ago", "2 months ago", 
-    "1 week ago", "3 days ago", "5 days ago", "1 day ago"
-  ];
-  return timeOptions[Math.floor(Math.random() * timeOptions.length)];
+async function updateTherapistRating(therapistId: number): Promise<void> {
+  const result = await prisma.review.aggregate({
+    where: { therapistId },
+    _avg: { rating: true },
+    _count: { id: true },
+  });
+  const avgRating = result._avg.rating ? Math.round(result._avg.rating * 10) / 10 : null;
+  await prisma.therapistProfile.update({
+    where: { userId: therapistId },
+    data: { rating: avgRating },
+  });
+}
+
+/**
+ * Generates a human-readable "time ago" string from a Date
+ */
+function generateTimeAgo(date: Date): string {
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  if (diffDays === 0) return 'today';
+  if (diffDays === 1) return '1 day ago';
+  if (diffDays < 7) return `${diffDays} days ago`;
+  if (diffDays < 14) return '1 week ago';
+  if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`;
+  if (diffDays < 60) return '1 month ago';
+  return `${Math.floor(diffDays / 30)} months ago`;
 }
 
 const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
@@ -80,7 +101,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
   const path = event.rawPath || event.path || (event.requestContext as any).http?.path || "/";
   const method = event.httpMethod || (event.requestContext as any).http?.method || event.requestContext?.http?.method;
   const requestId = (event.requestContext as any).requestId;
-  
+
   const logContext = {
     requestId,
     path,
@@ -109,13 +130,13 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       // Get specific therapist profile
       if (method === "GET") {
         const monitor = new PerformanceMonitor(logger, 'get_therapist_profile', therapistContext);
-        
+
         logger.info('Fetching therapist profile', therapistContext);
-        
+
         try {
           // Get therapist profile from Prisma
           const therapistProfile = await therapistProfileService.getProfileByUserId(parseInt(therapistId));
-          
+
           if (!therapistProfile) {
             logger.warn('Therapist profile not found', therapistContext);
             monitor.end(false);
@@ -125,14 +146,31 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             });
             return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
           }
-          
+
+          // Fetch reviews from DB
+          const reviews = await prisma.review.findMany({
+            where: { therapistId: parseInt(therapistId) },
+            orderBy: { createdAt: 'desc' },
+            take: 10,
+          });
+
+          const formattedReviews = reviews.map((r: any) => ({
+            reviewId: r.id.toString(),
+            reviewerName: r.isAnonymous ? 'Anonymous' : r.reviewerName,
+            reviewerImagePath: 'public/images/default_avatar.png',
+            rating: r.rating,
+            comment: r.comment || '',
+            timeAgo: generateTimeAgo(r.createdAt),
+            createdAt: r.createdAt.toISOString(),
+          }));
+
           // Return Prisma entity directly with snake_case conversion
           const therapistProfileData = {
-            userId: therapistId,
             ...therapistProfile,
-            reviews: [],
+            userId: therapistId,
+            reviews: formattedReviews,
           };
-          
+
           monitor.end(true);
           const successResponse = errorHandler.formatSuccessResponse(toSnakeCase(therapistProfileData), requestId);
           return jsonResponse(200, JSON.parse(successResponse.body));
@@ -154,11 +192,11 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       // Create new therapist profile
       if (method === "POST") {
         const monitor = new PerformanceMonitor(logger, 'create_therapist_profile', therapistContext);
-        
+
         const body = event.body ? JSON.parse(event.body) : {};
         const validationData = { ...body, therapistId };
         const validationErrors = validateCreateRequest(validationData);
-        
+
         if (validationErrors.length > 0) {
           logger.logValidationError(validationErrors, therapistContext);
           monitor.end(false);
@@ -168,19 +206,19 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           });
           return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
-        
+
         logger.info('Processing therapist profile creation request', therapistContext);
 
         try {
           // Check if profile already exists
           const existingProfile = await therapistProfileService.getProfileByUserId(parseInt(therapistId));
-          
+
           if (existingProfile) {
             logger.warn('Therapist profile creation attempt for existing profile', therapistContext);
             monitor.end(false);
             const errorResponse = errorHandler.handleDuplicateError(
-              'Therapist Profile', 
-              'therapistId', 
+              'Therapist Profile',
+              'therapistId',
               requestId,
               {
                 operation: 'create_therapist_profile',
@@ -189,7 +227,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             );
             return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
           }
-          
+
           // Create therapist profile in Prisma with native format
           const therapistProfileData: Partial<TherapistProfile> = {
             clinicalSpecialties: body.specialties || [],
@@ -202,25 +240,25 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             acceptingNewClients: true,
             timezone: 'UTC',
           };
-          
+
           const therapistProfile = await therapistProfileService.createProfile({
             userId: parseInt(therapistId),
             ...therapistProfileData
           });
-          
+
           const therapistProfileResponse = {
-            userId: therapistId,
             ...therapistProfile,
+            userId: therapistId,
             reviews: [],
           };
-          
-          logger.logBusinessLogic('therapist_profile_creation', true, { 
+
+          logger.logBusinessLogic('therapist_profile_creation', true, {
             specialties: body.specialties,
             bioLength: body.bio?.length || 0,
             source: 'Prisma'
           }, therapistContext);
           monitor.end(true, { therapistId });
-          
+
           const successResponse = errorHandler.formatSuccessResponse(
             toSnakeCase(therapistProfileResponse),
             requestId,
@@ -245,11 +283,11 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       // Update therapist profile
       if (method === "PUT") {
         const monitor = new PerformanceMonitor(logger, 'update_therapist_profile', therapistContext);
-        
+
         const body = event.body ? JSON.parse(event.body) : {};
         const updateData: DoctorProfileUpdateRequest = body;
         const validationErrors = validateUpdateRequest(updateData);
-        
+
         if (validationErrors.length > 0) {
           logger.logValidationError(validationErrors, therapistContext);
           monitor.end(false);
@@ -259,16 +297,16 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           });
           return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
-        
-        logger.info('Updating therapist profile', { 
-          ...therapistContext, 
-          fieldsToUpdate: Object.keys(body) 
+
+        logger.info('Updating therapist profile', {
+          ...therapistContext,
+          fieldsToUpdate: Object.keys(body)
         });
-        
+
         try {
           // Check if profile exists
           const existingProfile = await therapistProfileService.getProfileByUserId(parseInt(therapistId));
-          
+
           if (!existingProfile) {
             logger.warn('Attempted to update non-existent therapist profile', therapistContext);
             monitor.end(false);
@@ -278,23 +316,23 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             });
             return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
           }
-          
+
           // Build update data in native Prisma format
           const therapistUpdateData: Partial<TherapistProfile> = {};
           if (body.specialties) therapistUpdateData.clinicalSpecialties = body.specialties;
           if (body.bio) therapistUpdateData.bio = body.bio;
-          
+
           const updated = await therapistProfileService.updateProfile(
             parseInt(therapistId),
             therapistUpdateData
           );
-          
-          logger.logBusinessLogic('therapist_profile_update', true, { 
+
+          logger.logBusinessLogic('therapist_profile_update', true, {
             fieldsUpdated: Object.keys(body),
             source: 'Prisma'
           }, therapistContext);
           monitor.end(true);
-          
+
           const successResponse = errorHandler.formatSuccessResponse(
             toSnakeCase({ ...updated, userId: therapistId }),
             requestId,
@@ -324,13 +362,53 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       const reviewId = reviewRouteMatch[2] ? decodeURIComponent(reviewRouteMatch[2]) : null;
       const therapistContext = { ...logContext, therapistId, reviewId };
 
+      // List reviews for therapist
+      if (method === "GET" && !reviewId) {
+        const monitor = new PerformanceMonitor(logger, 'list_reviews', therapistContext);
+
+        logger.info('Fetching reviews for therapist', therapistContext);
+
+        try {
+          const reviews = await prisma.review.findMany({
+            where: { therapistId: parseInt(therapistId) },
+            orderBy: { createdAt: 'desc' },
+          });
+
+          const formattedReviews = reviews.map((r: any) => ({
+            reviewId: r.id.toString(),
+            reviewerName: r.isAnonymous ? 'Anonymous' : r.reviewerName,
+            reviewerImagePath: 'public/images/default_avatar.png',
+            rating: r.rating,
+            comment: r.comment || '',
+            timeAgo: generateTimeAgo(r.createdAt),
+            createdAt: r.createdAt.toISOString(),
+          }));
+
+          monitor.end(true);
+          const successResponse = errorHandler.formatSuccessResponse(
+            { reviews: formattedReviews, total: formattedReviews.length },
+            requestId
+          );
+          return jsonResponse(200, JSON.parse(successResponse.body));
+        } catch (error) {
+          logger.error('Error fetching reviews', { ...therapistContext, error });
+          monitor.end(false);
+          const errorResponse = errorHandler.handleInternalError(
+            requestId,
+            error instanceof Error ? error : new Error(String(error)),
+            { operation: 'list_reviews', ...therapistContext }
+          );
+          return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
+        }
+      }
+
       // Add new review
       if (method === "POST" && !reviewId) {
         const monitor = new PerformanceMonitor(logger, 'add_review', therapistContext);
-        
+
         const body = event.body ? JSON.parse(event.body) : {};
         const validationErrors = validateReviewCreateRequest(body);
-        
+
         if (validationErrors.length > 0) {
           logger.logValidationError(validationErrors, therapistContext);
           monitor.end(false);
@@ -340,13 +418,13 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           });
           return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
-        
+
         logger.info('Adding review to therapist profile', therapistContext);
-        
+
         try {
           // Check if profile exists
           const existingProfile = await therapistProfileService.getProfileByUserId(parseInt(therapistId));
-          
+
           if (!existingProfile) {
             logger.warn('Attempted to add review to non-existent therapist profile', therapistContext);
             monitor.end(false);
@@ -356,31 +434,42 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             });
             return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
           }
-          
-          // For now, reviews are stored in memory (not persisted to Prisma)
-          // This maintains backward compatibility with the existing API
-          const newReviewId = uuidv4();
-          const now = new Date().toISOString();
-          
-          const newReview: Review = {
-            reviewId: newReviewId,
-            reviewerName: body.reviewerName,
-            reviewerImagePath: body.reviewerImagePath,
-            rating: body.rating,
-            comment: body.comment,
-            timeAgo: generateTimeAgo(),
-            createdAt: now
+
+          // Persist review to database
+          const newReview = await prisma.review.create({
+            data: {
+              therapistId: parseInt(therapistId),
+              clientId: body.clientId ? parseInt(body.clientId) : null,
+              appointmentId: body.appointmentId ? parseInt(body.appointmentId) : null,
+              reviewerName: body.reviewerName,
+              rating: parseFloat(body.rating),
+              comment: body.comment || null,
+              isAnonymous: body.isAnonymous || false,
+            },
+          });
+
+          // Update therapist's average rating
+          await updateTherapistRating(parseInt(therapistId));
+
+          const formattedReview = {
+            reviewId: newReview.id.toString(),
+            reviewerName: newReview.isAnonymous ? 'Anonymous' : newReview.reviewerName,
+            reviewerImagePath: body.reviewerImagePath || 'public/images/default_avatar.png',
+            rating: newReview.rating,
+            comment: newReview.comment || '',
+            timeAgo: generateTimeAgo(newReview.createdAt),
+            createdAt: newReview.createdAt.toISOString(),
           };
-          
-          logger.logBusinessLogic('review_addition', true, { 
-            reviewId: newReviewId,
+
+          logger.logBusinessLogic('review_addition', true, {
+            reviewId: newReview.id,
             rating: body.rating,
             source: 'Prisma'
           }, therapistContext);
-          monitor.end(true, { reviewId: newReviewId });
-          
+          monitor.end(true, { reviewId: newReview.id });
+
           const successResponse = errorHandler.formatSuccessResponse(
-            newReview,
+            formattedReview,
             requestId,
             "Review added successfully"
           );
@@ -403,10 +492,10 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       // Update existing review
       if (method === "PUT" && reviewId) {
         const monitor = new PerformanceMonitor(logger, 'update_review', therapistContext);
-        
+
         const body = event.body ? JSON.parse(event.body) : {};
         const validationErrors = validateReviewUpdateRequest(body);
-        
+
         if (validationErrors.length > 0) {
           logger.logValidationError(validationErrors, therapistContext);
           monitor.end(false);
@@ -416,38 +505,43 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           });
           return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
         }
-        
+
         logger.info('Updating review in therapist profile', therapistContext);
-        
+
         try {
-          // Check if profile exists
-          const existingProfile = await therapistProfileService.getProfileByUserId(parseInt(therapistId));
-          
-          if (!existingProfile) {
-            logger.warn('Attempted to update review in non-existent therapist profile', therapistContext);
+          const existingReview = await prisma.review.findUnique({
+            where: { id: parseInt(reviewId) },
+          });
+
+          if (!existingReview) {
             monitor.end(false);
-            const errorResponse = errorHandler.handleNotFoundError('Therapist Profile', therapistId, requestId, {
-              operation: 'update_review',
-              ...therapistContext
+            const errorResponse = errorHandler.handleNotFoundError('Review', reviewId, requestId, {
+              operation: 'update_review', ...therapistContext
             });
             return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
           }
-          
-          // For now, reviews are stored in memory (not persisted to Prisma)
-          const updatedReview = {
-            reviewId,
-            ...body,
-            createdAt: new Date().toISOString()
-          };
-          
-          logger.logBusinessLogic('review_update', true, { 
+
+          const updateData: any = {};
+          if (body.rating !== undefined) updateData.rating = parseFloat(body.rating);
+          if (body.comment !== undefined) updateData.comment = body.comment;
+          if (body.reviewerName !== undefined) updateData.reviewerName = body.reviewerName;
+
+          const updated = await prisma.review.update({
+            where: { id: parseInt(reviewId) },
+            data: updateData,
+          });
+
+          // Recompute average rating
+          await updateTherapistRating(parseInt(therapistId));
+
+          logger.logBusinessLogic('review_update', true, {
             fieldsUpdated: Object.keys(body),
             source: 'Prisma'
           }, therapistContext);
           monitor.end(true);
-          
+
           const successResponse = errorHandler.formatSuccessResponse(
-            updatedReview,
+            toSnakeCase(updated),
             requestId,
             "Review updated successfully"
           );
@@ -470,29 +564,35 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       // Delete review
       if (method === "DELETE" && reviewId) {
         const monitor = new PerformanceMonitor(logger, 'delete_review', therapistContext);
-        
+
         logger.info('Deleting review from therapist profile', therapistContext);
-        
+
         try {
-          // Check if profile exists
-          const existingProfile = await therapistProfileService.getProfileByUserId(parseInt(therapistId));
-          
-          if (!existingProfile) {
-            logger.warn('Attempted to delete review from non-existent therapist profile', therapistContext);
+          const existingReview = await prisma.review.findUnique({
+            where: { id: parseInt(reviewId) },
+          });
+
+          if (!existingReview) {
             monitor.end(false);
-            const errorResponse = errorHandler.handleNotFoundError('Therapist Profile', therapistId, requestId, {
-              operation: 'delete_review',
-              ...therapistContext
+            const errorResponse = errorHandler.handleNotFoundError('Review', reviewId, requestId, {
+              operation: 'delete_review', ...therapistContext
             });
             return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
           }
-          
-          logger.logBusinessLogic('review_deletion', true, { 
+
+          await prisma.review.delete({
+            where: { id: parseInt(reviewId) },
+          });
+
+          // Recompute average rating
+          await updateTherapistRating(parseInt(therapistId));
+
+          logger.logBusinessLogic('review_deletion', true, {
             reviewId,
             source: 'Prisma'
           }, therapistContext);
           monitor.end(true);
-          
+
           return jsonResponse(204, {});
         } catch (error) {
           logger.error('Error deleting review', { ...therapistContext, error });

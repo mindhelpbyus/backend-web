@@ -101,15 +101,15 @@ const invokeLambda = async (req, res, lambdaPath, handlerName = 'handler', custo
     try {
         // Map the function name to the actual directory
         const lambdaDir = lambdaFunctionMap[lambdaPath] || lambdaPath.toLowerCase();
-        
+
         // Try the new location first (src/lambdas/*/dist/)
         let fullPath = path.resolve(__dirname, 'src/lambdas', lambdaDir, 'dist', 'handler.js');
-        
+
         // Fallback to .aws-sam/build if the new location doesn't exist
         if (!require('fs').existsSync(fullPath)) {
             fullPath = path.resolve(__dirname, '.aws-sam/build', lambdaPath, 'handler.js');
         }
-        
+
         console.log(`Invoking Lambda: ${fullPath}`);
 
         // Clear the require cache for this module to ensure fresh code
@@ -167,14 +167,16 @@ app.get('/therapists', (req, res) => invokeLambda(req, res, 'TherapistsFunction'
 app.post('/therapists', (req, res) => invokeLambda(req, res, 'TherapistsFunction'));
 
 // Therapist Profile (Extended)
-app.get('/therapists/:therapistId/profile', (req, res) => invokeLambda(req, res, 'TherapistsFunction'));
-app.post('/therapists/:therapistId/profile', (req, res) => invokeLambda(req, res, 'TherapistsFunction'));
-app.put('/therapists/:therapistId/profile', (req, res) => invokeLambda(req, res, 'TherapistsFunction'));
-app.delete('/therapists/:therapistId/profile', (req, res) => invokeLambda(req, res, 'TherapistsFunction'));
+app.get('/therapists/:therapistId/profile', (req, res) => invokeLambda(req, res, 'TherapistProfileFunction'));
+app.post('/therapists/:therapistId/profile', (req, res) => invokeLambda(req, res, 'TherapistProfileFunction'));
+app.put('/therapists/:therapistId/profile', (req, res) => invokeLambda(req, res, 'TherapistProfileFunction'));
+app.delete('/therapists/:therapistId/profile', (req, res) => invokeLambda(req, res, 'TherapistProfileFunction'));
 
 // Therapist Reviews
-app.get('/therapists/:therapistId/profile/reviews', (req, res) => invokeLambda(req, res, 'TherapistsFunction'));
-app.post('/therapists/:therapistId/profile/reviews', (req, res) => invokeLambda(req, res, 'TherapistsFunction'));
+app.get('/therapists/:therapistId/profile/reviews', (req, res) => invokeLambda(req, res, 'TherapistProfileFunction'));
+app.post('/therapists/:therapistId/profile/reviews', (req, res) => invokeLambda(req, res, 'TherapistProfileFunction'));
+app.put('/therapists/:therapistId/profile/reviews/:reviewId', (req, res) => invokeLambda(req, res, 'TherapistProfileFunction'));
+app.delete('/therapists/:therapistId/profile/reviews/:reviewId', (req, res) => invokeLambda(req, res, 'TherapistProfileFunction'));
 
 // Generic Therapist ID routes (MUST BE LAST)
 app.get('/therapists/:therapistId', (req, res) => invokeLambda(req, res, 'TherapistsFunction'));

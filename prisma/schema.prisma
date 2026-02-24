@@ -62,6 +62,8 @@ model User {
   appointmentsAsTherapist Appointment[]      @relation("therapist")
   appointmentsAsClient  Appointment[]        @relation("client")
   clinicalNotes         ClinicalNote[]
+  reviewsAsTherapist    Review[]             @relation("therapistReviews")
+  reviewsAsClient       Review[]             @relation("clientReviews")
 
   @@index([email])
   @@index([role])
@@ -154,6 +156,7 @@ model Appointment {
   therapist             User                  @relation("therapist", fields: [therapistId], references: [id])
   client                User?                 @relation("client", fields: [clientId], references: [id])
   clinicalNotes         ClinicalNote[]
+  reviews               Review[]
 
   @@index([therapistId])
   @@index([clientId])
@@ -191,4 +194,27 @@ model ClinicalNote {
   @@index([appointmentId])
   @@index([therapistId])
   @@index([isSigned])
+}
+
+// Review model
+model Review {
+  id              Int          @id @default(autoincrement())
+  therapistId     Int
+  clientId        Int?
+  appointmentId   Int?
+  reviewerName    String
+  rating          Float
+  comment         String?
+  isAnonymous     Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  // Relations
+  therapist       User         @relation("therapistReviews", fields: [therapistId], references: [id])
+  client          User?        @relation("clientReviews", fields: [clientId], references: [id])
+  appointment     Appointment? @relation(fields: [appointmentId], references: [id])
+
+  @@index([therapistId])
+  @@index([clientId])
+  @@index([rating])
 }

@@ -122,8 +122,8 @@ export function validateDoctorBasicInfoCreate(data: any): string[] {
     errors.push('Rating is required and must be a number between 0 and 5');
   }
 
-  if (data.yearsExperience === undefined || data.yearsExperience === null || 
-      typeof data.yearsExperience !== 'number' || data.yearsExperience < 0 || data.yearsExperience > 100) {
+  if (data.yearsExperience === undefined || data.yearsExperience === null ||
+    typeof data.yearsExperience !== 'number' || data.yearsExperience < 0 || data.yearsExperience > 100) {
     errors.push('Years of experience is required and must be a number between 0 and 100');
   }
 
@@ -197,8 +197,8 @@ export function validateDoctorProfileCreate(data: any): string[] {
     errors.push('Doctor ID is required and must be a non-empty string');
   }
 
-  if (!data.educationalQualification || typeof data.educationalQualification !== 'string' || 
-      data.educationalQualification.trim().length === 0) {
+  if (!data.educationalQualification || typeof data.educationalQualification !== 'string' ||
+    data.educationalQualification.trim().length === 0) {
     errors.push('Educational qualification is required and must be a non-empty string');
   } else if (data.educationalQualification.length > 500) {
     errors.push('Educational qualification must not exceed 500 characters');
@@ -220,8 +220,8 @@ export function validateDoctorProfileCreate(data: any): string[] {
     errors.push('Bio must not exceed 2000 characters');
   }
 
-  if (!data.profileImagePath || typeof data.profileImagePath !== 'string' || 
-      data.profileImagePath.trim().length === 0) {
+  if (!data.profileImagePath || typeof data.profileImagePath !== 'string' ||
+    data.profileImagePath.trim().length === 0) {
     errors.push('Profile image path is required and must be a non-empty string');
   }
 
@@ -233,8 +233,8 @@ export function validateDoctorProfileUpdate(data: any): string[] {
 
   // Optional fields validation (only validate if provided)
   if (data.educationalQualification !== undefined) {
-    if (typeof data.educationalQualification !== 'string' || 
-        data.educationalQualification.trim().length === 0) {
+    if (typeof data.educationalQualification !== 'string' ||
+      data.educationalQualification.trim().length === 0) {
       errors.push('Educational qualification must be a non-empty string');
     } else if (data.educationalQualification.length > 500) {
       errors.push('Educational qualification must not exceed 500 characters');
@@ -283,13 +283,13 @@ export function validateReviewCreate(data: any): string[] {
     errors.push('Reviewer name must not exceed 100 characters');
   }
 
-  if (!data.reviewerImagePath || typeof data.reviewerImagePath !== 'string' || 
-      data.reviewerImagePath.trim().length === 0) {
-    errors.push('Reviewer image path is required and must be a non-empty string');
+  // Optional reviewerImagePath
+  if (data.reviewerImagePath !== undefined && (typeof data.reviewerImagePath !== 'string' || data.reviewerImagePath.trim().length === 0)) {
+    errors.push('Reviewer image path, if provided, must be a non-empty string');
   }
 
-  if (data.rating === undefined || data.rating === null || 
-      typeof data.rating !== 'number' || data.rating < 1 || data.rating > 5) {
+  if (data.rating === undefined || data.rating === null ||
+    typeof data.rating !== 'number' || data.rating < 1 || data.rating > 5) {
     errors.push('Rating is required and must be a number between 1 and 5');
   }
 
@@ -351,8 +351,8 @@ export function validateConsultationServiceCreate(data: any): string[] {
     errors.push('Type is required and must be one of: video, chat, phone, in-person');
   }
 
-  if (data.pricePerHour === undefined || data.pricePerHour === null || 
-      typeof data.pricePerHour !== 'number' || data.pricePerHour < 0) {
+  if (data.pricePerHour === undefined || data.pricePerHour === null ||
+    typeof data.pricePerHour !== 'number' || data.pricePerHour < 0) {
     errors.push('Price per hour is required and must be a non-negative number');
   }
 
@@ -457,8 +457,8 @@ export function validateDoctorAvailabilityCreate(data: any): string[] {
   }
 
   // Validate that start time is before end time
-  if (data.workStartTime && data.workEndTime && 
-      isValidTimeFormat(data.workStartTime) && isValidTimeFormat(data.workEndTime)) {
+  if (data.workStartTime && data.workEndTime &&
+    isValidTimeFormat(data.workStartTime) && isValidTimeFormat(data.workEndTime)) {
     const startTime = new Date(`1970-01-01 ${data.workStartTime}`);
     const endTime = new Date(`1970-01-01 ${data.workEndTime}`);
     if (startTime >= endTime) {
@@ -514,8 +514,8 @@ export function validateDoctorAvailabilityUpdate(data: any): string[] {
   }
 
   // Validate that start time is before end time (if both are provided)
-  if (data.workStartTime && data.workEndTime && 
-      isValidTimeFormat(data.workStartTime) && isValidTimeFormat(data.workEndTime)) {
+  if (data.workStartTime && data.workEndTime &&
+    isValidTimeFormat(data.workStartTime) && isValidTimeFormat(data.workEndTime)) {
     const startTime = new Date(`1970-01-01 ${data.workStartTime}`);
     const endTime = new Date(`1970-01-01 ${data.workEndTime}`);
     if (startTime >= endTime) {
@@ -559,8 +559,8 @@ export function validateTimeSlotGenerate(data: any): string[] {
   }
 
   if (data.slotDurationMinutes !== undefined) {
-    if (typeof data.slotDurationMinutes !== 'number' || 
-        data.slotDurationMinutes <= 0 || data.slotDurationMinutes > 240) {
+    if (typeof data.slotDurationMinutes !== 'number' ||
+      data.slotDurationMinutes <= 0 || data.slotDurationMinutes > 240) {
       errors.push('Slot duration must be a positive number not exceeding 240 minutes (4 hours)');
     }
   }
