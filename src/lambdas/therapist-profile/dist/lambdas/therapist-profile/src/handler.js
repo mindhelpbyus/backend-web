@@ -124,6 +124,17 @@ const handlerImpl = async (event) => {
                         orderBy: { createdAt: 'desc' },
                         take: 10,
                     });
+                    // Also fetch user details (name, profile photo) since therapistProfile
+                    // only has professional data — not first/last name or photo.
+                    const user = await prisma.user.findUnique({
+                        where: { id: parseInt(therapistId) },
+                        select: {
+                            firstName: true,
+                            lastName: true,
+                            profilePhoto: true,
+                            email: true,
+                        },
+                    });
                     const formattedReviews = reviews.map((r) => ({
                         reviewId: r.id.toString(),
                         reviewerName: r.isAnonymous ? 'Anonymous' : r.reviewerName,
@@ -134,9 +145,27 @@ const handlerImpl = async (event) => {
                         createdAt: r.createdAt.toISOString(),
                     }));
                     // Return Prisma entity directly with snake_case conversion
+                    // Derive title from clinical specialties if not explicitly set
+                    const specialties = therapistProfile.clinicalSpecialties ?? [];
+                    const effectiveTitle = therapistProfile.title
+                        || (specialties.length > 0
+                            ? specialties.map((s) => s.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')).join(', ')
+                            : 'Therapist');
+                    // Derive location from timezone when location field is null
+                    const timezone = therapistProfile.timezone ?? '';
+                    const effectiveLocation = therapistProfile.location
+                        || (timezone ? (timezone.split('/').pop() ?? 'Online').replace(/_/g, ' ') : 'Online');
                     const therapistProfileData = {
                         ...therapistProfile,
                         userId: therapistId,
+                        // Derived display fields
+                        title: effectiveTitle,
+                        location: effectiveLocation,
+                        // Include user-level fields so the frontend can display the doctor's name and photo
+                        first_name: user?.firstName ?? '',
+                        last_name: user?.lastName ?? '',
+                        profile_photo: user?.profilePhoto ?? '',
+                        email: user?.email ?? '',
                         reviews: formattedReviews,
                     };
                     monitor.end(true);

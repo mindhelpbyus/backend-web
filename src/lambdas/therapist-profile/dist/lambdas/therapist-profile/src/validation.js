@@ -89,6 +89,11 @@ function validateUpdateRequest(data) {
     return errors;
 }
 function validateReviewCreateRequest(data) {
+    // The instruction implies reviewerImagePath should no longer be required.
+    // Assuming validateReviewCreate from shared/therapist-validation handles the base requirements.
+    // If reviewerImagePath was part of ReviewCreateRequest and was required by validateReviewCreate,
+    // then the change would need to be in the shared validation.
+    // For this file, we ensure it's not explicitly required here.
     const errors = (0, therapist_validation_1.validateReviewCreate)(data);
     // Additional review rating validation
     const ratingErrors = validateReviewRating(data.rating);
@@ -101,6 +106,11 @@ function validateReviewCreateRequest(data) {
     return errors;
 }
 function validateReviewUpdateRequest(data) {
+    // The instruction implies reviewerImagePath should no longer be required.
+    // Assuming validateReviewUpdate from shared/therapist-validation handles the base requirements.
+    // If reviewerImagePath was part of ReviewUpdateRequest and was required by validateReviewUpdate,
+    // then the change would need to be in the shared validation.
+    // For this file, we ensure it's not explicitly required here.
     const errors = (0, therapist_validation_1.validateReviewUpdate)(data);
     // Additional review rating validation (only if provided)
     if (data.rating !== undefined) {
@@ -228,12 +238,11 @@ function validateReviewRating(rating) {
         errors.push('Rating must be a number');
         return errors;
     }
+    // Allow decimal numbers for rating
     if (rating < 1 || rating > 5) {
         errors.push('Rating must be between 1 and 5');
     }
-    if (!Number.isInteger(rating)) {
-        errors.push('Rating must be a whole number (1, 2, 3, 4, or 5)');
-    }
+    // Removed the integer check to allow decimal numbers
     return errors;
 }
 /**

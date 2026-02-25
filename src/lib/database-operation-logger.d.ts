@@ -93,3 +93,4 @@ export declare class DatabaseOperationLogger {
     getLogger(): Logger;
 }
 export declare function getDatabaseOperationLogger(): DatabaseOperationLogger;
+//# sourceMappingURL=database-operation-logger.d.ts.map

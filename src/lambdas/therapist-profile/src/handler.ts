@@ -154,6 +154,18 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             take: 10,
           });
 
+          // Also fetch user details (name, profile photo) since therapistProfile
+          // only has professional data — not first/last name or photo.
+          const user = await prisma.user.findUnique({
+            where: { id: parseInt(therapistId) },
+            select: {
+              firstName: true,
+              lastName: true,
+              profilePhoto: true,
+              email: true,
+            },
+          });
+
           const formattedReviews = reviews.map((r: any) => ({
             reviewId: r.id.toString(),
             reviewerName: r.isAnonymous ? 'Anonymous' : r.reviewerName,
@@ -165,9 +177,29 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           }));
 
           // Return Prisma entity directly with snake_case conversion
+          // Derive title from clinical specialties if not explicitly set
+          const specialties: string[] = (therapistProfile as any).clinicalSpecialties ?? [];
+          const effectiveTitle = (therapistProfile as any).title
+            || (specialties.length > 0
+              ? specialties.map((s: string) => s.split('-').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')).join(', ')
+              : 'Therapist');
+
+          // Derive location from timezone when location field is null
+          const timezone: string = (therapistProfile as any).timezone ?? '';
+          const effectiveLocation = (therapistProfile as any).location
+            || (timezone ? (timezone.split('/').pop() ?? 'Online').replace(/_/g, ' ') : 'Online');
+
           const therapistProfileData = {
             ...therapistProfile,
             userId: therapistId,
+            // Derived display fields
+            title: effectiveTitle,
+            location: effectiveLocation,
+            // Include user-level fields so the frontend can display the doctor's name and photo
+            first_name: user?.firstName ?? '',
+            last_name: user?.lastName ?? '',
+            profile_photo: user?.profilePhoto ?? '',
+            email: user?.email ?? '',
             reviews: formattedReviews,
           };
 

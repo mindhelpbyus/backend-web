@@ -105,7 +105,12 @@ const invokeLambda = async (req, res, lambdaPath, handlerName = 'handler', custo
         // Try the new location first (src/lambdas/*/dist/)
         let fullPath = path.resolve(__dirname, 'src/lambdas', lambdaDir, 'dist', 'handler.js');
 
-        // Fallback to .aws-sam/build if the new location doesn't exist
+        // Fallback: nested dist structure (when tsc includes shared modules)
+        if (!require('fs').existsSync(fullPath)) {
+            fullPath = path.resolve(__dirname, 'src/lambdas', lambdaDir, 'dist', 'lambdas', lambdaDir, 'src', 'handler.js');
+        }
+
+        // Fallback to .aws-sam/build if neither exists
         if (!require('fs').existsSync(fullPath)) {
             fullPath = path.resolve(__dirname, '.aws-sam/build', lambdaPath, 'handler.js');
         }

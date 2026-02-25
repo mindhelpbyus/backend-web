@@ -25,3 +25,4 @@ export declare function checkDatabaseHealth(): Promise<boolean>;
  * Useful for operations that need to be atomic
  */
 export declare function executeTransaction<T>(callback: (prisma: PrismaClient) => Promise<T>, transactionName?: string): Promise<T>;
+//# sourceMappingURL=prisma-service.d.ts.map

@@ -115,3 +115,4 @@ export declare const withCorsHeaders: (response: {
     statusCode: number;
     body: string;
 };
+//# sourceMappingURL=index.d.ts.map
