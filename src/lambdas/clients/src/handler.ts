@@ -13,15 +13,15 @@ function toSnakeCase(obj: any): any {
   if (obj === null || obj === undefined) {
     return obj;
   }
-  
+
   if (Array.isArray(obj)) {
     return obj.map(item => toSnakeCase(item));
   }
-  
+
   if (obj instanceof Date) {
     return obj.toISOString();
   }
-  
+
   if (typeof obj === 'object') {
     const result: any = {};
     for (const key in obj) {
@@ -32,14 +32,14 @@ function toSnakeCase(obj: any): any {
     }
     return result;
   }
-  
+
   return obj;
 }
 
 function jsonResponse(statusCode: number, body: any): APIGatewayProxyResultV2 {
   return {
     statusCode,
-    headers: { 
+    headers: {
       "Content-Type": "application/json",
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
@@ -63,7 +63,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
   const path = parsedEvent.rawPath || parsedEvent.path || (parsedEvent.requestContext as any)?.http?.path || "/";
   const method = parsedEvent.httpMethod || (parsedEvent.requestContext as any)?.http?.method || parsedEvent.requestContext?.http?.method;
   const requestId = (parsedEvent.requestContext as any)?.requestId || parsedEvent.requestContext?.requestId;
-  
+
   const logContext = {
     requestId,
     path,
@@ -81,9 +81,9 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
     // GET /clients - List all clients
     if (path === "/clients" && method === "GET") {
       const monitor = new PerformanceMonitor(logger, 'get_clients', logContext);
-      
+
       logger.info('Fetching clients list', logContext);
-      
+
       try {
         // Get pagination parameters
         const limit = Math.min(parseInt((parsedEvent.queryStringParameters?.limit as string) || "20"), 100);
@@ -99,7 +99,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           }),
           prisma.user.count({ where: { role: 'client', isActive: true } }),
         ]);
-        
+
         monitor.end(true, { itemCount: clients.length, total });
         return jsonResponse(200, { clients, total, limit, offset });
       } catch (error) {
@@ -112,33 +112,41 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
     // POST /clients - Create new client
     if (path === "/clients" && method === "POST") {
       const monitor = new PerformanceMonitor(logger, 'create_client', logContext);
-      
+
       const body: ClientCreateRequest = parsedEvent.body ? JSON.parse(parsedEvent.body) : {};
-      
+
       logger.info('Creating new client', { ...logContext, email: body.email });
-      
+
       // Validate required fields
       if (!body.email || !body.firstName || !body.lastName) {
         logger.logValidationError(['email, firstName, and lastName are required'], logContext);
         monitor.end(false);
         return jsonResponse(400, { error: "email, firstName, and lastName are required" });
       }
-      
+
       try {
         // Check if email already exists
         const existingClient = await prisma.user.findUnique({
           where: { email: body.email }
         });
-        
+
         if (existingClient) {
-          logger.warn('Client creation attempt with existing email', { ...logContext, email: body.email });
-          monitor.end(false);
-          return jsonResponse(409, { error: "email already exists" });
+          // Update cognitoId if not set yet (backfill for existing users)
+          if (body.cognitoId && !existingClient.cognitoId) {
+            await prisma.user.update({
+              where: { id: existingClient.id },
+              data: { cognitoId: body.cognitoId }
+            });
+          }
+          logger.warn('Client already exists, returning existing client', { ...logContext, email: body.email, clientId: existingClient.id });
+          monitor.end(true);
+          return jsonResponse(200, { client: existingClient, existing: true });
         }
 
         // Create client with optional profile
         const client = await prisma.user.create({
           data: {
+            cognitoId: body.cognitoId,
             email: body.email,
             firstName: body.firstName,
             lastName: body.lastName,
@@ -166,10 +174,10 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           },
           include: { clientProfile: true }
         });
-        
+
         logger.logBusinessLogic('client_creation', true, { clientId: client.id }, logContext);
         monitor.end(true, { clientId: client.id });
-        
+
         return jsonResponse(201, { client });
       } catch (error) {
         logger.error('Error creating client', logContext, error as Error);
@@ -183,31 +191,31 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
     if (clientIdMatch) {
       const clientIdStr = decodeURIComponent(clientIdMatch[1]);
       const clientId = parseInt(clientIdStr, 10);
-      
+
       if (isNaN(clientId)) {
         return jsonResponse(400, { error: "invalid client ID" });
       }
-      
+
       const clientContext = { ...logContext, clientId };
 
       // GET /clients/{clientId} - Get client by ID
       if (method === "GET") {
         const monitor = new PerformanceMonitor(logger, 'get_client', clientContext);
-        
+
         logger.info('Fetching client details', clientContext);
-        
+
         try {
           const client = await prisma.user.findUnique({
             where: { id: clientId, role: 'client' },
             include: { clientProfile: true }
           });
-          
+
           if (!client) {
             logger.warn('Client not found', clientContext);
             monitor.end(false);
             return jsonResponse(404, { error: "Client not found" });
           }
-          
+
           monitor.end(true);
           return jsonResponse(200, { client });
         } catch (error) {
@@ -220,23 +228,23 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       // PUT /clients/{clientId} - Update client
       if (method === "PUT") {
         const monitor = new PerformanceMonitor(logger, 'update_client', clientContext);
-        
+
         const body: ClientUpdateRequest = parsedEvent.body ? JSON.parse(parsedEvent.body) : {};
-        
+
         logger.info('Updating client', { ...clientContext, fieldsToUpdate: Object.keys(body) });
-        
+
         if (Object.keys(body).length === 0) {
           logger.logValidationError(['no fields to update'], clientContext);
           monitor.end(false);
           return jsonResponse(400, { error: "no fields to update" });
         }
-        
+
         try {
           // Check if client exists
           const existingClient = await prisma.user.findUnique({
             where: { id: clientId, role: 'client' }
           });
-          
+
           if (!existingClient) {
             logger.warn('Client not found for update', clientContext);
             monitor.end(false);
@@ -277,10 +285,10 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             where: { id: clientId },
             include: { clientProfile: true }
           });
-          
+
           logger.logBusinessLogic('client_update', true, { fieldsUpdated: Object.keys(body) }, clientContext);
           monitor.end(true);
-          
+
           return jsonResponse(200, { client: updatedClient });
         } catch (error) {
           logger.error('Error updating client', clientContext, error as Error);
@@ -292,15 +300,15 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       // DELETE /clients/{clientId} - Soft delete client
       if (method === "DELETE") {
         const monitor = new PerformanceMonitor(logger, 'delete_client', clientContext);
-        
+
         logger.info('Soft deleting client', clientContext);
-        
+
         try {
           // Check if client exists
           const existingClient = await prisma.user.findUnique({
             where: { id: clientId, role: 'client' }
           });
-          
+
           if (!existingClient) {
             logger.warn('Client not found for deletion', clientContext);
             monitor.end(false);
@@ -312,10 +320,10 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             where: { id: clientId },
             data: { isActive: false }
           });
-          
+
           logger.logBusinessLogic('client_deletion', true, {}, clientContext);
           monitor.end(true);
-          
+
           return jsonResponse(204, {});
         } catch (error) {
           logger.error('Error deleting client', clientContext, error as Error);

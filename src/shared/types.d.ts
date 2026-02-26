@@ -93,6 +93,7 @@ export interface Appointment {
     client?: Client;
 }
 export interface ClientCreateRequest {
+    cognitoId?: string;
     email: string;
     firstName: string;
     lastName: string;
@@ -151,4 +152,3 @@ export interface AppointmentUpdateRequest {
     videoRoomUrl?: string;
     videoRoomId?: string;
 }
-//# sourceMappingURL=types.d.ts.map

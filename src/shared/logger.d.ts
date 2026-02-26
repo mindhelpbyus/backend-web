@@ -63,4 +63,3 @@ export declare class PerformanceMonitor {
     endWithError(error: Error, additionalContext?: LogContext): number;
 }
 export declare const withLogging: (handler: Function, logger: Logger) => (event: any, context: any) => Promise<any>;
-//# sourceMappingURL=logger.d.ts.map

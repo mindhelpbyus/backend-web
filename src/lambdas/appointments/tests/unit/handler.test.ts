@@ -50,8 +50,8 @@ describe('Appointments Handler', () => {
   describe('POST /appointments', () => {
     it('should validate required fields', async () => {
       const event = mockEvent('/appointments', 'POST', {});
-      const result = await handler(event) as any;
-      
+      const result = await handler(event, {} as any) as any;
+
       expect(result.statusCode).toBe(400);
       const body = JSON.parse(result.body);
       expect(body.message).toBe('Validation failed');
@@ -67,8 +67,8 @@ describe('Appointments Handler', () => {
         startTime: 'invalid-date',
         endTime: new Date(Date.now() + 3600000).toISOString()
       });
-      const result = await handler(event) as any;
-      
+      const result = await handler(event, {} as any) as any;
+
       expect(result.statusCode).toBe(400);
       const body = JSON.parse(result.body);
       expect(body.errors).toContain('Invalid start time format');
@@ -77,15 +77,15 @@ describe('Appointments Handler', () => {
     it('should validate start time is not in the past', async () => {
       const pastDate = new Date();
       pastDate.setDate(pastDate.getDate() - 1);
-      
+
       const event = mockEvent('/appointments', 'POST', {
         clientId: 'client-123',
         therapistId: 'therapist-456',
         startTime: pastDate.toISOString(),
         endTime: new Date(Date.now() + 3600000).toISOString()
       });
-      const result = await handler(event) as any;
-      
+      const result = await handler(event, {} as any) as any;
+
       expect(result.statusCode).toBe(400);
       const body = JSON.parse(result.body);
       expect(body.errors).toContain('Start time cannot be in the past');
@@ -94,15 +94,15 @@ describe('Appointments Handler', () => {
     it('should validate start time is before end time', async () => {
       const startTime = new Date(Date.now() + 3600000);
       const endTime = new Date(Date.now() + 1800000);
-      
+
       const event = mockEvent('/appointments', 'POST', {
         clientId: 'client-123',
         therapistId: 'therapist-456',
         startTime: startTime.toISOString(),
         endTime: endTime.toISOString()
       });
-      const result = await handler(event) as any;
-      
+      const result = await handler(event, {} as any) as any;
+
       expect(result.statusCode).toBe(400);
       const body = JSON.parse(result.body);
       expect(body.errors).toContain('Start time must be before end time');
@@ -112,8 +112,8 @@ describe('Appointments Handler', () => {
   describe('GET /appointments', () => {
     it('should handle CORS preflight requests', async () => {
       const event = mockEvent('/appointments', 'OPTIONS');
-      const result = await handler(event) as any;
-      
+      const result = await handler(event, {} as any) as any;
+
       expect(result.statusCode).toBe(200);
       expect(result.headers['Access-Control-Allow-Origin']).toBeDefined();
     });
@@ -122,8 +122,8 @@ describe('Appointments Handler', () => {
   describe('GET /appointments/therapist', () => {
     it('should validate therapistId query parameter', async () => {
       const event = mockEvent('/appointments/therapist', 'GET', undefined, {});
-      const result = await handler(event) as any;
-      
+      const result = await handler(event, {} as any) as any;
+
       expect(result.statusCode).toBe(400);
       const body = JSON.parse(result.body);
       expect(body.errors).toContain('therapistId query parameter is required');
@@ -133,8 +133,8 @@ describe('Appointments Handler', () => {
   describe('GET /appointments/client', () => {
     it('should validate clientId query parameter', async () => {
       const event = mockEvent('/appointments/client', 'GET', undefined, {});
-      const result = await handler(event) as any;
-      
+      const result = await handler(event, {} as any) as any;
+
       expect(result.statusCode).toBe(400);
       const body = JSON.parse(result.body);
       expect(body.errors).toContain('clientId query parameter is required');
@@ -146,8 +146,8 @@ describe('Appointments Handler', () => {
       const event = mockEvent('/appointments/1', 'PUT', {
         status: 'invalid-status'
       });
-      const result = await handler(event) as any;
-      
+      const result = await handler(event, {} as any) as any;
+
       expect(result.statusCode).toBe(400);
       const body = JSON.parse(result.body);
       expect(body.errors).toContain('Appointment status must be one of: scheduled, confirmed, in-progress, completed, cancelled, no-show');
@@ -157,8 +157,8 @@ describe('Appointments Handler', () => {
   describe('DELETE /appointments/:id', () => {
     it('should validate clientId query parameter for cancellation', async () => {
       const event = mockEvent('/appointments/1', 'DELETE', undefined, {});
-      const result = await handler(event) as any;
-      
+      const result = await handler(event, {} as any) as any;
+
       expect(result.statusCode).toBe(400);
       const body = JSON.parse(result.body);
       expect(body.errors).toContain('clientId query parameter is required for cancellation');

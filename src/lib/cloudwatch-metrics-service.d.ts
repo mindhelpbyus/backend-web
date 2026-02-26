@@ -48,4 +48,3 @@ export declare class CloudWatchMetricsService {
     recordCustomMetric(metricName: string, value: number, unit?: string, dimensions?: Record<string, string>): Promise<void>;
 }
 export declare const metricsService: CloudWatchMetricsService;
-//# sourceMappingURL=cloudwatch-metrics-service.d.ts.map

@@ -198,6 +198,7 @@ app.delete('/clients/:clientId', (req, res) => invokeLambda(req, res, 'ClientsFu
 // --- Appointments ---
 app.get('/appointments', (req, res) => invokeLambda(req, res, 'AppointmentsFunction'));
 app.post('/appointments', (req, res) => invokeLambda(req, res, 'AppointmentsFunction'));
+app.post('/appointments/order', (req, res) => invokeLambda(req, res, 'AppointmentsFunction'));
 
 // Therapist and Client appointment routes (MUST BE BEFORE :appointmentId)
 app.get('/appointments/therapist/:therapistId', (req, res) => {

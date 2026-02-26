@@ -26,15 +26,15 @@ function toSnakeCase(obj: any): any {
   if (obj === null || obj === undefined) {
     return obj;
   }
-  
+
   if (obj instanceof Date) {
     return obj.toISOString();
   }
-  
+
   if (Array.isArray(obj)) {
     return obj.map(item => toSnakeCase(item));
   }
-  
+
   if (typeof obj === 'object') {
     const snakeCaseObj: any = {};
     for (const key in obj) {
@@ -45,7 +45,7 @@ function toSnakeCase(obj: any): any {
     }
     return snakeCaseObj;
   }
-  
+
   return obj;
 }
 
@@ -206,19 +206,19 @@ function parseFilters(queryParams: Record<string, string | undefined> | null): A
 
   if (queryParams.endTime) {
     let endTime = queryParams.endTime;
-    
+
     // Auto-adjust endTime to end-of-day if it's at midnight (00:00:00.000Z)
     // This makes date-only filters inclusive of the entire end date
     const endDate = new Date(endTime);
-    if (endDate.getUTCHours() === 0 && 
-        endDate.getUTCMinutes() === 0 && 
-        endDate.getUTCSeconds() === 0 && 
-        endDate.getUTCMilliseconds() === 0) {
+    if (endDate.getUTCHours() === 0 &&
+      endDate.getUTCMinutes() === 0 &&
+      endDate.getUTCSeconds() === 0 &&
+      endDate.getUTCMilliseconds() === 0) {
       // Set to end of day: 23:59:59.999Z
       endDate.setUTCHours(23, 59, 59, 999);
       endTime = endDate.toISOString();
     }
-    
+
     filters.endTime = endTime;
   }
 
@@ -231,6 +231,31 @@ function parseFilters(queryParams: Record<string, string | undefined> | null): A
   }
 
   return filters;
+}
+
+async function resolveUserId(idStr: string | number | undefined): Promise<number | undefined> {
+  if (idStr === undefined || idStr === null || idStr === '') return undefined;
+
+  // If it's already a number, return directly
+  if (typeof idStr === 'number') return idStr;
+
+  // Try parsing as integer first
+  const parsedId = parseInt(idStr, 10);
+  if (!isNaN(parsedId) && parsedId.toString() === idStr) {
+    return parsedId;
+  }
+
+  // Not an integer — treat as Cognito UUID and look up by cognitoId
+  try {
+    const prisma = getPrisma();
+    const user = await prisma.user.findUnique({
+      where: { cognitoId: idStr },
+      select: { id: true }
+    });
+    return user ? user.id : undefined;
+  } catch (e) {
+    return undefined;
+  }
 }
 
 const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
@@ -251,6 +276,79 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
     // Handle CORS preflight requests
     if (method === "OPTIONS") {
       return jsonResponse(200, JSON.stringify({ message: "CORS preflight" }));
+    }
+
+    // Create a new Razorpay Order
+    if (path === "/appointments/order" && method === "POST") {
+      const monitor = new PerformanceMonitor(logger, 'create_razorpay_order', logContext);
+      try {
+        const body = event.body ? JSON.parse(event.body) : {};
+        if (!body.amount) {
+          monitor.end(false);
+          return jsonResponse(400, JSON.stringify({
+            success: false,
+            error: { code: 'VALIDATION_ERROR', message: 'amount is required' },
+            requestId,
+            timestamp: new Date().toISOString()
+          }));
+        }
+
+        // Use require inside the handler to avoid top-level issues and types
+        const Razorpay = require('razorpay');
+        const keyId = process.env.RAZORPAY_KEY_ID || 'rzp_test_Rj2dYIRyp99oaS';
+        const keySecret = process.env.RAZORPAY_KEY_SECRET || 'NNBbFElOijSCAsqlBySTkMUF';
+
+        const instance = new Razorpay({
+          key_id: keyId,
+          key_secret: keySecret
+        });
+
+        const options = {
+          amount: Math.round(body.amount * 100),  // amount in the smallest currency unit
+          currency: body.currency || "INR",
+          receipt: "rcpt_" + Date.now() + "_" + Math.floor(Math.random() * 1000)
+        };
+
+        let order;
+        try {
+          order = await instance.orders.create(options);
+          logger.info('Razorpay order created successfully', { ...logContext, orderId: order.id });
+        } catch (apiError: any) {
+          logger.error('Razorpay API error', { ...logContext, error: apiError });
+          monitor.end(false);
+          return jsonResponse(500, JSON.stringify({
+            success: false,
+            error: { code: 'RAZORPAY_API_ERROR', message: 'Failed to create real Razorpay Order', details: apiError },
+            requestId,
+            timestamp: new Date().toISOString()
+          }));
+        }
+
+        monitor.end(true);
+
+        return jsonResponse(201, JSON.stringify({
+          success: true,
+          data: {
+            orderId: order.id,
+            amount: order.amount,
+            currency: order.currency
+          },
+          requestId,
+          timestamp: new Date().toISOString()
+        }));
+      } catch (error) {
+        logger.error('Failed to create Razorpay order', {
+          ...logContext,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        monitor.end(false);
+        const errorResponse = errorHandler.handleInternalError(
+          requestId,
+          error instanceof Error ? error : new Error(String(error)),
+          { operation: 'create_razorpay_order', ...logContext }
+        );
+        return jsonResponse(errorResponse.statusCode, errorResponse.body);
+      }
     }
 
     // Create a new appointment
@@ -281,10 +379,17 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       try {
         const appointmentService = await getAppointmentService();
 
+        const resolvedTherapistId = await resolveUserId(body.therapistId);
+        const resolvedClientId = await resolveUserId(body.clientId);
+
+        if (!resolvedTherapistId) {
+          throw new Error('Invalid therapistId provided');
+        }
+
         // Create appointment with validation
         const appointmentData = {
-          therapistId: parseInt(body.therapistId, 10),
-          clientId: body.clientId ? parseInt(body.clientId, 10) : undefined,
+          therapistId: resolvedTherapistId,
+          clientId: resolvedClientId,
           startTime: new Date(body.startTime),
           endTime: new Date(body.endTime),
           type: body.type || 'individual',
@@ -425,10 +530,10 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
       try {
         const appointmentService = await getAppointmentService();
-        
+
         // Parse filters from query parameters
         const filters = parseFilters(event.queryStringParameters || null);
-        
+
         const appointments = await appointmentService.getTherapistAppointments(
           parseInt(therapistId, 10),
           20,
@@ -492,12 +597,23 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
       try {
         const appointmentService = await getAppointmentService();
-        
+
         // Parse filters from query parameters
         const filters = parseFilters(event.queryStringParameters || null);
-        
+
+        const resolvedClientId = await resolveUserId(clientId);
+        if (!resolvedClientId) {
+          monitor.end(false);
+          return jsonResponse(404, JSON.stringify({
+            success: false,
+            error: { code: 'NOT_FOUND', message: 'Client not found' },
+            requestId,
+            timestamp: new Date().toISOString()
+          }));
+        }
+
         const appointments = await appointmentService.getClientAppointments(
-          parseInt(clientId, 10),
+          resolvedClientId,
           20,
           {
             status: Array.isArray(filters.status) ? filters.status[0] : filters.status,

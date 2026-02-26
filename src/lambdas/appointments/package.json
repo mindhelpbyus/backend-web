@@ -18,7 +18,8 @@
     "@aws-sdk/client-secrets-manager": "^3.400.0",
     "@prisma/client": "^5.7.1",
     "aws-lambda": "^1.0.7",
-    "jsonwebtoken": "^9.0.0"
+    "jsonwebtoken": "^9.0.0",
+    "razorpay": "^2.9.6"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.0",

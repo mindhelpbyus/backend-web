@@ -107,6 +107,7 @@ export interface Appointment {
 // NOTE: All properties follow camelCase convention for TypeScript
 
 export interface ClientCreateRequest {
+  cognitoId?: string;
   email: string;
   firstName: string;
   lastName: string;

@@ -201,6 +201,19 @@ DELETE /appointments/{id}
 ```
 **Status:** ✅ Available
 
+#### Create Razorpay Order
+```
+POST /appointments/order
+Content-Type: application/json
+
+{
+  "amount": 1000,
+  "currency": "INR"
+}
+```
+**Response:** Returns a Razorpay order ID
+**Status:** ✅ Available
+
 ---
 
 ### 4. Chat API

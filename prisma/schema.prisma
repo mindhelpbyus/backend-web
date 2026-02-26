@@ -43,6 +43,7 @@ model Organization {
 // User model - unified for therapists, clients, and admins
 model User {
   id                    Int                   @id @default(autoincrement())
+  cognitoId             String?               @unique  // AWS Cognito User ID (sub)
   email                 String                @unique
   firstName             String
   lastName              String
@@ -66,6 +67,7 @@ model User {
   reviewsAsClient       Review[]             @relation("clientReviews")
 
   @@index([email])
+  @@index([cognitoId])
   @@index([role])
   @@index([organizationId])
   @@index([isActive])

@@ -47,6 +47,8 @@ export declare class AppointmentService {
         therapistId?: number;
         clientId?: number;
         status?: string;
+        startDate?: Date;
+        endDate?: Date;
     }): Promise<{
         appointments: Appointment[];
         total: number;
