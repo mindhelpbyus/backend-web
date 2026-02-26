@@ -3,8 +3,8 @@ exports.id = 567;
 exports.ids = [567,948];
 exports.modules = {
 
-/***/ 884
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 884:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 
 // EXPORTS
@@ -39,10 +39,10 @@ const parseKnownFiles = async (init) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 3011
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 3011:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   Z: () => (/* binding */ externalDataInterceptor)
@@ -67,10 +67,10 @@ const externalDataInterceptor = {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 6640
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 6640:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   C: () => (/* binding */ getSSOTokenFilepath)
@@ -90,10 +90,10 @@ const getSSOTokenFilepath = (id) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 8311
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 8311:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   a: () => (/* binding */ tokenIntercept),
@@ -115,11 +115,13 @@ const getSSOTokenFromFile = async (id) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 9567
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 9567:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
+// ESM COMPAT FLAG
+__webpack_require__.r(__webpack_exports__);
 
 // EXPORTS
 __webpack_require__.d(__webpack_exports__, {
@@ -225,7 +227,7 @@ const fromProcess = (init = {}) => async ({ callerClientConfig } = {}) => {
 
 
 
-/***/ }
+/***/ })
 
 };
 ;

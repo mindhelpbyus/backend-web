@@ -26,6 +26,7 @@ export interface CreateAppointmentInput {
   endTime: Date;
   type: string;
   organizationId?: number;
+  status?: string;
   notes?: string;
   videoRoomUrl?: string;
   videoRoomId?: string;
@@ -47,7 +48,7 @@ export interface CancelAppointmentInput {
 }
 
 export class AppointmentService {
-  constructor(private prisma: PrismaClient) {}
+  constructor(private prisma: PrismaClient) { }
 
   /**
    * Create a new appointment
@@ -64,7 +65,7 @@ export class AppointmentService {
         notes: data.notes,
         videoRoomUrl: data.videoRoomUrl,
         videoRoomId: data.videoRoomId,
-        status: 'scheduled',
+        status: data.status || 'scheduled',
       },
     });
   }
@@ -362,6 +363,21 @@ export class AppointmentService {
    */
   async confirmAppointment(id: number): Promise<Appointment> {
     return this.updateAppointmentStatus(id, 'confirmed');
+  }
+
+  /**
+   * Confirm payment for an appointment
+   * Atomically sets paymentTransactionId and transitions status to 'confirmed'
+   */
+  async confirmPayment(id: number, paymentTransactionId: string): Promise<Appointment> {
+    return this.prisma.appointment.update({
+      where: { id },
+      data: {
+        paymentTransactionId,
+        status: 'confirmed',
+      },
+      include: APPOINTMENT_INCLUDE,
+    });
   }
 
   /**

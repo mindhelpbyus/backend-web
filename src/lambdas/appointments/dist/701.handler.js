@@ -3,8 +3,8 @@ exports.id = 701;
 exports.ids = [701];
 exports.modules = {
 
-/***/ 2701
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 2701:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 
 // EXPORTS
@@ -268,7 +268,7 @@ class EventStreamSerde {
 
 
 
-/***/ }
+/***/ })
 
 };
 ;

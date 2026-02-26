@@ -12,7 +12,7 @@ export interface AuthenticatedUser {
     email: string;
     role?: string;
 }
-export type AppointmentStatus = 'scheduled' | 'confirmed' | 'in-progress' | 'completed' | 'cancelled' | 'no-show';
+export type AppointmentStatus = 'initiated' | 'scheduled' | 'confirmed' | 'in-progress' | 'completed' | 'cancelled' | 'no-show';
 export interface Appointment {
     id: number;
     therapistId: number;
@@ -24,6 +24,7 @@ export interface Appointment {
     notes?: string;
     videoRoomUrl?: string;
     videoRoomId?: string;
+    paymentTransactionId?: string;
     cancelledAt?: Date;
     cancelledBy?: number;
     cancellationReason?: string;

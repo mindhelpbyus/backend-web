@@ -3,8 +3,8 @@ exports.id = 528;
 exports.ids = [528];
 exports.modules = {
 
-/***/ 2227
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 2227:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 
 // EXPORTS
@@ -616,10 +616,10 @@ class AwsRestJsonProtocol extends HttpBindingProtocol {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 5762
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 5762:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   $: () => (/* binding */ extendedEncodeURIComponent)
@@ -631,10 +631,10 @@ function extendedEncodeURIComponent(str) {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 6702
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 6702:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   m: () => (/* binding */ NoAuthSigner)
@@ -646,10 +646,10 @@ class NoAuthSigner {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 7339
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 7339:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 
 // EXPORTS
@@ -845,10 +845,10 @@ class FromStringShapeDeserializer extends SerdeContext/* SerdeContext */.f {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 8139
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 8139:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 
 // EXPORTS
@@ -1051,10 +1051,10 @@ const sdk_stream_mixin_sdkStreamMixin = (stream) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 9959
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 9959:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   G: () => (/* binding */ splitHeader)
@@ -1098,7 +1098,7 @@ const splitHeader = (value) => {
 };
 
 
-/***/ }
+/***/ })
 
 };
 ;

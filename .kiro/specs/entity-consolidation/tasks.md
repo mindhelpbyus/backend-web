@@ -284,18 +284,18 @@ The implementation follows a safe migration path:
   - **Validates: Requirements 6.2, 6.3**
 
 - [ ] 13. Update documentation
-  - [~] 13.1 Update README files
+  - [ ] 13.1 Update README files
     - Replace patient/doctor terminology with client/therapist
     - Update API endpoint examples
     - Update code examples
     - _Requirements: 12.3_
   
-  - [~] 13.2 Update code comments
+  - [ ] 13.2 Update code comments
     - Search for patient/doctor/session/visit in comments
     - Replace with client/therapist/appointment
     - _Requirements: 12.4_
   
-  - [~] 13.3 Create migration guide
+  - [ ] 13.3 Create migration guide
     - Document entity name changes
     - Provide mapping from old to new names
     - Include API endpoint migration guide

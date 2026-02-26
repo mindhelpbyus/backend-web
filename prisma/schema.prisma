@@ -144,6 +144,7 @@ model Appointment {
   gst                   Float?                // GST (Goods and Services Tax)
   serviceCharge         Float?                // Service charge
   totalFees             Float?                // Total fees (sessionFees + gst + serviceCharge)
+  paymentTransactionId  String?               // Razorpay payment transaction ID (set after successful payment)
   notes                 String?
   videoRoomUrl          String?
   videoRoomId           String?

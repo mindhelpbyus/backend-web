@@ -3,8 +3,8 @@ exports.id = 496;
 exports.ids = [496];
 exports.modules = {
 
-/***/ 8139
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 8139:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 
 // EXPORTS
@@ -207,10 +207,10 @@ const sdk_stream_mixin_sdkStreamMixin = (stream) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 8496
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 8496:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 
 // EXPORTS
@@ -220,8 +220,8 @@ __webpack_require__.d(__webpack_exports__, {
 
 // EXTERNAL MODULE: ../../../node_modules/@aws-sdk/core/dist-es/submodules/client/setCredentialFeature.js
 var setCredentialFeature = __webpack_require__(682);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/node-http-handler.js + 10 modules
-var node_http_handler = __webpack_require__(6403);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/node-http-handler.js + 9 modules
+var node_http_handler = __webpack_require__(7100);
 // EXTERNAL MODULE: ../../../node_modules/@smithy/property-provider/dist-es/CredentialsProviderError.js
 var CredentialsProviderError = __webpack_require__(6310);
 // EXTERNAL MODULE: external "fs/promises"
@@ -414,7 +414,7 @@ Set AWS_CONTAINER_CREDENTIALS_FULL_URI or AWS_CONTAINER_CREDENTIALS_RELATIVE_URI
 
 
 
-/***/ }
+/***/ })
 
 };
 ;

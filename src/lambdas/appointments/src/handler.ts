@@ -351,6 +351,102 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       }
     }
 
+    // Confirm payment and update appointment status to 'confirmed'
+    if (path === "/appointments/payment/confirm" && method === "POST") {
+      const monitor = new PerformanceMonitor(logger, 'confirm_payment', logContext);
+      try {
+        const body = event.body ? JSON.parse(event.body) : {};
+        const { appointmentId: aptId, paymentTransactionId } = body;
+
+        // Validate required fields
+        const validationErrors: string[] = [];
+        if (!aptId) {
+          validationErrors.push('appointmentId is required');
+        }
+        if (!paymentTransactionId || typeof paymentTransactionId !== 'string' || paymentTransactionId.trim().length === 0) {
+          validationErrors.push('paymentTransactionId is required and must be a non-empty string');
+        }
+
+        if (validationErrors.length > 0) {
+          monitor.end(false);
+          const errorResponse = errorHandler.handleValidationError(validationErrors, requestId, {
+            operation: 'confirm_payment',
+            ...logContext
+          });
+          return jsonResponse(errorResponse.statusCode, errorResponse.body);
+        }
+
+        const appointmentService = await getAppointmentService();
+        const parsedAptId = parseInt(String(aptId), 10);
+        if (isNaN(parsedAptId)) {
+          monitor.end(false);
+          return jsonResponse(400, JSON.stringify({
+            success: false,
+            error: { code: 'VALIDATION_ERROR', message: 'appointmentId must be a valid number' },
+            requestId,
+            timestamp: new Date().toISOString()
+          }));
+        }
+
+        // Verify appointment exists and is in 'scheduled' status
+        const existing = await appointmentService.getAppointmentById(parsedAptId);
+        if (!existing) {
+          monitor.end(false);
+          const errorResponse = errorHandler.handleNotFoundError(
+            'Appointment',
+            parsedAptId.toString(),
+            requestId,
+            { operation: 'confirm_payment', ...logContext }
+          );
+          return jsonResponse(errorResponse.statusCode, errorResponse.body);
+        }
+
+        if (existing.status !== 'scheduled') {
+          monitor.end(false);
+          return jsonResponse(400, JSON.stringify({
+            success: false,
+            error: {
+              code: 'INVALID_STATUS',
+              message: `Cannot confirm payment for appointment in '${existing.status}' status. Appointment must be in 'scheduled' status.`
+            },
+            requestId,
+            timestamp: new Date().toISOString()
+          }));
+        }
+
+        // Persist paymentTransactionId and set status to 'confirmed'
+        const updatedAppointment = await appointmentService.confirmPayment(parsedAptId, paymentTransactionId.trim());
+
+        logger.logBusinessLogic('payment_confirmation', true, {
+          appointmentId: parsedAptId.toString(),
+          paymentTransactionId,
+        }, logContext);
+
+        monitor.end(true, { appointmentId: parsedAptId.toString() });
+
+        const responseAppointment = toSnakeCase(updatedAppointment);
+        const successResponse = errorHandler.createSuccessResponse(
+          responseAppointment,
+          requestId,
+          "Payment confirmed and appointment status updated to confirmed"
+        );
+
+        return jsonResponse(200, JSON.stringify(successResponse));
+      } catch (error) {
+        logger.error('Failed to confirm payment', {
+          ...logContext,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        monitor.end(false);
+        const errorResponse = errorHandler.handleInternalError(
+          requestId,
+          error instanceof Error ? error : new Error(String(error)),
+          { operation: 'confirm_payment', ...logContext }
+        );
+        return jsonResponse(errorResponse.statusCode, errorResponse.body);
+      }
+    }
+
     // Create a new appointment
     if (path === "/appointments" && method === "POST") {
       const monitor = new PerformanceMonitor(logger, 'create_appointment', logContext);
@@ -393,6 +489,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           startTime: new Date(body.startTime),
           endTime: new Date(body.endTime),
           type: body.type || 'individual',
+          status: body.status || 'scheduled',
           notes: body.notes,
         };
 

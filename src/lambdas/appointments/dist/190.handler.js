@@ -3,8 +3,8 @@ exports.id = 190;
 exports.ids = [190];
 exports.modules = {
 
-/***/ 190
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 190:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 
 // EXPORTS
@@ -607,8 +607,8 @@ var NodeUseFipsEndpointConfigOptions = __webpack_require__(8164);
 var noAuth = __webpack_require__(6702);
 // EXTERNAL MODULE: ../../../node_modules/@smithy/hash-node/dist-es/index.js
 var hash_node_dist_es = __webpack_require__(1071);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/node-http-handler.js + 10 modules
-var node_http_handler = __webpack_require__(6403);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/node-http-handler.js + 9 modules
+var node_http_handler = __webpack_require__(7100);
 // EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/stream-collector/index.js + 1 modules
 var stream_collector = __webpack_require__(596);
 // EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/emitWarningIfUnsupportedVersion.js
@@ -3363,17 +3363,17 @@ const defaultRoleAssumers_decorateDefaultCredentialProvider = (provider) => (inp
 
 
 
-/***/ },
+/***/ }),
 
-/***/ 5125
-(module) {
+/***/ 5125:
+/***/ ((module) => {
 
 module.exports = {"rE":"3.968.0"};
 
-/***/ },
+/***/ }),
 
-/***/ 5762
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 5762:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   $: () => (/* binding */ extendedEncodeURIComponent)
@@ -3385,10 +3385,10 @@ function extendedEncodeURIComponent(str) {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 6702
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 6702:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   m: () => (/* binding */ NoAuthSigner)
@@ -3400,10 +3400,10 @@ class NoAuthSigner {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 7339
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 7339:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 
 // EXPORTS
@@ -3599,10 +3599,10 @@ class FromStringShapeDeserializer extends SerdeContext/* SerdeContext */.f {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 9959
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 9959:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   G: () => (/* binding */ splitHeader)
@@ -3646,7 +3646,7 @@ const splitHeader = (value) => {
 };
 
 
-/***/ }
+/***/ })
 
 };
 ;

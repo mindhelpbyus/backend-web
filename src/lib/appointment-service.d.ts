@@ -11,6 +11,7 @@ export interface CreateAppointmentInput {
     endTime: Date;
     type: string;
     organizationId?: number;
+    status?: string;
     notes?: string;
     videoRoomUrl?: string;
     videoRoomId?: string;
@@ -105,6 +106,11 @@ export declare class AppointmentService {
      * Confirm appointment
      */
     confirmAppointment(id: number): Promise<Appointment>;
+    /**
+     * Confirm payment for an appointment
+     * Atomically sets paymentTransactionId and transitions status to 'confirmed'
+     */
+    confirmPayment(id: number, paymentTransactionId: string): Promise<Appointment>;
     /**
      * Mark appointment as completed
      */

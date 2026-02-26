@@ -3,8 +3,8 @@ exports.id = 83;
 exports.ids = [83];
 exports.modules = {
 
-/***/ 5083
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 5083:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 
 // EXPORTS
@@ -138,8 +138,8 @@ var NodeUseFipsEndpointConfigOptions = __webpack_require__(8164);
 var hash_node_dist_es = __webpack_require__(1071);
 // EXTERNAL MODULE: ../../../node_modules/@smithy/node-config-provider/dist-es/configLoader.js + 5 modules
 var configLoader = __webpack_require__(2851);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/node-http-handler.js + 10 modules
-var node_http_handler = __webpack_require__(6403);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/node-http-handler.js + 9 modules
+var node_http_handler = __webpack_require__(7100);
 // EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/stream-collector/index.js + 1 modules
 var stream_collector = __webpack_require__(596);
 // EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/emitWarningIfUnsupportedVersion.js
@@ -772,14 +772,14 @@ class CreateTokenCommand extends command/* Command */.u
 
 
 
-/***/ },
+/***/ }),
 
-/***/ 5125
-(module) {
+/***/ 5125:
+/***/ ((module) => {
 
 module.exports = {"rE":"3.968.0"};
 
-/***/ }
+/***/ })
 
 };
 ;
