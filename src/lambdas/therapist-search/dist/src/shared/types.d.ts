@@ -93,6 +93,7 @@ export interface Appointment {
     client?: Client;
 }
 export interface ClientCreateRequest {
+    cognitoId?: string;
     email: string;
     firstName: string;
     lastName: string;

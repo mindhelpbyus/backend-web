@@ -255,9 +255,9 @@ function validateReviewCreate(data) {
     else if (data.reviewerName.length > 100) {
         errors.push('Reviewer name must not exceed 100 characters');
     }
-    if (!data.reviewerImagePath || typeof data.reviewerImagePath !== 'string' ||
-        data.reviewerImagePath.trim().length === 0) {
-        errors.push('Reviewer image path is required and must be a non-empty string');
+    // Optional reviewerImagePath
+    if (data.reviewerImagePath !== undefined && (typeof data.reviewerImagePath !== 'string' || data.reviewerImagePath.trim().length === 0)) {
+        errors.push('Reviewer image path, if provided, must be a non-empty string');
     }
     if (data.rating === undefined || data.rating === null ||
         typeof data.rating !== 'number' || data.rating < 1 || data.rating > 5) {

@@ -89,8 +89,17 @@ export declare class TherapistService {
         isActive?: boolean;
         acceptingNewClients?: boolean;
         specialties?: string[];
+        specialty?: string;
         languages?: string[];
         organizationId?: number;
+        location?: string;
+        minRating?: number;
+        minPrice?: number;
+        maxPrice?: number;
+        minYearsExperience?: number;
+        gender?: string;
+        availableDays?: string[];
+        sessionTypes?: string[];
     }, skip?: number, take?: number): Promise<any[]>;
     /**
      * Count therapists with optional filters
@@ -102,6 +111,15 @@ export declare class TherapistService {
         isActive?: boolean;
         acceptingNewClients?: boolean;
         organizationId?: number;
+        specialties?: string[];
+        specialty?: string;
+        languages?: string[];
+        location?: string;
+        minRating?: number;
+        minPrice?: number;
+        maxPrice?: number;
+        minYearsExperience?: number;
+        gender?: string;
     }): Promise<number>;
     /**
      * Update therapist

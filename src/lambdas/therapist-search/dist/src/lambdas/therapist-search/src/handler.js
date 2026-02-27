@@ -83,6 +83,10 @@ const handlerImpl = async (event) => {
             const timezone = queryParams.timezone || '';
             const licenseState = queryParams.licenseState || '';
             const npi = queryParams.npi || '';
+            const gender = queryParams.gender || '';
+            const languages = queryParams.languages ? queryParams.languages.split(',') : [];
+            const maxPrice = queryParams.maxPrice ? parseInt(queryParams.maxPrice) : undefined;
+            const availableDays = queryParams.availableDays ? queryParams.availableDays.split(',') : [];
             const limit = Math.min(parseInt(queryParams.limit || "20"), 100);
             const offset = parseInt(queryParams.offset || "0");
             logger.info('Searching therapists', {
@@ -97,6 +101,10 @@ const handlerImpl = async (event) => {
                 timezone,
                 licenseState,
                 npi,
+                gender,
+                languages,
+                maxPrice,
+                availableDays,
                 limit,
                 offset
             });
@@ -122,6 +130,9 @@ const handlerImpl = async (event) => {
                             select: {
                                 title: true,
                                 clinicalSpecialties: true,
+                                languagesSpoken: true,
+                                sessionFees: true,
+                                weeklySchedule: true,
                                 location: true,
                                 rating: true,
                                 yearsOfExperience: true,
@@ -170,6 +181,28 @@ const handlerImpl = async (event) => {
                     }
                     if (npi && profile.npi !== npi) {
                         return false;
+                    }
+                    if (gender && therapist.gender?.toLowerCase() !== gender.toLowerCase()) {
+                        return false;
+                    }
+                    if (languages.length > 0) {
+                        const therapistLanguages = profile.languagesSpoken?.map(l => l.toLowerCase()) || [];
+                        if (!languages.some((lang) => therapistLanguages.includes(lang.toLowerCase()))) {
+                            return false;
+                        }
+                    }
+                    if (maxPrice !== undefined && (!profile.sessionFees || profile.sessionFees > maxPrice)) {
+                        return false;
+                    }
+                    if (availableDays.length > 0) {
+                        const schedule = profile.weeklySchedule || {};
+                        const hasAvailableDay = availableDays.some((day) => {
+                            const daySchedule = schedule[day.toLowerCase()];
+                            return daySchedule && daySchedule.isAvailable;
+                        });
+                        if (!hasAvailableDay) {
+                            return false;
+                        }
                     }
                     return true;
                 });

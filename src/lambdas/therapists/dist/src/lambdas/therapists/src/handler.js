@@ -174,6 +174,17 @@ const handlerImpl = async (event) => {
         if (path === "/therapists" && method === "GET") {
             const monitor = new logger_1.PerformanceMonitor(logger, 'list_therapists', logContext);
             const queryParams = parsedEvent.queryStringParameters || {};
+            // Parse filter parameters
+            const specialty = queryParams.specialty ? queryParams.specialty.toLowerCase() : undefined;
+            const location = queryParams.location || undefined;
+            const minRating = queryParams.minRating ? parseFloat(queryParams.minRating) : undefined;
+            const minPrice = queryParams.minPrice ? parseInt(queryParams.minPrice) : undefined;
+            const maxPrice = queryParams.maxPrice ? parseInt(queryParams.maxPrice) : undefined;
+            const minYearsExperience = queryParams.minYearsExperience ? parseInt(queryParams.minYearsExperience) : undefined;
+            const gender = queryParams.gender || undefined;
+            const languages = queryParams.languages ? queryParams.languages.split(',').map((l) => l.trim().toLowerCase()) : [];
+            const availableDays = queryParams.availableDays ? queryParams.availableDays.split(',') : [];
+            const sessionTypes = queryParams.sessionTypes ? queryParams.sessionTypes.split(',') : [];
             // Validate pagination parameters
             const paginationErrors = [];
             if (queryParams.limit !== undefined) {
@@ -197,21 +208,53 @@ const handlerImpl = async (event) => {
             }
             const limit = parseInt(queryParams.limit || "20");
             const skip = parseInt(queryParams.skip || "0");
-            logger.info('Fetching therapists list', {
+            logger.info('Fetching therapists list with filters', {
                 ...logContext,
                 limit,
-                skip
+                skip,
+                specialty,
+                location,
+                minRating,
+                minPrice,
+                maxPrice,
+                minYearsExperience,
+                gender,
+                languages,
+                availableDays,
+                sessionTypes
             });
             try {
                 const dbStart = Date.now();
-                const therapists = await therapistService.listTherapists({ isActive: true }, skip, Math.min(limit, 100));
+                const therapists = await therapistService.listTherapists({
+                    isActive: true,
+                    specialty,
+                    location,
+                    minRating,
+                    minPrice,
+                    maxPrice,
+                    minYearsExperience,
+                    gender,
+                    languages: languages.length > 0 ? languages : undefined,
+                    availableDays: availableDays.length > 0 ? availableDays : undefined,
+                    sessionTypes: sessionTypes.length > 0 ? sessionTypes : undefined
+                }, skip, Math.min(limit, 100));
                 const dbTime = Date.now() - dbStart;
                 logger.logDatabaseOperation('list', 'therapist', true, dbTime, {
                     ...logContext,
                     itemCount: therapists.length
                 });
                 const countStart = Date.now();
-                const total = await therapistService.countTherapists({ isActive: true });
+                const total = await therapistService.countTherapists({
+                    isActive: true,
+                    specialty,
+                    location,
+                    minRating,
+                    minPrice,
+                    maxPrice,
+                    minYearsExperience,
+                    gender,
+                    languages: languages.length > 0 ? languages : undefined
+                });
                 const countTime = Date.now() - countStart;
                 logger.logDatabaseOperation('count', 'therapist', true, countTime, logContext);
                 // Convert to snake_case for API response

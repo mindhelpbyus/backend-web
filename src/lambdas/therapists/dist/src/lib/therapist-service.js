@@ -154,6 +154,7 @@ class TherapistService {
                 skip,
                 take,
                 hasFilters: !!filters,
+                filters
             });
             const where = {
                 role: 'therapist',
@@ -164,26 +165,58 @@ class TherapistService {
             if (filters?.organizationId !== undefined) {
                 where.organizationId = filters.organizationId;
             }
+            if (filters?.gender && filters.gender.trim() !== '') {
+                where.gender = { equals: filters.gender, mode: 'insensitive' };
+            }
+            // Build therapistProfile filters
+            const profileWhere = {};
             if (filters?.acceptingNewClients !== undefined) {
-                where.therapistProfile = {
-                    acceptingNewClients: filters.acceptingNewClients,
-                };
+                profileWhere.acceptingNewClients = filters.acceptingNewClients;
             }
             if (filters?.specialties && filters.specialties.length > 0) {
-                where.therapistProfile = {
-                    ...where.therapistProfile,
-                    clinicalSpecialties: {
-                        hasSome: filters.specialties,
-                    },
+                profileWhere.clinicalSpecialties = {
+                    hasSome: filters.specialties,
+                };
+            }
+            if (filters?.specialty && filters.specialty.trim() !== '') {
+                // Use array_contains for partial matching
+                profileWhere.clinicalSpecialties = {
+                    has: filters.specialty,
                 };
             }
             if (filters?.languages && filters.languages.length > 0) {
-                where.therapistProfile = {
-                    ...where.therapistProfile,
-                    languagesSpoken: {
-                        hasSome: filters.languages,
-                    },
+                profileWhere.languagesSpoken = {
+                    hasSome: filters.languages,
                 };
+            }
+            if (filters?.location && filters.location.trim() !== '') {
+                profileWhere.location = {
+                    contains: filters.location,
+                    mode: 'insensitive'
+                };
+            }
+            if (filters?.minRating !== undefined) {
+                profileWhere.rating = {
+                    gte: filters.minRating
+                };
+            }
+            if (filters?.minPrice !== undefined || filters?.maxPrice !== undefined) {
+                profileWhere.sessionFees = {};
+                if (filters?.minPrice !== undefined) {
+                    profileWhere.sessionFees.gte = filters.minPrice;
+                }
+                if (filters?.maxPrice !== undefined) {
+                    profileWhere.sessionFees.lte = filters.maxPrice;
+                }
+            }
+            if (filters?.minYearsExperience !== undefined) {
+                profileWhere.yearsOfExperience = {
+                    gte: filters.minYearsExperience
+                };
+            }
+            // Apply profile filters if any exist
+            if (Object.keys(profileWhere).length > 0) {
+                where.therapistProfile = profileWhere;
             }
             const therapists = await this.prisma.user.findMany({
                 where,
@@ -192,10 +225,24 @@ class TherapistService {
                 take,
                 orderBy: { createdAt: 'desc' },
             });
+            // Post-filter for availableDays (requires checking JSON weeklySchedule)
+            let filteredTherapists = therapists;
+            if (filters?.availableDays && filters.availableDays.length > 0) {
+                filteredTherapists = therapists.filter(therapist => {
+                    const schedule = therapist.therapistProfile?.weeklySchedule;
+                    if (!schedule)
+                        return false;
+                    return filters.availableDays.some(day => {
+                        const daySchedule = schedule[day.toLowerCase()];
+                        return daySchedule && daySchedule.isAvailable;
+                    });
+                });
+            }
             logger.info('Therapists listed successfully', {
-                count: therapists.length,
+                count: filteredTherapists.length,
+                totalBeforeFilter: therapists.length
             });
-            return therapists;
+            return filteredTherapists;
         }
         catch (error) {
             logger.error('Error listing therapists', {
@@ -223,10 +270,57 @@ class TherapistService {
             if (filters?.organizationId !== undefined) {
                 where.organizationId = filters.organizationId;
             }
+            if (filters?.gender && filters.gender.trim() !== '') {
+                where.gender = { equals: filters.gender, mode: 'insensitive' };
+            }
+            // Build therapistProfile filters
+            const profileWhere = {};
             if (filters?.acceptingNewClients !== undefined) {
-                where.therapistProfile = {
-                    acceptingNewClients: filters.acceptingNewClients,
+                profileWhere.acceptingNewClients = filters.acceptingNewClients;
+            }
+            if (filters?.specialties && filters.specialties.length > 0) {
+                profileWhere.clinicalSpecialties = {
+                    hasSome: filters.specialties,
                 };
+            }
+            if (filters?.specialty && filters.specialty.trim() !== '') {
+                profileWhere.clinicalSpecialties = {
+                    has: filters.specialty,
+                };
+            }
+            if (filters?.languages && filters.languages.length > 0) {
+                profileWhere.languagesSpoken = {
+                    hasSome: filters.languages,
+                };
+            }
+            if (filters?.location && filters.location.trim() !== '') {
+                profileWhere.location = {
+                    contains: filters.location,
+                    mode: 'insensitive'
+                };
+            }
+            if (filters?.minRating !== undefined) {
+                profileWhere.rating = {
+                    gte: filters.minRating
+                };
+            }
+            if (filters?.minPrice !== undefined || filters?.maxPrice !== undefined) {
+                profileWhere.sessionFees = {};
+                if (filters?.minPrice !== undefined) {
+                    profileWhere.sessionFees.gte = filters.minPrice;
+                }
+                if (filters?.maxPrice !== undefined) {
+                    profileWhere.sessionFees.lte = filters.maxPrice;
+                }
+            }
+            if (filters?.minYearsExperience !== undefined) {
+                profileWhere.yearsOfExperience = {
+                    gte: filters.minYearsExperience
+                };
+            }
+            // Apply profile filters if any exist
+            if (Object.keys(profileWhere).length > 0) {
+                where.therapistProfile = profileWhere;
             }
             const count = await this.prisma.user.count({ where });
             logger.info('Therapists counted', { count });
