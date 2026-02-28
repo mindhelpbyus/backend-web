@@ -1060,7 +1060,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
           const cancelled = await appointmentService.cancelAppointment(appointmentId, {
             cancelledBy,
-            cancellationReason: event.body ? JSON.parse(event.body).cancellationReason : undefined,
+            cancellationReason: queryParams.cancellationReason || (event.body ? JSON.parse(event.body).cancellationReason : undefined),
           });
 
           logger.logBusinessLogic('appointment_cancellation', true, { cancelledBy }, fullContext);
