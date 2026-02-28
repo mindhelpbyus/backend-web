@@ -91,6 +91,8 @@ export interface Appointment {
   gst?: number;
   serviceCharge?: number;
   totalFees?: number;
+  paymentTransactionId?: string;
+  refundTransactionId?: string;
   notes?: string;
   videoRoomUrl?: string;
   videoRoomId?: string;

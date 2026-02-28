@@ -49,6 +49,30 @@ function toSnakeCase(obj: any): any {
   return obj;
 }
 
+// Helper function to transform appointment with enriched therapist data
+function transformAppointmentResponse(appointment: any): any {
+  const transformed = toSnakeCase(appointment);
+  
+  // Flatten therapist_profile data into therapist object
+  if (transformed.therapist && transformed.therapist.therapist_profile) {
+    const profile = transformed.therapist.therapist_profile;
+    transformed.therapist = {
+      ...transformed.therapist,
+      rating: profile.rating,
+      years_of_experience: profile.years_of_experience,
+      location: profile.location,
+      title: profile.title,
+      bio: profile.bio,
+      session_fees: profile.session_fees,
+      accepting_new_clients: profile.accepting_new_clients,
+    };
+    // Remove the nested therapist_profile object
+    delete transformed.therapist.therapist_profile;
+  }
+  
+  return transformed;
+}
+
 // Initialize Prisma services
 let appointmentService: AppointmentService | null = null;
 let appointmentBusinessLogicService: AppointmentBusinessLogicService | null = null;
@@ -588,7 +612,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
         monitor.end(true, { itemCount: appointments.length });
 
-        const transformedAppointments = appointments.map(apt => toSnakeCase(apt));
+        const transformedAppointments = appointments.map(apt => transformAppointmentResponse(apt));
         const successResponse = errorHandler.formatPaginatedResponse(
           transformedAppointments,
           total,
@@ -645,7 +669,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
         const appointments = await appointmentService.getTherapistAppointments(
           parseInt(therapistId, 10),
-          20,
+          undefined,
           {
             status: Array.isArray(filters.status) ? filters.status[0] : filters.status,
             startDate: filters.startTime ? new Date(filters.startTime) : undefined,
@@ -655,7 +679,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
         monitor.end(true, { itemCount: appointments.length });
 
-        const transformedAppointments = appointments.map(apt => toSnakeCase(apt));
+        const transformedAppointments = appointments.map(apt => transformAppointmentResponse(apt));
         const successResponse = errorHandler.formatPaginatedResponse(
           transformedAppointments,
           appointments.length,
@@ -723,7 +747,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
         const appointments = await appointmentService.getClientAppointments(
           resolvedClientId,
-          20,
+          undefined,
           {
             status: Array.isArray(filters.status) ? filters.status[0] : filters.status,
             startDate: filters.startTime ? new Date(filters.startTime) : undefined,
@@ -733,7 +757,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
         monitor.end(true, { itemCount: appointments.length });
 
-        const transformedAppointments = appointments.map(apt => toSnakeCase(apt));
+        const transformedAppointments = appointments.map(apt => transformAppointmentResponse(apt));
         const successResponse = errorHandler.formatPaginatedResponse(
           transformedAppointments,
           appointments.length,
@@ -1058,12 +1082,96 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             return jsonResponse(errorResponse.statusCode, errorResponse.body);
           }
 
+          // Parse body to get refundTransactionId if provided (or we'll generate it)
+          const bodyData = event.body ? JSON.parse(event.body) : {};
+          let refundTransactionId = queryParams.refundTransactionId || bodyData.refundTransactionId;
+
+          // Process refund if appointment has payment and no refund ID provided
+          if (existing.paymentTransactionId && !refundTransactionId) {
+            logger.info('Processing refund for paid appointment', {
+              ...fullContext,
+              paymentTransactionId: existing.paymentTransactionId,
+              totalFees: existing.totalFees
+            });
+
+            try {
+              // Use require inside the handler to avoid top-level issues
+              const Razorpay = require('razorpay');
+              const keyId = process.env.RAZORPAY_KEY_ID || 'rzp_test_Rj2dYIRyp99oaS';
+              const keySecret = process.env.RAZORPAY_KEY_SECRET || 'NNBbFElOijSCAsqlBySTkMUF';
+
+              const instance = new Razorpay({
+                key_id: keyId,
+                key_secret: keySecret
+              });
+
+              // Calculate refund amount (full refund by default)
+              const refundAmount = existing.totalFees ? Math.round(existing.totalFees * 100) : undefined;
+
+              const refundOptions: any = {
+                speed: 'normal',
+                notes: {
+                  reason: queryParams.cancellationReason || bodyData.cancellationReason || 'Appointment cancelled',
+                  appointmentId: appointmentId.toString(),
+                  cancelledBy: cancelledBy.toString()
+                }
+              };
+
+              // Only include amount if we have it (omitting amount refunds the full payment)
+              if (refundAmount) {
+                refundOptions.amount = refundAmount;
+              }
+
+              logger.info('Initiating Razorpay refund', {
+                ...fullContext,
+                paymentId: existing.paymentTransactionId,
+                refundAmount,
+                refundOptions
+              });
+
+              const refund = await instance.payments.refund(existing.paymentTransactionId, refundOptions);
+
+              refundTransactionId = refund.id;
+
+              logger.info('Refund processed successfully', {
+                ...fullContext,
+                refundId: refund.id,
+                refundAmount: refund.amount,
+                refundStatus: refund.status
+              });
+
+            } catch (refundError: any) {
+              logger.error('Refund processing failed', {
+                ...fullContext,
+                error: refundError instanceof Error ? refundError.message : String(refundError),
+                errorDetails: refundError
+              });
+
+              // Log the refund failure but continue with cancellation
+              // The appointment will be cancelled but without a refund ID
+              // This allows manual refund processing later
+              logger.warn('Proceeding with cancellation despite refund failure', fullContext);
+            }
+          } else if (existing.paymentTransactionId && refundTransactionId) {
+            logger.info('Using provided refund transaction ID', {
+              ...fullContext,
+              refundTransactionId
+            });
+          } else {
+            logger.info('No payment to refund for this appointment', fullContext);
+          }
+
           const cancelled = await appointmentService.cancelAppointment(appointmentId, {
             cancelledBy,
-            cancellationReason: queryParams.cancellationReason || (event.body ? JSON.parse(event.body).cancellationReason : undefined),
+            cancellationReason: queryParams.cancellationReason || bodyData.cancellationReason,
+            refundTransactionId,
           });
 
-          logger.logBusinessLogic('appointment_cancellation', true, { cancelledBy }, fullContext);
+          logger.logBusinessLogic('appointment_cancellation', true, { 
+            cancelledBy,
+            refundTransactionId,
+            hadPayment: !!existing.paymentTransactionId
+          }, fullContext);
           monitor.end(true);
 
           const responseAppointment = toSnakeCase(cancelled);

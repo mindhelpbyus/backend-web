@@ -29,6 +29,7 @@ export interface UpdateAppointmentInput {
 export interface CancelAppointmentInput {
     cancelledBy: number;
     cancellationReason?: string;
+    refundTransactionId?: string;
 }
 export declare class AppointmentService {
     private prisma;

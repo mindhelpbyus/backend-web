@@ -46,6 +46,7 @@ export interface UpdateAppointmentInput {
 export interface CancelAppointmentInput {
   cancelledBy: number;
   cancellationReason?: string;
+  refundTransactionId?: string;
 }
 
 export class AppointmentService {
@@ -155,13 +156,19 @@ export class AppointmentService {
    */
   async getTherapistAppointments(
     therapistId: number,
-    limit: number = 20,
+    limit?: number,
     filters?: { status?: string; startDate?: Date; endDate?: Date }
   ): Promise<Appointment[]> {
     const where: any = { therapistId };
 
+    // Filter by status - exclude cancelled, completed, and no-show by default
     if (filters?.status) {
       where.status = filters.status;
+    } else {
+      // Default: only return active appointments (not cancelled, completed, or no-show)
+      where.status = {
+        notIn: ['cancelled', 'completed', 'no-show']
+      };
     }
 
     if (filters?.startDate || filters?.endDate) {
@@ -177,8 +184,7 @@ export class AppointmentService {
     return this.prisma.appointment.findMany({
       where,
       include: APPOINTMENT_INCLUDE,
-      take: Math.min(limit, 100),
-      orderBy: { startTime: 'asc' },
+      orderBy: { createdAt: 'desc' },
     });
   }
 
@@ -187,13 +193,19 @@ export class AppointmentService {
    */
   async getClientAppointments(
     clientId: number,
-    limit: number = 20,
+    limit?: number,
     filters?: { status?: string; startDate?: Date; endDate?: Date }
   ): Promise<Appointment[]> {
     const where: any = { clientId };
 
+    // Filter by status - exclude cancelled, completed, and no-show by default
     if (filters?.status) {
       where.status = filters.status;
+    } else {
+      // Default: only return active appointments (not cancelled, completed, or no-show)
+      where.status = {
+        notIn: ['cancelled', 'completed', 'no-show']
+      };
     }
 
     if (filters?.startDate || filters?.endDate) {
@@ -209,8 +221,7 @@ export class AppointmentService {
     return this.prisma.appointment.findMany({
       where,
       include: APPOINTMENT_INCLUDE,
-      take: Math.min(limit, 100),
-      orderBy: { startTime: 'asc' },
+      orderBy: { createdAt: 'desc' },
     });
   }
 
@@ -241,6 +252,7 @@ export class AppointmentService {
         cancelledAt: new Date(),
         cancelledBy: data.cancelledBy,
         cancellationReason: data.cancellationReason,
+        refundTransactionId: data.refundTransactionId,
       },
     });
   }
