@@ -27,6 +27,7 @@ export interface CreateAppointmentInput {
   type: string;
   organizationId?: number;
   status?: string;
+  consultingReason?: string;
   notes?: string;
   videoRoomUrl?: string;
   videoRoomId?: string;
@@ -62,6 +63,7 @@ export class AppointmentService {
         endTime: data.endTime,
         type: data.type,
         organizationId: data.organizationId,
+        consultingReason: data.consultingReason,
         notes: data.notes,
         videoRoomUrl: data.videoRoomUrl,
         videoRoomId: data.videoRoomId,
@@ -369,13 +371,32 @@ export class AppointmentService {
    * Confirm payment for an appointment
    * Atomically sets paymentTransactionId and transitions status to 'confirmed'
    */
-  async confirmPayment(id: number, paymentTransactionId: string): Promise<Appointment> {
+  async confirmPayment(
+    id: number, 
+    paymentTransactionId: string,
+    feeDetails?: {
+      sessionFees?: number;
+      gst?: number;
+      serviceCharge?: number;
+      totalFees?: number;
+    }
+  ): Promise<Appointment> {
+    const updateData: any = {
+      paymentTransactionId,
+      status: 'confirmed',
+    };
+
+    // Add fee details if provided
+    if (feeDetails) {
+      if (feeDetails.sessionFees !== undefined) updateData.sessionFees = feeDetails.sessionFees;
+      if (feeDetails.gst !== undefined) updateData.gst = feeDetails.gst;
+      if (feeDetails.serviceCharge !== undefined) updateData.serviceCharge = feeDetails.serviceCharge;
+      if (feeDetails.totalFees !== undefined) updateData.totalFees = feeDetails.totalFees;
+    }
+
     return this.prisma.appointment.update({
       where: { id },
-      data: {
-        paymentTransactionId,
-        status: 'confirmed',
-      },
+      data: updateData,
       include: APPOINTMENT_INCLUDE,
     });
   }
