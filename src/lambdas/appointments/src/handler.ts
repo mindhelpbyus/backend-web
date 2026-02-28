@@ -388,7 +388,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           }));
         }
 
-        // Verify appointment exists and is in 'scheduled' status
+        // Verify appointment exists and is in 'initiated' status
         const existing = await appointmentService.getAppointmentById(parsedAptId);
         if (!existing) {
           monitor.end(false);
@@ -401,21 +401,32 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           return jsonResponse(errorResponse.statusCode, errorResponse.body);
         }
 
-        if (existing.status !== 'scheduled') {
+        if (existing.status !== 'initiated') {
           monitor.end(false);
           return jsonResponse(400, JSON.stringify({
             success: false,
             error: {
               code: 'INVALID_STATUS',
-              message: `Cannot confirm payment for appointment in '${existing.status}' status. Appointment must be in 'scheduled' status.`
+              message: `Cannot confirm payment for appointment in '${existing.status}' status. Appointment must be in 'initiated' status.`
             },
             requestId,
             timestamp: new Date().toISOString()
           }));
         }
 
-        // Persist paymentTransactionId and set status to 'confirmed'
-        const updatedAppointment = await appointmentService.confirmPayment(parsedAptId, paymentTransactionId.trim());
+        // Persist paymentTransactionId, fee details, and set status to 'confirmed'
+        const feeDetails = {
+          sessionFees: body.sessionFees !== undefined ? parseFloat(String(body.sessionFees)) : undefined,
+          gst: body.gst !== undefined ? parseFloat(String(body.gst)) : undefined,
+          serviceCharge: body.serviceCharge !== undefined ? parseFloat(String(body.serviceCharge)) : undefined,
+          totalFees: body.totalFees !== undefined ? parseFloat(String(body.totalFees)) : undefined,
+        };
+
+        const updatedAppointment = await appointmentService.confirmPayment(
+          parsedAptId, 
+          paymentTransactionId.trim(),
+          feeDetails
+        );
 
         logger.logBusinessLogic('payment_confirmation', true, {
           appointmentId: parsedAptId.toString(),
@@ -490,6 +501,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           endTime: new Date(body.endTime),
           type: body.type || 'individual',
           status: body.status || 'scheduled',
+          consultingReason: body.consultingReason,
           notes: body.notes,
         };
 
