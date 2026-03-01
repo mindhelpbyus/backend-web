@@ -206,4 +206,3 @@ export interface LegacyDoctor {
     updatedAt?: string;
     isActive: boolean;
 }
-//# sourceMappingURL=doctor-schemas.d.ts.map

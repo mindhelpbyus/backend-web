@@ -56,4 +56,3 @@ export declare function validateAndThrow(data: any, validationFn: (data: any) =>
  * Validates data and returns boolean result
  */
 export declare function isValid(data: any, validationFn: (data: any) => string[]): boolean;
-//# sourceMappingURL=therapist-validation.d.ts.map

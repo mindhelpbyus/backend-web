@@ -155,4 +155,3 @@ export declare class ClinicalNoteService {
      */
     removeDiagnosis(id: number, diagnosis: string): Promise<ClinicalNote>;
 }
-//# sourceMappingURL=clinical-note-service.d.ts.map

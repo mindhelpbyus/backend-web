@@ -118,4 +118,3 @@ export declare class ClinicalNoteBusinessLogicService {
     getNotesByDiagnosisForReporting(diagnosisCode: string, organizationId?: number): Promise<any[]>;
 }
 export {};
-//# sourceMappingURL=clinical-note-business-logic-service.d.ts.map

@@ -1,5 +1,5 @@
 const path = require('path');
-const CopyPlugin = require('copy-webpack-plugin');
+const CopyWebpackPlugin = require('copy-webpack-plugin');
 
 module.exports = {
   entry: './src/handler.ts',
@@ -23,17 +23,26 @@ module.exports = {
     libraryTarget: 'commonjs2',
   },
   externals: {
-    'aws-sdk': 'aws-sdk',
-  },
-  optimization: {
-    minimize: false,
+    '@prisma/client': 'commonjs @prisma/client',
+    'aws-sdk': 'commonjs aws-sdk',
   },
   plugins: [
-    new CopyPlugin({
+    new CopyWebpackPlugin({
       patterns: [
         {
-          from: path.resolve(__dirname, '../../..', 'node_modules/.prisma/client'),
-          to: path.resolve(__dirname, 'dist', 'node_modules/.prisma/client'),
+          from: 'node_modules/.prisma/client',
+          to: 'node_modules/.prisma/client',
+          filter: (resourcePath) => {
+            // Only copy the Linux binary for Lambda, exclude other platform binaries
+            if (resourcePath.includes('.node')) {
+              return resourcePath.includes('linux-musl') || resourcePath.includes('rhel-openssl');
+            }
+            return true;
+          },
+        },
+        {
+          from: 'node_modules/@prisma/client',
+          to: 'node_modules/@prisma/client',
         },
       ],
     }),

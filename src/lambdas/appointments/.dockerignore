@@ -1,0 +1,10 @@
+node_modules
+src
+*.ts
+tsconfig.json
+webpack.config.js
+package.json
+package-lock.json
+.git
+.gitignore
+*.md

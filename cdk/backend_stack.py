@@ -1,5 +1,6 @@
 from aws_cdk import (
     Stack,
+    SecretValue,
     aws_dynamodb as dynamodb,  # Only for chatbot/websocket tables
     aws_lambda as _lambda,
     aws_apigatewayv2 as apigw,
@@ -113,13 +114,6 @@ class TelehealthBackendStack(Stack):
             removal_policy=RemovalPolicy.DESTROY
         )
 
-        therapists_log_group = logs.LogGroup(
-            self, "TherapistsLambdaLogGroup",
-            log_group_name="/aws/lambda/therapists",
-            retention=logs.RetentionDays.ONE_MONTH,
-            removal_policy=RemovalPolicy.DESTROY
-        )
-
         appointments_log_group = logs.LogGroup(
             self, "AppointmentsLambdaLogGroup",
             log_group_name="/aws/lambda/appointments",
@@ -133,6 +127,43 @@ class TelehealthBackendStack(Stack):
             log_group_name="/aws/apigateway/telehealth-api-access-logs",
             retention=logs.RetentionDays.ONE_WEEK,
             removal_policy=RemovalPolicy.DESTROY
+        )
+
+        # ========================================
+        # Secrets Manager - Create BEFORE Lambda Role
+        # ========================================
+        
+        # Create database credentials in Secrets Manager
+        # NOTE: This must be created before lambda_role because the role references it
+        db_credentials = secretsmanager.Secret(
+            self, "DBCredentials",
+            secret_name="telehealth/rds/credentials",
+            description="Database credentials for Telehealth RDS PostgreSQL",
+            generate_secret_string=secretsmanager.SecretStringGenerator(
+                secret_string_template='{"username": "postgres"}',
+                generate_string_key="password",
+                exclude_punctuation=True,
+                password_length=32
+            )
+        )
+
+        # Create JWT secret for authentication
+        jwt_secret = secretsmanager.Secret(
+            self, "JWTSecret",
+            secret_name="telehealth/jwt-secret",
+            description="JWT secret key for authentication",
+            generate_secret_string=secretsmanager.SecretStringGenerator(
+                exclude_punctuation=True,
+                password_length=64
+            )
+        )
+
+        # Create OpenAI API key secret (placeholder - update with actual key after deployment)
+        openai_secret = secretsmanager.Secret(
+            self, "OpenAISecret",
+            secret_name="telehealth/openai-api-key",
+            description="OpenAI API key for chatbot functionality",
+            secret_string_value=SecretValue.unsafe_plain_text("PLACEHOLDER-UPDATE-AFTER-DEPLOYMENT")
         )
 
         lambda_role = iam.Role(
@@ -174,7 +205,11 @@ class TelehealthBackendStack(Stack):
                 "secretsmanager:GetSecretValue",
                 "secretsmanager:DescribeSecret"
             ],
-            resources=[db_credentials.secret_arn]
+            resources=[
+                db_credentials.secret_arn,
+                jwt_secret.secret_arn,
+                openai_secret.secret_arn
+            ]
         ))
 
         # Grant VPC networking permissions for Lambda ENI management
@@ -198,19 +233,6 @@ class TelehealthBackendStack(Stack):
         # RDS PostgreSQL Database Infrastructure
         # ========================================
 
-        # Create database credentials in Secrets Manager
-        db_credentials = secretsmanager.Secret(
-            self, "DBCredentials",
-            secret_name="telehealth/rds/credentials",
-            description="Database credentials for Telehealth RDS PostgreSQL",
-            generate_secret_string=secretsmanager.SecretStringGenerator(
-                secret_string_template='{"username": "postgres"}',
-                generate_string_key="password",
-                exclude_punctuation=True,
-                password_length=32
-            )
-        )
-
         # Create RDS parameter group for performance tuning
         rds_parameter_group = rds.ParameterGroup(
             self, "RDSParameterGroup",
@@ -231,11 +253,11 @@ class TelehealthBackendStack(Stack):
         rds_instance = rds.DatabaseInstance(
             self, "TelehealthRDS",
             engine=rds.DatabaseInstanceEngine.postgres(
-                version=rds.PostgresEngineVersion.VER_15_4
+                version=rds.PostgresEngineVersion.VER_15_7
             ),
             instance_type=ec2.InstanceType.of(
                 ec2.InstanceClass.BURSTABLE3,
-                ec2.InstanceSize.MEDIUM  # db.t3.medium
+                ec2.InstanceSize.MICRO  # db.t3.micro - cheapest option
             ),
             vpc=vpc,
             vpc_subnets=ec2.SubnetSelection(
@@ -249,7 +271,7 @@ class TelehealthBackendStack(Stack):
             storage_encrypted=True,
             multi_az=True,  # High availability with Multi-AZ deployment
             backup_retention=Duration.days(7),  # 7-day backup retention
-            deletion_protection=True,  # Prevent accidental deletion
+            deletion_protection=False,  # Allow deletion for testing
             removal_policy=RemovalPolicy.SNAPSHOT,  # Create snapshot on stack deletion
             cloudwatch_logs_exports=["postgresql"],  # Enable CloudWatch logs
             parameter_group=rds_parameter_group,
@@ -279,15 +301,6 @@ class TelehealthBackendStack(Stack):
         # ========================================
         # CloudWatch Log Groups
         # ========================================
-
-        # Create Therapist Basic Info Log Group
-        # Using consolidated entity naming: therapist-basic-info
-        therapist_basic_info_log_group = logs.LogGroup(
-            self, "TherapistBasicInfoLambdaLogGroup",
-            log_group_name="/aws/lambda/therapist-basic-info",
-            retention=logs.RetentionDays.ONE_MONTH,
-            removal_policy=RemovalPolicy.DESTROY
-        )
 
         # Create Therapist Profile Log Group
         # Using consolidated entity naming: therapist-profile
@@ -334,41 +347,11 @@ class TelehealthBackendStack(Stack):
                 "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
                 "DB_SECRET_ARN": db_credentials.secret_arn,
                 # Configuration
-                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
+                "JWT_SECRET_ARN": jwt_secret.secret_arn,
                 "REGION": self.region,
                 "NODE_ENV": "production",
                 "LOG_LEVEL": "INFO",
                 "SERVICE_NAME": "clients"
-            }
-        )
-
-
-        # Create Therapist Basic Info Lambda
-        therapist_basic_info_lambda = _lambda.Function(
-            self, "TherapistBasicInfoLambda",
-            runtime=_lambda.Runtime.NODEJS_18_X,
-            handler="dist/handler.handler",
-            code=_lambda.Code.from_asset("../src/lambdas/therapist-basic-info"),
-            role=lambda_role,
-            timeout=Duration.seconds(30),
-            memory_size=512,
-            log_group=therapist_basic_info_log_group,
-            vpc=vpc,
-            vpc_subnets=ec2.SubnetSelection(
-                subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS
-            ),
-            security_groups=[lambda_security_group],
-            environment={
-                # RDS configuration
-                "DATABASE_URL": f"postgresql://postgres:{{{{resolve:secretsmanager:{db_credentials.secret_arn}:SecretString:password}}}}@{rds_proxy.endpoint}:5432/bedrockhealth",
-                "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
-                "DB_SECRET_ARN": db_credentials.secret_arn,
-                # Configuration
-                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
-                "REGION": self.region,
-                "NODE_ENV": "production",
-                "LOG_LEVEL": "INFO",
-                "SERVICE_NAME": "therapist-basic-info"
             }
         )
 
@@ -393,7 +376,7 @@ class TelehealthBackendStack(Stack):
                 "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
                 "DB_SECRET_ARN": db_credentials.secret_arn,
                 # Configuration
-                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
+                "JWT_SECRET_ARN": jwt_secret.secret_arn,
                 "REGION": self.region,
                 "NODE_ENV": "production",
                 "LOG_LEVEL": "INFO",
@@ -422,7 +405,7 @@ class TelehealthBackendStack(Stack):
                 "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
                 "DB_SECRET_ARN": db_credentials.secret_arn,
                 # Configuration
-                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
+                "JWT_SECRET_ARN": jwt_secret.secret_arn,
                 "REGION": self.region,
                 "NODE_ENV": "production",
                 "LOG_LEVEL": "INFO",
@@ -451,7 +434,7 @@ class TelehealthBackendStack(Stack):
                 "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
                 "DB_SECRET_ARN": db_credentials.secret_arn,
                 # Configuration
-                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
+                "JWT_SECRET_ARN": jwt_secret.secret_arn,
                 "REGION": self.region,
                 "NODE_ENV": "production",
                 "LOG_LEVEL": "INFO",
@@ -489,7 +472,7 @@ class TelehealthBackendStack(Stack):
                 "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
                 "DB_SECRET_ARN": db_credentials.secret_arn,
                 # Configuration
-                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
+                "JWT_SECRET_ARN": jwt_secret.secret_arn,
                 "REGION": self.region,
                 "NODE_ENV": "production",
                 "LOG_LEVEL": "INFO",
@@ -499,12 +482,89 @@ class TelehealthBackendStack(Stack):
             }
         )
 
-        # Create Appointments Lambda
-        appointments_lambda = _lambda.Function(
-            self, "AppointmentsLambda",
+        # Create Therapist Search Log Group
+        therapist_search_log_group = logs.LogGroup(
+            self, "TherapistSearchLambdaLogGroup",
+            log_group_name="/aws/lambda/therapist-search",
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=RemovalPolicy.DESTROY
+        )
+
+        # Create Therapist Search Lambda
+        therapist_search_lambda = _lambda.Function(
+            self, "TherapistSearchLambda",
             runtime=_lambda.Runtime.NODEJS_18_X,
             handler="dist/handler.handler",
-            code=_lambda.Code.from_asset("../src/lambdas/appointments"),
+            code=_lambda.Code.from_asset("../src/lambdas/therapist-search"),
+            role=lambda_role,
+            timeout=Duration.seconds(30),
+            memory_size=512,
+            log_group=therapist_search_log_group,
+            vpc=vpc,
+            vpc_subnets=ec2.SubnetSelection(
+                subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS
+            ),
+            security_groups=[lambda_security_group],
+            environment={
+                # RDS configuration
+                "DATABASE_URL": f"postgresql://postgres:{{{{resolve:secretsmanager:{db_credentials.secret_arn}:SecretString:password}}}}@{rds_proxy.endpoint}:5432/bedrockhealth",
+                "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
+                "DB_SECRET_ARN": db_credentials.secret_arn,
+                # Configuration
+                "JWT_SECRET_ARN": jwt_secret.secret_arn,
+                "REGION": self.region,
+                "NODE_ENV": "production",
+                "LOG_LEVEL": "INFO",
+                "SERVICE_NAME": "therapist-search"
+            }
+        )
+
+        # Create Therapists (Basic CRUD) Log Group
+        therapists_log_group = logs.LogGroup(
+            self, "TherapistsLambdaLogGroup",
+            log_group_name="/aws/lambda/therapists",
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=RemovalPolicy.DESTROY
+        )
+
+        # Create Therapists Lambda (Basic CRUD operations)
+        therapists_lambda = _lambda.Function(
+            self, "TherapistsLambda",
+            runtime=_lambda.Runtime.NODEJS_18_X,
+            handler="dist/handler.handler",
+            code=_lambda.Code.from_asset("../src/lambdas/therapists"),
+            role=lambda_role,
+            timeout=Duration.seconds(30),
+            memory_size=512,
+            log_group=therapists_log_group,
+            vpc=vpc,
+            vpc_subnets=ec2.SubnetSelection(
+                subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS
+            ),
+            security_groups=[lambda_security_group],
+            environment={
+                # RDS configuration
+                "DATABASE_URL": f"postgresql://postgres:{{{{resolve:secretsmanager:{db_credentials.secret_arn}:SecretString:password}}}}@{rds_proxy.endpoint}:5432/bedrockhealth",
+                "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
+                "DB_SECRET_ARN": db_credentials.secret_arn,
+                # Configuration
+                "JWT_SECRET_ARN": jwt_secret.secret_arn,
+                "REGION": self.region,
+                "NODE_ENV": "production",
+                "LOG_LEVEL": "INFO",
+                "SERVICE_NAME": "therapists"
+            }
+        )
+
+        # Create Appointments Lambda
+        appointments_lambda = _lambda.Function(
+            self, "AppointmentsLambdaNew",
+            runtime=_lambda.Runtime.NODEJS_18_X,
+            handler="handler.handler",
+            code=_lambda.Code.from_asset(
+                "../src/lambdas/appointments/dist",
+                exclude=["*.ts", "*.map"]
+            ),
             role=lambda_role,
             timeout=Duration.seconds(30),
             log_group=appointments_log_group,
@@ -519,11 +579,48 @@ class TelehealthBackendStack(Stack):
                 "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
                 "DB_SECRET_ARN": db_credentials.secret_arn,
                 # Configuration
-                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
+                "JWT_SECRET_ARN": jwt_secret.secret_arn,
                 "REGION": self.region,
                 "NODE_ENV": "production",
                 "LOG_LEVEL": "INFO",
                 "SERVICE_NAME": "appointments"
+            }
+        )
+
+        # Create Clinical Notes Log Group
+        clinical_notes_log_group = logs.LogGroup(
+            self, "ClinicalNotesLambdaLogGroup",
+            log_group_name="/aws/lambda/clinical-notes",
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=RemovalPolicy.DESTROY
+        )
+
+        # Create Clinical Notes Lambda
+        clinical_notes_lambda = _lambda.Function(
+            self, "ClinicalNotesLambda",
+            runtime=_lambda.Runtime.NODEJS_18_X,
+            handler="dist/handler.handler",
+            code=_lambda.Code.from_asset("../src/lambdas/clinical-notes"),
+            role=lambda_role,
+            timeout=Duration.seconds(30),
+            memory_size=512,
+            log_group=clinical_notes_log_group,
+            vpc=vpc,
+            vpc_subnets=ec2.SubnetSelection(
+                subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS
+            ),
+            security_groups=[lambda_security_group],
+            environment={
+                # RDS configuration
+                "DATABASE_URL": f"postgresql://postgres:{{{{resolve:secretsmanager:{db_credentials.secret_arn}:SecretString:password}}}}@{rds_proxy.endpoint}:5432/bedrockhealth",
+                "RDS_PROXY_ENDPOINT": rds_proxy.endpoint,
+                "DB_SECRET_ARN": db_credentials.secret_arn,
+                # Configuration
+                "JWT_SECRET_ARN": jwt_secret.secret_arn,
+                "REGION": self.region,
+                "NODE_ENV": "production",
+                "LOG_LEVEL": "INFO",
+                "SERVICE_NAME": "clinical-notes"
             }
         )
 
@@ -549,8 +646,8 @@ class TelehealthBackendStack(Stack):
             log_group=chatbot_log_group,
             environment={
                 "CHAT_SESSIONS_TABLE": chat_sessions_table.table_name,
-                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
-                "OPENAI_API_KEY": "your-openai-api-key-here",
+                "JWT_SECRET_ARN": jwt_secret.secret_arn,
+                "OPENAI_API_KEY_ARN": openai_secret.secret_arn,
                 "OPENAI_MODEL": "gpt-3.5-turbo",
                 "MAX_TOKENS": "1000",
                 "TEMPERATURE": "0.7",
@@ -610,6 +707,18 @@ class TelehealthBackendStack(Stack):
             resources=["*"]
         ))
 
+        # Grant Secrets Manager permissions
+        websocket_lambda_role.add_to_policy(iam.PolicyStatement(
+            effect=iam.Effect.ALLOW,
+            actions=[
+                "secretsmanager:GetSecretValue",
+                "secretsmanager:DescribeSecret"
+            ],
+            resources=[
+                jwt_secret.secret_arn
+            ]
+        ))
+
         # Grant table access
         chat_sessions_table.grant_read_write_data(websocket_lambda_role)
         websocket_connections_table.grant_read_write_data(websocket_lambda_role)
@@ -629,7 +738,7 @@ class TelehealthBackendStack(Stack):
                 "BEDROCK_MODEL_ID": "amazon.nova-lite-v1:0",
                 "MAX_TOKENS": "2000",
                 "TEMPERATURE": "0.7",
-                "JWT_SECRET": "your-super-secret-jwt-key-change-in-production",
+                "JWT_SECRET_ARN": jwt_secret.secret_arn,
                 "REGION": self.region,
                 "NODE_ENV": "production",
                 "LOG_LEVEL": "INFO",
@@ -680,6 +789,7 @@ class TelehealthBackendStack(Stack):
         )
 
         # Create HTTP API with access logging
+        # Note: HttpApi automatically creates a $default stage, so we don't need to create it explicitly
         http_api = apigw.HttpApi(
             self, "TelehealthAPI",
             cors_preflight={
@@ -690,13 +800,8 @@ class TelehealthBackendStack(Stack):
             }
         )
 
-        # Create API Gateway stage
-        api_stage = apigw.HttpStage(
-            self, "TelehealthAPIStage",
-            http_api=http_api,
-            stage_name="$default",
-            auto_deploy=True
-        )
+        # Get reference to the default stage (automatically created by HttpApi)
+        api_stage = http_api.default_stage
 
         # ========================================
         # CloudWatch Alarms for RDS
@@ -711,8 +816,8 @@ class TelehealthBackendStack(Stack):
                 period=Duration.minutes(5),
                 statistic="Average"
             ),
-            threshold=80,  # 80% CPU utilization
-            evaluation_periods=2,
+            threshold=85,  # 85% CPU utilization (higher threshold for micro instance)
+            evaluation_periods=3,  # More periods to avoid false alarms
             treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
         )
 
@@ -725,8 +830,8 @@ class TelehealthBackendStack(Stack):
                 period=Duration.minutes(5),
                 statistic="Average"
             ),
-            threshold=80,  # 80 connections
-            evaluation_periods=2,
+            threshold=60,  # 60 connections (micro instance has ~80 max connections)
+            evaluation_periods=3,
             treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
         )
 
@@ -748,33 +853,6 @@ class TelehealthBackendStack(Stack):
         # ========================================
         # CloudWatch Alarms for Lambda Functions
         # ========================================
-
-        # Therapist Basic Info Lambda Alarms
-        cloudwatch.Alarm(
-            self, "TherapistBasicInfoLambdaErrorAlarm",
-            alarm_name="TherapistBasicInfoLambda-Errors",
-            alarm_description="Alarm for Therapist Basic Info Lambda errors",
-            metric=therapist_basic_info_lambda.metric_errors(
-                period=Duration.minutes(5),
-                statistic="Sum"
-            ),
-            threshold=5,
-            evaluation_periods=2,
-            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
-        )
-
-        cloudwatch.Alarm(
-            self, "TherapistBasicInfoLambdaDurationAlarm",
-            alarm_name="TherapistBasicInfoLambda-Duration",
-            alarm_description="Alarm for Therapist Basic Info Lambda high duration",
-            metric=therapist_basic_info_lambda.metric_duration(
-                period=Duration.minutes(5),
-                statistic="Average"
-            ),
-            threshold=25000,  # 25 seconds (close to 30s timeout)
-            evaluation_periods=2,
-            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
-        )
 
         # Therapist Profile Lambda Alarms
         cloudwatch.Alarm(
@@ -884,6 +962,87 @@ class TelehealthBackendStack(Stack):
             treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
         )
 
+        # Therapist Search Lambda Alarms
+        cloudwatch.Alarm(
+            self, "TherapistSearchLambdaErrorAlarm",
+            alarm_name="TherapistSearchLambda-Errors",
+            alarm_description="Alarm for Therapist Search Lambda errors",
+            metric=therapist_search_lambda.metric_errors(
+                period=Duration.minutes(5),
+                statistic="Sum"
+            ),
+            threshold=5,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        cloudwatch.Alarm(
+            self, "TherapistSearchLambdaDurationAlarm",
+            alarm_name="TherapistSearchLambda-Duration",
+            alarm_description="Alarm for Therapist Search Lambda high duration",
+            metric=therapist_search_lambda.metric_duration(
+                period=Duration.minutes(5),
+                statistic="Average"
+            ),
+            threshold=25000,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        # Therapists Lambda Alarms
+        cloudwatch.Alarm(
+            self, "TherapistsLambdaErrorAlarm",
+            alarm_name="TherapistsLambda-Errors",
+            alarm_description="Alarm for Therapists Lambda errors",
+            metric=therapists_lambda.metric_errors(
+                period=Duration.minutes(5),
+                statistic="Sum"
+            ),
+            threshold=5,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        cloudwatch.Alarm(
+            self, "TherapistsLambdaDurationAlarm",
+            alarm_name="TherapistsLambda-Duration",
+            alarm_description="Alarm for Therapists Lambda high duration",
+            metric=therapists_lambda.metric_duration(
+                period=Duration.minutes(5),
+                statistic="Average"
+            ),
+            threshold=25000,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        # Clinical Notes Lambda Alarms
+        cloudwatch.Alarm(
+            self, "ClinicalNotesLambdaErrorAlarm",
+            alarm_name="ClinicalNotesLambda-Errors",
+            alarm_description="Alarm for Clinical Notes Lambda errors",
+            metric=clinical_notes_lambda.metric_errors(
+                period=Duration.minutes(5),
+                statistic="Sum"
+            ),
+            threshold=5,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
+        cloudwatch.Alarm(
+            self, "ClinicalNotesLambdaDurationAlarm",
+            alarm_name="ClinicalNotesLambda-Duration",
+            alarm_description="Alarm for Clinical Notes Lambda high duration",
+            metric=clinical_notes_lambda.metric_duration(
+                period=Duration.minutes(5),
+                statistic="Average"
+            ),
+            threshold=25000,
+            evaluation_periods=2,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING
+        )
+
         # API Gateway 4XX and 5XX Error Alarms
         cloudwatch.Alarm(
             self, "ApiGateway4XXErrorAlarm",
@@ -945,12 +1104,6 @@ class TelehealthBackendStack(Stack):
             clients_lambda
         )
 
-
-        therapist_basic_info_integration = apigw_integrations.HttpLambdaIntegration(
-            "TherapistBasicInfoIntegration",
-            therapist_basic_info_lambda
-        )
-
         therapist_profile_integration = apigw_integrations.HttpLambdaIntegration(
             "TherapistProfileIntegration",
             therapist_profile_lambda
@@ -971,9 +1124,24 @@ class TelehealthBackendStack(Stack):
             therapist_aggregation_lambda
         )
 
+        therapist_search_integration = apigw_integrations.HttpLambdaIntegration(
+            "TherapistSearchIntegration",
+            therapist_search_lambda
+        )
+
+        therapists_integration = apigw_integrations.HttpLambdaIntegration(
+            "TherapistsIntegration",
+            therapists_lambda
+        )
+
         appointments_integration = apigw_integrations.HttpLambdaIntegration(
             "AppointmentsIntegration",
             appointments_lambda
+        )
+
+        clinical_notes_integration = apigw_integrations.HttpLambdaIntegration(
+            "ClinicalNotesIntegration",
+            clinical_notes_lambda
         )
 
         chatbot_integration = apigw_integrations.HttpLambdaIntegration(
@@ -1010,19 +1178,6 @@ class TelehealthBackendStack(Stack):
             path="/clients/{clientId}/reviews",
             methods=[apigw.HttpMethod.POST],
             integration=clients_integration
-        )
-
-        # Therapist Basic Info routes
-        http_api.add_routes(
-            path="/therapists/basic",
-            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
-            integration=therapist_basic_info_integration
-        )
-
-        http_api.add_routes(
-            path="/therapists/basic/{therapistId}",
-            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE, apigw.HttpMethod.OPTIONS],
-            integration=therapist_basic_info_integration
         )
 
         # Therapist Profile routes
@@ -1134,10 +1289,29 @@ class TelehealthBackendStack(Stack):
             integration=therapist_aggregation_integration
         )
 
+        # Therapists (Basic CRUD) routes
+        http_api.add_routes(
+            path="/therapists",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
+            integration=therapists_integration
+        )
+
+        http_api.add_routes(
+            path="/therapists/{therapistId}",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE, apigw.HttpMethod.OPTIONS],
+            integration=therapists_integration
+        )
+
         # Appointment routes
         http_api.add_routes(
             path="/appointments",
             methods=[apigw.HttpMethod.GET, apigw.HttpMethod.POST],
+            integration=appointments_integration
+        )
+
+        http_api.add_routes(
+            path="/appointments/order",
+            methods=[apigw.HttpMethod.POST],
             integration=appointments_integration
         )
 
@@ -1154,9 +1328,88 @@ class TelehealthBackendStack(Stack):
         )
 
         http_api.add_routes(
+            path="/appointments/client/{clientId}",
+            methods=[apigw.HttpMethod.GET],
+            integration=appointments_integration
+        )
+
+        http_api.add_routes(
             path="/appointments/therapist",
             methods=[apigw.HttpMethod.GET],
             integration=appointments_integration
+        )
+
+        http_api.add_routes(
+            path="/appointments/therapist/{therapistId}",
+            methods=[apigw.HttpMethod.GET],
+            integration=appointments_integration
+        )
+
+        http_api.add_routes(
+            path="/appointments/payment/confirm",
+            methods=[apigw.HttpMethod.POST],
+            integration=appointments_integration
+        )
+
+        # Clinical Notes routes
+        http_api.add_routes(
+            path="/clinical-notes",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
+            integration=clinical_notes_integration
+        )
+
+        http_api.add_routes(
+            path="/clinical-notes/{noteId}",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.PUT, apigw.HttpMethod.DELETE, apigw.HttpMethod.OPTIONS],
+            integration=clinical_notes_integration
+        )
+
+        http_api.add_routes(
+            path="/clinical-notes/{noteId}/sign",
+            methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
+            integration=clinical_notes_integration
+        )
+
+        http_api.add_routes(
+            path="/clinical-notes/{noteId}/addendum",
+            methods=[apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS],
+            integration=clinical_notes_integration
+        )
+
+        http_api.add_routes(
+            path="/clinical-notes/therapist",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
+            integration=clinical_notes_integration
+        )
+
+        http_api.add_routes(
+            path="/clinical-notes/client",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
+            integration=clinical_notes_integration
+        )
+
+        http_api.add_routes(
+            path="/clinical-notes/appointment",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
+            integration=clinical_notes_integration
+        )
+
+        http_api.add_routes(
+            path="/clinical-notes/signed",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
+            integration=clinical_notes_integration
+        )
+
+        http_api.add_routes(
+            path="/clinical-notes/type",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
+            integration=clinical_notes_integration
+        )
+
+        http_api.add_routes(
+            path="/clinical-notes/diagnosis",
+            methods=[apigw.HttpMethod.GET, apigw.HttpMethod.OPTIONS],
+            integration=clinical_notes_integration
         )
 
         # Chatbot routes
@@ -1191,15 +1444,21 @@ class TelehealthBackendStack(Stack):
         
         # Lambda Outputs
         CfnOutput(self, "ClientsLambdaArn", value=clients_lambda.function_arn)
-        CfnOutput(self, "TherapistBasicInfoLambdaArn", value=therapist_basic_info_lambda.function_arn)
         CfnOutput(self, "TherapistProfileLambdaArn", value=therapist_profile_lambda.function_arn)
         CfnOutput(self, "ConsultationServicesLambdaArn", value=consultation_services_lambda.function_arn)
-        CfnOutput(self, "TherapistAvailabilityLambdaArn", value=therapist_aggregation_lambda.function_arn)
+        CfnOutput(self, "TherapistAvailabilityLambdaArn", value=therapist_availability_lambda.function_arn)
         CfnOutput(self, "TherapistAggregationLambdaArn", value=therapist_aggregation_lambda.function_arn)
+        CfnOutput(self, "TherapistSearchLambdaArn", value=therapist_search_lambda.function_arn)
+        CfnOutput(self, "TherapistsLambdaArn", value=therapists_lambda.function_arn)
         CfnOutput(self, "AppointmentsLambdaArn", value=appointments_lambda.function_arn)
+        CfnOutput(self, "ClinicalNotesLambdaArn", value=clinical_notes_lambda.function_arn)
         CfnOutput(self, "ChatbotLambdaArn", value=chatbot_lambda.function_arn)
         CfnOutput(self, "WebSocketChatbotLambdaArn", value=websocket_chatbot_lambda.function_arn)
         
         # Chatbot DynamoDB Tables (still using DynamoDB)
         CfnOutput(self, "ChatSessionsTableName", value=chat_sessions_table.table_name)
         CfnOutput(self, "WebSocketConnectionsTableName", value=websocket_connections_table.table_name)
+        
+        # Secrets Manager Outputs
+        CfnOutput(self, "JWTSecretArn", value=jwt_secret.secret_arn, description="ARN of JWT secret in Secrets Manager")
+        CfnOutput(self, "OpenAISecretArn", value=openai_secret.secret_arn, description="ARN of OpenAI API key secret in Secrets Manager")

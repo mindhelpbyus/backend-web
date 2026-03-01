@@ -101,4 +101,3 @@ export declare class TherapistProfileService {
      */
     removeSpecialty(userId: number, specialty: string): Promise<TherapistProfile>;
 }
-//# sourceMappingURL=therapist-profile-service.d.ts.map
