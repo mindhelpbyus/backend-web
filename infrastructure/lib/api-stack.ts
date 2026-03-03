@@ -4,6 +4,7 @@ import * as apigateway from 'aws-cdk-lib/aws-apigatewayv2';
 import * as integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import { DatabaseStack } from './database-stack';
 import { EnvironmentConfig, getLambdaFunctionName } from '../config/environment';
@@ -14,19 +15,30 @@ export interface ApiStackProps extends cdk.StackProps {
   databaseStack: DatabaseStack;
 }
 
+/**
+ * API Stack — defines all Lambda functions and API Gateway routes.
+ *
+ * Lambda function names are aligned to the actual directories under
+ * src/lambdas/ so that CodeUri paths resolve correctly:
+ *   clients, therapists, therapist-profile, therapist-availability,
+ *   therapist-search, therapist-aggregation, consultation-services,
+ *   appointments, clinical-notes, chatbot, chatbot-websocket
+ */
 export class ApiStack extends cdk.Stack {
   public readonly httpApi: apigateway.HttpApi;
   public readonly websocketApi: apigateway.WebSocketApi;
   public readonly lambdaRole: iam.Role;
-  
-  // Lambda functions
-  public readonly doctorBasicInfoFunction: lambda.Function;
-  public readonly doctorProfileFunction: lambda.Function;
+
+  // Lambda functions — names match src/lambdas/ directories
+  public readonly clientsFunction: lambda.Function;
+  public readonly therapistsFunction: lambda.Function;
+  public readonly therapistProfileFunction: lambda.Function;
+  public readonly therapistAvailabilityFunction: lambda.Function;
+  public readonly therapistSearchFunction: lambda.Function;
+  public readonly therapistAggregationFunction: lambda.Function;
   public readonly consultationServicesFunction: lambda.Function;
-  public readonly doctorAvailabilityFunction: lambda.Function;
-  public readonly doctorAggregationFunction: lambda.Function;
-  public readonly patientsFunction: lambda.Function;
   public readonly appointmentsFunction: lambda.Function;
+  public readonly clinicalNotesFunction: lambda.Function;
   public readonly chatbotFunction: lambda.Function;
   public readonly websocketChatbotFunction: lambda.Function;
 
@@ -35,15 +47,29 @@ export class ApiStack extends cdk.Stack {
 
     const { environment, config, databaseStack } = props;
 
-    // Create Lambda execution role
+    // -------------------------------------------------------
+    // Secrets references (read-only — created by setup-secrets.sh)
+    // -------------------------------------------------------
+    const jwtSecret = secretsmanager.Secret.fromSecretNameV2(
+      this, 'JwtSecret', config.secrets.jwtSecretName
+    );
+    const openaiSecret = secretsmanager.Secret.fromSecretNameV2(
+      this, 'OpenaiSecret', config.secrets.openaiKeySecretName
+    );
+
+    // -------------------------------------------------------
+    // Lambda Execution Role
+    // -------------------------------------------------------
     this.lambdaRole = new iam.Role(this, 'LambdaExecutionRole', {
+      roleName: `telehealth-lambda-role-${environment}`,
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
       managedPolicies: [
         iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole'),
+        iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaVPCAccessExecutionRole'),
       ],
     });
 
-    // Grant CloudWatch Logs permissions for client, therapist, and appointment Lambda functions
+    // CloudWatch Logs
     this.lambdaRole.addToPolicy(new iam.PolicyStatement({
       sid: 'CloudWatchLogsAccess',
       effect: iam.Effect.ALLOW,
@@ -51,151 +77,138 @@ export class ApiStack extends cdk.Stack {
         'logs:CreateLogGroup',
         'logs:CreateLogStream',
         'logs:PutLogEvents',
-        'logs:DescribeLogStreams',
-        'logs:DescribeLogGroups',
       ],
       resources: ['*'],
     }));
 
-    // Grant DynamoDB permissions to client, therapist, and appointment tables
-    databaseStack.patientsTable.grantReadWriteData(this.lambdaRole);
-    databaseStack.doctorsTable.grantReadWriteData(this.lambdaRole);
-    databaseStack.appointmentsTable.grantReadWriteData(this.lambdaRole);
+    // Secrets Manager read access
+    this.lambdaRole.addToPolicy(new iam.PolicyStatement({
+      sid: 'SecretsManagerAccess',
+      effect: iam.Effect.ALLOW,
+      actions: [
+        'secretsmanager:GetSecretValue',
+      ],
+      resources: [
+        databaseStack.dbCredentials.secretArn,
+        jwtSecret.secretArn,
+        openaiSecret.secretArn,
+      ],
+    }));
+
+    // DynamoDB access (chatbot tables only)
     databaseStack.chatSessionsTable.grantReadWriteData(this.lambdaRole);
     databaseStack.websocketConnectionsTable.grantReadWriteData(this.lambdaRole);
-    databaseStack.doctorBasicInfoTable.grantReadWriteData(this.lambdaRole);
-    databaseStack.doctorProfileTable.grantReadWriteData(this.lambdaRole);
-    databaseStack.consultationServicesTable.grantReadWriteData(this.lambdaRole);
-    databaseStack.doctorAvailabilityTable.grantReadWriteData(this.lambdaRole);
 
-    // Create common environment variables
-    const commonEnvironment = {
+    // -------------------------------------------------------
+    // Common Lambda environment variables
+    // -------------------------------------------------------
+    const commonEnvironment: Record<string, string> = {
       NODE_ENV: config.nodeEnv,
       REGION: this.region,
-      LOG_LEVEL: environment === 'prod' ? 'INFO' : 'DEBUG',
-      
-      // Table names
-      PATIENTS_TABLE: databaseStack.patientsTable.tableName,
-      DOCTORS_TABLE: databaseStack.doctorsTable.tableName,
-      APPOINTMENTS_TABLE: databaseStack.appointmentsTable.tableName,
+      LOG_LEVEL: environment === 'prod' ? 'info' : 'debug',
+      // Database — Lambda reads the connection string via RDS Proxy
+      DATABASE_URL: `postgresql://postgres@${databaseStack.rdsProxy.endpoint}:5432/telehealth_db`,
+      DB_SECRET_ARN: databaseStack.dbCredentials.secretArn,
+      // Chatbot DynamoDB tables
       CHAT_SESSIONS_TABLE: databaseStack.chatSessionsTable.tableName,
       WEBSOCKET_CONNECTIONS_TABLE: databaseStack.websocketConnectionsTable.tableName,
-      DOCTOR_BASIC_INFO_TABLE: databaseStack.doctorBasicInfoTable.tableName,
-      DOCTOR_PROFILE_TABLE: databaseStack.doctorProfileTable.tableName,
-      CONSULTATION_SERVICES_TABLE: databaseStack.consultationServicesTable.tableName,
-      DOCTOR_AVAILABILITY_TABLE: databaseStack.doctorAvailabilityTable.tableName,
-      
       // Security
-      JWT_SECRET: environment === 'prod' 
-        ? 'CHANGE-IN-PRODUCTION-USE-SECRETS-MANAGER' 
-        : 'dev-jwt-secret-key',
+      JWT_SECRET_ARN: jwtSecret.secretArn,
     };
 
-    // Create Lambda functions
-    this.doctorBasicInfoFunction = this.createLambdaFunction(
-      'DoctorBasicInfoFunction',
-      'doctor-basic-info',
-      environment,
-      config,
-      {
-        ...commonEnvironment,
-        SERVICE_NAME: 'therapist-profile',
-      }
+    // VPC config for Lambda → RDS connectivity
+    const vpcConfig = {
+      vpc: databaseStack.vpc,
+      vpcSubnets: { subnetType: cdk.aws_ec2.SubnetType.PRIVATE_WITH_EGRESS },
+      securityGroups: [databaseStack.lambdaSecurityGroup],
+    };
+
+    // -------------------------------------------------------
+    // Lambda Functions — one per src/lambdas/ directory
+    // -------------------------------------------------------
+    this.clientsFunction = this.createLambdaFunction(
+      'ClientsFunction', 'clients', environment, config,
+      { ...commonEnvironment, SERVICE_NAME: 'clients' },
+      vpcConfig,
     );
 
-    this.doctorProfileFunction = this.createLambdaFunction(
-      'DoctorProfileFunction',
-      'doctor-profile',
-      environment,
-      config,
-      {
-        ...commonEnvironment,
-        SERVICE_NAME: 'therapist-extended-profile',
-      }
+    this.therapistsFunction = this.createLambdaFunction(
+      'TherapistsFunction', 'therapists', environment, config,
+      { ...commonEnvironment, SERVICE_NAME: 'therapists' },
+      vpcConfig,
     );
 
-    this.consultationServicesFunction = this.createLambdaFunction(
-      'ConsultationServicesFunction',
-      'consultation-services',
-      environment,
-      config,
-      {
-        ...commonEnvironment,
-        SERVICE_NAME: 'therapist-services',
-      }
+    this.therapistProfileFunction = this.createLambdaFunction(
+      'TherapistProfileFunction', 'therapist-profile', environment, config,
+      { ...commonEnvironment, SERVICE_NAME: 'therapist-profile' },
+      vpcConfig,
     );
 
-    this.doctorAvailabilityFunction = this.createLambdaFunction(
-      'DoctorAvailabilityFunction',
-      'doctor-availability',
-      environment,
-      config,
-      {
-        ...commonEnvironment,
-        SERVICE_NAME: 'therapist-availability',
-      }
+    this.therapistAvailabilityFunction = this.createLambdaFunction(
+      'TherapistAvailabilityFunction', 'therapist-availability', environment, config,
+      { ...commonEnvironment, SERVICE_NAME: 'therapist-availability' },
+      vpcConfig,
     );
 
-    this.doctorAggregationFunction = this.createLambdaFunction(
-      'DoctorAggregationFunction',
-      'doctor-aggregation',
-      environment,
-      config,
+    this.therapistSearchFunction = this.createLambdaFunction(
+      'TherapistSearchFunction', 'therapist-search', environment, config,
+      { ...commonEnvironment, SERVICE_NAME: 'therapist-search' },
+      vpcConfig,
+    );
+
+    this.therapistAggregationFunction = this.createLambdaFunction(
+      'TherapistAggregationFunction', 'therapist-aggregation', environment, config,
       {
         ...commonEnvironment,
-        SERVICE_NAME: 'doctor-aggregation',
+        SERVICE_NAME: 'therapist-aggregation',
         CACHE_TTL: '300000',
         CACHE_MAX_ENTRIES: '1000',
       },
-      1024 // Higher memory for aggregation
+      vpcConfig,
+      1024, // Higher memory for aggregation queries
     );
 
-    this.patientsFunction = this.createLambdaFunction(
-      'PatientsFunction',
-      'patients',
-      environment,
-      config,
-      {
-        ...commonEnvironment,
-        SERVICE_NAME: 'patients',
-      }
+    this.consultationServicesFunction = this.createLambdaFunction(
+      'ConsultationServicesFunction', 'consultation-services', environment, config,
+      { ...commonEnvironment, SERVICE_NAME: 'consultation-services' },
+      vpcConfig,
     );
 
     this.appointmentsFunction = this.createLambdaFunction(
-      'AppointmentsFunction',
-      'appointments',
-      environment,
-      config,
-      {
-        ...commonEnvironment,
-        SERVICE_NAME: 'appointments',
-      }
+      'AppointmentsFunction', 'appointments', environment, config,
+      { ...commonEnvironment, SERVICE_NAME: 'appointments' },
+      vpcConfig,
+    );
+
+    this.clinicalNotesFunction = this.createLambdaFunction(
+      'ClinicalNotesFunction', 'clinical-notes', environment, config,
+      { ...commonEnvironment, SERVICE_NAME: 'clinical-notes' },
+      vpcConfig,
     );
 
     this.chatbotFunction = this.createLambdaFunction(
-      'ChatbotFunction',
-      'chatbot',
-      environment,
-      config,
+      'ChatbotFunction', 'chatbot', environment, config,
       {
         ...commonEnvironment,
         SERVICE_NAME: 'chatbot',
-        OPENAI_API_KEY: 'your-openai-api-key-here',
-        OPENAI_MODEL: 'gpt-3.5-turbo',
+        OPENAI_SECRET_ARN: openaiSecret.secretArn,
+        BEDROCK_MODEL_ID: 'amazon.nova-lite-v1:0',
         MAX_TOKENS: '1000',
         TEMPERATURE: '0.7',
-      }
+      },
+      vpcConfig,
     );
 
-    // WebSocket Lambda role with permissions for chatbot functionality
+    // WebSocket Lambda — needs separate role for execute-api + Bedrock
     const websocketRole = new iam.Role(this, 'WebSocketLambdaRole', {
+      roleName: `telehealth-ws-lambda-role-${environment}`,
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
       managedPolicies: [
         iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole'),
+        iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaVPCAccessExecutionRole'),
       ],
     });
 
-    // Grant WebSocket API and Bedrock permissions for chatbot interactions
     websocketRole.addToPolicy(new iam.PolicyStatement({
       sid: 'WebSocketAndBedrockAccess',
       effect: iam.Effect.ALLOW,
@@ -205,6 +218,17 @@ export class ApiStack extends cdk.Stack {
         'bedrock:InvokeModelWithResponseStream',
       ],
       resources: ['*'],
+    }));
+
+    websocketRole.addToPolicy(new iam.PolicyStatement({
+      sid: 'SecretsManagerAccess',
+      effect: iam.Effect.ALLOW,
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [
+        databaseStack.dbCredentials.secretArn,
+        jwtSecret.secretArn,
+        openaiSecret.secretArn,
+      ],
     }));
 
     databaseStack.chatSessionsTable.grantReadWriteData(websocketRole);
@@ -218,20 +242,24 @@ export class ApiStack extends cdk.Stack {
       role: websocketRole,
       timeout: cdk.Duration.seconds(config.lambda.timeout),
       memorySize: config.lambda.memorySize,
-      logRetention: config.lambda.logRetention,
+      ...vpcConfig,
       environment: {
         ...commonEnvironment,
         SERVICE_NAME: 'chatbot-websocket',
+        OPENAI_SECRET_ARN: openaiSecret.secretArn,
         BEDROCK_MODEL_ID: 'amazon.nova-lite-v1:0',
         MAX_TOKENS: '2000',
         TEMPERATURE: '0.7',
       },
+      tracing: config.lambda.enableXRay ? lambda.Tracing.ACTIVE : lambda.Tracing.DISABLED,
     });
 
-    // Create HTTP API
+    // -------------------------------------------------------
+    // HTTP API Gateway
+    // -------------------------------------------------------
     this.httpApi = new apigateway.HttpApi(this, 'TelehealthHttpApi', {
       apiName: `telehealth-api-${environment}`,
-      description: `Telehealth HTTP API - ${environment.toUpperCase()} environment`,
+      description: `Telehealth HTTP API - ${environment.toUpperCase()}`,
       corsPreflight: {
         allowOrigins: config.security.corsOrigins,
         allowMethods: [
@@ -241,23 +269,23 @@ export class ApiStack extends cdk.Stack {
           apigateway.CorsHttpMethod.DELETE,
           apigateway.CorsHttpMethod.OPTIONS,
         ],
-        allowHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
+        allowHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-Api-Key'],
       },
     });
 
-    // Create WebSocket API
+    // -------------------------------------------------------
+    // WebSocket API Gateway
+    // -------------------------------------------------------
     this.websocketApi = new apigateway.WebSocketApi(this, 'TelehealthWebSocketApi', {
       apiName: `telehealth-websocket-${environment}`,
-      description: `Telehealth WebSocket API - ${environment.toUpperCase()} environment`,
+      description: `Telehealth WebSocket API - ${environment.toUpperCase()}`,
     });
 
-    // Add HTTP API routes
+    // Add all routes
     this.addHttpApiRoutes();
-
-    // Add WebSocket API routes
     this.addWebSocketApiRoutes();
 
-    // Create API stages
+    // Create stages
     new apigateway.HttpStage(this, 'HttpApiStage', {
       httpApi: this.httpApi,
       stageName: environment,
@@ -270,7 +298,9 @@ export class ApiStack extends cdk.Stack {
       autoDeploy: true,
     });
 
-    // Stack outputs
+    // -------------------------------------------------------
+    // Outputs
+    // -------------------------------------------------------
     new cdk.CfnOutput(this, 'HttpApiUrl', {
       value: this.httpApi.url!,
       exportName: `${environment}-http-api-url`,
@@ -292,15 +322,22 @@ export class ApiStack extends cdk.Stack {
     });
   }
 
+  // -------------------------------------------------------
+  // Helper: create a Lambda function with log group
+  // -------------------------------------------------------
   private createLambdaFunction(
     constructId: string,
     serviceName: string,
     environment: string,
     config: EnvironmentConfig,
     environmentVars: Record<string, string>,
-    memorySize?: number
+    vpcConfig: {
+      vpc: cdk.aws_ec2.IVpc;
+      vpcSubnets: cdk.aws_ec2.SubnetSelection;
+      securityGroups: cdk.aws_ec2.ISecurityGroup[];
+    },
+    memorySize?: number,
   ): lambda.Function {
-    // Create log group
     const logGroup = new logs.LogGroup(this, `${constructId}LogGroup`, {
       logGroupName: `/aws/lambda/${getLambdaFunctionName(serviceName, environment)}`,
       retention: config.lambda.logRetention,
@@ -316,177 +353,217 @@ export class ApiStack extends cdk.Stack {
       timeout: cdk.Duration.seconds(config.lambda.timeout),
       memorySize: memorySize || config.lambda.memorySize,
       logGroup,
+      ...vpcConfig,
       environment: environmentVars,
       tracing: config.lambda.enableXRay ? lambda.Tracing.ACTIVE : lambda.Tracing.DISABLED,
     });
   }
 
+  // -------------------------------------------------------
+  // HTTP API Routes — aligned to SAM template.yaml paths
+  // -------------------------------------------------------
   private addHttpApiRoutes(): void {
     // Create integrations
-    const doctorBasicInfoIntegration = new integrations.HttpLambdaIntegration(
-      'DoctorBasicInfoIntegration',
-      this.doctorBasicInfoFunction
+    const clientsIntegration = new integrations.HttpLambdaIntegration(
+      'ClientsIntegration', this.clientsFunction
     );
-
-    const doctorProfileIntegration = new integrations.HttpLambdaIntegration(
-      'DoctorProfileIntegration',
-      this.doctorProfileFunction
+    const therapistsIntegration = new integrations.HttpLambdaIntegration(
+      'TherapistsIntegration', this.therapistsFunction
     );
-
+    const therapistProfileIntegration = new integrations.HttpLambdaIntegration(
+      'TherapistProfileIntegration', this.therapistProfileFunction
+    );
+    const therapistAvailabilityIntegration = new integrations.HttpLambdaIntegration(
+      'TherapistAvailabilityIntegration', this.therapistAvailabilityFunction
+    );
+    const therapistSearchIntegration = new integrations.HttpLambdaIntegration(
+      'TherapistSearchIntegration', this.therapistSearchFunction
+    );
+    const therapistAggregationIntegration = new integrations.HttpLambdaIntegration(
+      'TherapistAggregationIntegration', this.therapistAggregationFunction
+    );
     const consultationServicesIntegration = new integrations.HttpLambdaIntegration(
-      'ConsultationServicesIntegration',
-      this.consultationServicesFunction
+      'ConsultationServicesIntegration', this.consultationServicesFunction
     );
-
-    const doctorAvailabilityIntegration = new integrations.HttpLambdaIntegration(
-      'DoctorAvailabilityIntegration',
-      this.doctorAvailabilityFunction
-    );
-
-    const doctorAggregationIntegration = new integrations.HttpLambdaIntegration(
-      'DoctorAggregationIntegration',
-      this.doctorAggregationFunction
-    );
-
-    const patientsIntegration = new integrations.HttpLambdaIntegration(
-      'PatientsIntegration',
-      this.patientsFunction
-    );
-
     const appointmentsIntegration = new integrations.HttpLambdaIntegration(
-      'AppointmentsIntegration',
-      this.appointmentsFunction
+      'AppointmentsIntegration', this.appointmentsFunction
     );
-
+    const clinicalNotesIntegration = new integrations.HttpLambdaIntegration(
+      'ClinicalNotesIntegration', this.clinicalNotesFunction
+    );
     const chatbotIntegration = new integrations.HttpLambdaIntegration(
-      'ChatbotIntegration',
-      this.chatbotFunction
+      'ChatbotIntegration', this.chatbotFunction
     );
 
-    // Doctor Basic Info routes
+    // --- Clients ---
     this.httpApi.addRoutes({
-      path: '/doctors/basic',
+      path: '/clients',
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
-      integration: doctorBasicInfoIntegration,
+      integration: clientsIntegration,
     });
-
     this.httpApi.addRoutes({
-      path: '/doctors/basic/{doctorId}',
+      path: '/clients/{clientId}',
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
-      integration: doctorBasicInfoIntegration,
+      integration: clientsIntegration,
     });
 
-    // Doctor Profile routes
+    // --- Therapists ---
     this.httpApi.addRoutes({
-      path: '/doctors/{doctorId}/profile',
-      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST, apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
-      integration: doctorProfileIntegration,
-    });
-
-    this.httpApi.addRoutes({
-      path: '/doctors/{doctorId}/profile/reviews',
+      path: '/therapists',
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
-      integration: doctorProfileIntegration,
+      integration: therapistsIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/therapists/{therapistId}',
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
+      integration: therapistsIntegration,
     });
 
-    // Consultation Services routes
+    // --- Therapist Profile ---
     this.httpApi.addRoutes({
-      path: '/doctors/{doctorId}/services',
+      path: '/therapists/{therapistId}/profile',
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST, apigateway.HttpMethod.PUT],
+      integration: therapistProfileIntegration,
+    });
+
+    // --- Therapist Availability ---
+    this.httpApi.addRoutes({
+      path: '/therapists/availability',
+      methods: [apigateway.HttpMethod.POST],
+      integration: therapistAvailabilityIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/therapists/availability/{therapistId}',
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PUT],
+      integration: therapistAvailabilityIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/therapists/availability/{therapistId}/slots',
+      methods: [apigateway.HttpMethod.GET],
+      integration: therapistAvailabilityIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/therapists/availability/{therapistId}/generate-slots',
+      methods: [apigateway.HttpMethod.POST],
+      integration: therapistAvailabilityIntegration,
+    });
+
+    // --- Therapist Search ---
+    this.httpApi.addRoutes({
+      path: '/therapists/search',
+      methods: [apigateway.HttpMethod.GET],
+      integration: therapistSearchIntegration,
+    });
+
+    // --- Therapist Aggregation ---
+    this.httpApi.addRoutes({
+      path: '/therapists/{therapistId}/complete',
+      methods: [apigateway.HttpMethod.GET],
+      integration: therapistAggregationIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/therapists/search/advanced',
+      methods: [apigateway.HttpMethod.GET],
+      integration: therapistAggregationIntegration,
+    });
+
+    // --- Consultation Services ---
+    this.httpApi.addRoutes({
+      path: '/therapists/{therapistId}/services',
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
       integration: consultationServicesIntegration,
     });
-
     this.httpApi.addRoutes({
-      path: '/doctors/{doctorId}/services/{serviceId}',
+      path: '/therapists/{therapistId}/services/{serviceId}',
       methods: [apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
       integration: consultationServicesIntegration,
     });
 
-    // Doctor Availability routes
-    this.httpApi.addRoutes({
-      path: '/doctors/{doctorId}/availability',
-      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
-      integration: doctorAvailabilityIntegration,
-    });
-
-    this.httpApi.addRoutes({
-      path: '/doctors/{doctorId}/availability/{availabilityId}',
-      methods: [apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
-      integration: doctorAvailabilityIntegration,
-    });
-
-    // Doctor Aggregation routes
-    this.httpApi.addRoutes({
-      path: '/doctors/{doctorId}/complete',
-      methods: [apigateway.HttpMethod.GET],
-      integration: doctorAggregationIntegration,
-    });
-
-    this.httpApi.addRoutes({
-      path: '/doctors/aggregated/{doctorId}',
-      methods: [apigateway.HttpMethod.GET],
-      integration: doctorAggregationIntegration,
-    });
-
-    this.httpApi.addRoutes({
-      path: '/doctors/search',
-      methods: [apigateway.HttpMethod.GET],
-      integration: doctorAggregationIntegration,
-    });
-
-    // Patient routes
-    this.httpApi.addRoutes({
-      path: '/patients',
-      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
-      integration: patientsIntegration,
-    });
-
-    this.httpApi.addRoutes({
-      path: '/patients/{patientId}',
-      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
-      integration: patientsIntegration,
-    });
-
-    // Auth routes
-    this.httpApi.addRoutes({
-      path: '/auth/signup',
-      methods: [apigateway.HttpMethod.POST],
-      integration: patientsIntegration,
-    });
-
-    this.httpApi.addRoutes({
-      path: '/auth/login',
-      methods: [apigateway.HttpMethod.POST],
-      integration: patientsIntegration,
-    });
-
-    // Appointment routes
+    // --- Appointments ---
     this.httpApi.addRoutes({
       path: '/appointments',
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
       integration: appointmentsIntegration,
     });
-
     this.httpApi.addRoutes({
       path: '/appointments/{appointmentId}',
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
       integration: appointmentsIntegration,
     });
-
-    // Chatbot routes
     this.httpApi.addRoutes({
-      path: '/chat/start',
-      methods: [apigateway.HttpMethod.POST],
-      integration: chatbotIntegration,
+      path: '/appointments/therapist',
+      methods: [apigateway.HttpMethod.GET],
+      integration: appointmentsIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/appointments/client',
+      methods: [apigateway.HttpMethod.GET],
+      integration: appointmentsIntegration,
     });
 
+    // --- Clinical Notes ---
     this.httpApi.addRoutes({
-      path: '/chat/message',
+      path: '/clinical-notes',
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
+      integration: clinicalNotesIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/clinical-notes/{noteId}',
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
+      integration: clinicalNotesIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/clinical-notes/{noteId}/sign',
       methods: [apigateway.HttpMethod.POST],
+      integration: clinicalNotesIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/clinical-notes/{noteId}/addendum',
+      methods: [apigateway.HttpMethod.POST],
+      integration: clinicalNotesIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/clinical-notes/therapist',
+      methods: [apigateway.HttpMethod.GET],
+      integration: clinicalNotesIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/clinical-notes/client',
+      methods: [apigateway.HttpMethod.GET],
+      integration: clinicalNotesIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/clinical-notes/appointment',
+      methods: [apigateway.HttpMethod.GET],
+      integration: clinicalNotesIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/clinical-notes/signed',
+      methods: [apigateway.HttpMethod.GET],
+      integration: clinicalNotesIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/clinical-notes/type',
+      methods: [apigateway.HttpMethod.GET],
+      integration: clinicalNotesIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/clinical-notes/diagnosis',
+      methods: [apigateway.HttpMethod.GET],
+      integration: clinicalNotesIntegration,
+    });
+
+    // --- Chatbot ---
+    this.httpApi.addRoutes({
+      path: '/chatbot/{proxy+}',
+      methods: [apigateway.HttpMethod.ANY],
       integration: chatbotIntegration,
     });
   }
 
+  // -------------------------------------------------------
+  // WebSocket API Routes
+  // -------------------------------------------------------
   private addWebSocketApiRoutes(): void {
     const websocketIntegration = new integrations.WebSocketLambdaIntegration(
       'WebSocketChatbotIntegration',

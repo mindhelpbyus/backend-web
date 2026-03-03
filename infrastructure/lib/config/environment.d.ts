@@ -1,6 +1,15 @@
 export interface EnvironmentConfig {
     region: string;
     nodeEnv: 'local' | 'development' | 'staging' | 'production';
+    rds: {
+        instanceClass: string;
+        multiAz: boolean;
+        backupRetentionDays: number;
+        storageGb: number;
+        maxStorageGb: number;
+        deletionProtection: boolean;
+        removalPolicy: 'DESTROY' | 'RETAIN' | 'SNAPSHOT';
+    };
     dynamodb: {
         billingMode: 'PAY_PER_REQUEST' | 'PROVISIONED';
         pointInTimeRecovery: boolean;
@@ -32,6 +41,11 @@ export interface EnvironmentConfig {
     security: {
         enableWAF: boolean;
         corsOrigins: string[];
+    };
+    secrets: {
+        databaseSecretName: string;
+        jwtSecretName: string;
+        openaiKeySecretName: string;
     };
 }
 export declare function getEnvironmentConfig(environment: string): EnvironmentConfig;

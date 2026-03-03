@@ -10,17 +10,28 @@ export interface ApiStackProps extends cdk.StackProps {
     config: EnvironmentConfig;
     databaseStack: DatabaseStack;
 }
+/**
+ * API Stack — defines all Lambda functions and API Gateway routes.
+ *
+ * Lambda function names are aligned to the actual directories under
+ * src/lambdas/ so that CodeUri paths resolve correctly:
+ *   clients, therapists, therapist-profile, therapist-availability,
+ *   therapist-search, therapist-aggregation, consultation-services,
+ *   appointments, clinical-notes, chatbot, chatbot-websocket
+ */
 export declare class ApiStack extends cdk.Stack {
     readonly httpApi: apigateway.HttpApi;
     readonly websocketApi: apigateway.WebSocketApi;
     readonly lambdaRole: iam.Role;
-    readonly doctorBasicInfoFunction: lambda.Function;
-    readonly doctorProfileFunction: lambda.Function;
+    readonly clientsFunction: lambda.Function;
+    readonly therapistsFunction: lambda.Function;
+    readonly therapistProfileFunction: lambda.Function;
+    readonly therapistAvailabilityFunction: lambda.Function;
+    readonly therapistSearchFunction: lambda.Function;
+    readonly therapistAggregationFunction: lambda.Function;
     readonly consultationServicesFunction: lambda.Function;
-    readonly doctorAvailabilityFunction: lambda.Function;
-    readonly doctorAggregationFunction: lambda.Function;
-    readonly patientsFunction: lambda.Function;
     readonly appointmentsFunction: lambda.Function;
+    readonly clinicalNotesFunction: lambda.Function;
     readonly chatbotFunction: lambda.Function;
     readonly websocketChatbotFunction: lambda.Function;
     constructor(scope: Construct, id: string, props: ApiStackProps);

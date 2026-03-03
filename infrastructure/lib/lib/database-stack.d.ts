@@ -1,4 +1,7 @@
 import * as cdk from 'aws-cdk-lib';
+import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as rds from 'aws-cdk-lib/aws-rds';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import { Construct } from 'constructs';
 import { EnvironmentConfig } from '../config/environment';
@@ -7,14 +10,12 @@ export interface DatabaseStackProps extends cdk.StackProps {
     config: EnvironmentConfig;
 }
 export declare class DatabaseStack extends cdk.Stack {
-    readonly patientsTable: dynamodb.Table;
-    readonly doctorsTable: dynamodb.Table;
-    readonly appointmentsTable: dynamodb.Table;
+    readonly vpc: ec2.Vpc;
+    readonly rdsInstance: rds.DatabaseInstance;
+    readonly rdsProxy: rds.DatabaseProxy;
+    readonly dbCredentials: secretsmanager.Secret;
+    readonly lambdaSecurityGroup: ec2.SecurityGroup;
     readonly chatSessionsTable: dynamodb.Table;
     readonly websocketConnectionsTable: dynamodb.Table;
-    readonly doctorBasicInfoTable: dynamodb.Table;
-    readonly doctorProfileTable: dynamodb.Table;
-    readonly consultationServicesTable: dynamodb.Table;
-    readonly doctorAvailabilityTable: dynamodb.Table;
     constructor(scope: Construct, id: string, props: DatabaseStackProps);
 }

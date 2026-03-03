@@ -21,7 +21,7 @@ export class MonitoringStack extends cdk.Stack {
 
     const { environment, config, apiStack } = props;
 
-    // Create SNS topic for alarm notifications if email is configured
+    // SNS topic for alarm notifications (if email configured)
     if (config.monitoring.alarmNotificationEmail) {
       this.alarmTopic = new sns.Topic(this, 'AlarmTopic', {
         topicName: `telehealth-alarms-${environment}`,
@@ -33,25 +33,23 @@ export class MonitoringStack extends cdk.Stack {
       );
     }
 
-    // Create Lambda function alarms
+    // Create alarms and dashboard
     this.createLambdaAlarms(apiStack, config);
-
-    // Create API Gateway alarms
     this.createApiGatewayAlarms(apiStack, config);
-
-    // Create custom dashboard
     this.createDashboard(apiStack, environment);
   }
 
   private createLambdaAlarms(apiStack: ApiStack, config: EnvironmentConfig): void {
     const lambdaFunctions = [
-      { name: 'DoctorBasicInfo', func: apiStack.doctorBasicInfoFunction },
-      { name: 'DoctorProfile', func: apiStack.doctorProfileFunction },
+      { name: 'Clients', func: apiStack.clientsFunction },
+      { name: 'Therapists', func: apiStack.therapistsFunction },
+      { name: 'TherapistProfile', func: apiStack.therapistProfileFunction },
+      { name: 'TherapistAvailability', func: apiStack.therapistAvailabilityFunction },
+      { name: 'TherapistSearch', func: apiStack.therapistSearchFunction },
+      { name: 'TherapistAggregation', func: apiStack.therapistAggregationFunction },
       { name: 'ConsultationServices', func: apiStack.consultationServicesFunction },
-      { name: 'DoctorAvailability', func: apiStack.doctorAvailabilityFunction },
-      { name: 'DoctorAggregation', func: apiStack.doctorAggregationFunction },
-      { name: 'Patients', func: apiStack.patientsFunction },
       { name: 'Appointments', func: apiStack.appointmentsFunction },
+      { name: 'ClinicalNotes', func: apiStack.clinicalNotesFunction },
       { name: 'Chatbot', func: apiStack.chatbotFunction },
       { name: 'WebSocketChatbot', func: apiStack.websocketChatbotFunction },
     ];
@@ -70,7 +68,7 @@ export class MonitoringStack extends cdk.Stack {
         treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
       });
 
-      // Duration alarm
+      // Duration alarm (80% of timeout)
       const durationAlarm = new cloudwatch.Alarm(this, `${name}DurationAlarm`, {
         alarmName: `${name}Lambda-Duration`,
         alarmDescription: `Alarm for ${name} Lambda high duration`,
@@ -78,7 +76,7 @@ export class MonitoringStack extends cdk.Stack {
           period: cdk.Duration.minutes(5),
           statistic: 'Average',
         }),
-        threshold: config.lambda.timeout * 1000 * 0.8, // 80% of timeout
+        threshold: config.lambda.timeout * 1000 * 0.8,
         evaluationPeriods: 2,
         treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
       });
@@ -96,7 +94,6 @@ export class MonitoringStack extends cdk.Stack {
         treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
       });
 
-      // Add alarm actions if SNS topic exists
       if (this.alarmTopic) {
         const alarmAction = new actions.SnsAction(this.alarmTopic);
         errorAlarm.addAlarmAction(alarmAction);
@@ -107,16 +104,13 @@ export class MonitoringStack extends cdk.Stack {
   }
 
   private createApiGatewayAlarms(apiStack: ApiStack, config: EnvironmentConfig): void {
-    // HTTP API 4XX errors
     const api4xxAlarm = new cloudwatch.Alarm(this, 'HttpApi4XXErrorAlarm', {
       alarmName: 'TelehealthHttpAPI-4XXErrors',
       alarmDescription: 'Alarm for HTTP API 4XX errors',
       metric: new cloudwatch.Metric({
         namespace: 'AWS/ApiGatewayV2',
         metricName: '4XXError',
-        dimensionsMap: {
-          ApiId: apiStack.httpApi.httpApiId,
-        },
+        dimensionsMap: { ApiId: apiStack.httpApi.httpApiId },
         period: cdk.Duration.minutes(5),
         statistic: 'Sum',
       }),
@@ -125,16 +119,13 @@ export class MonitoringStack extends cdk.Stack {
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     });
 
-    // HTTP API 5XX errors
     const api5xxAlarm = new cloudwatch.Alarm(this, 'HttpApi5XXErrorAlarm', {
       alarmName: 'TelehealthHttpAPI-5XXErrors',
       alarmDescription: 'Alarm for HTTP API 5XX errors',
       metric: new cloudwatch.Metric({
         namespace: 'AWS/ApiGatewayV2',
         metricName: '5XXError',
-        dimensionsMap: {
-          ApiId: apiStack.httpApi.httpApiId,
-        },
+        dimensionsMap: { ApiId: apiStack.httpApi.httpApiId },
         period: cdk.Duration.minutes(5),
         statistic: 'Sum',
       }),
@@ -143,16 +134,13 @@ export class MonitoringStack extends cdk.Stack {
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     });
 
-    // HTTP API latency
     const apiLatencyAlarm = new cloudwatch.Alarm(this, 'HttpApiLatencyAlarm', {
       alarmName: 'TelehealthHttpAPI-HighLatency',
       alarmDescription: 'Alarm for HTTP API high latency',
       metric: new cloudwatch.Metric({
         namespace: 'AWS/ApiGatewayV2',
         metricName: 'IntegrationLatency',
-        dimensionsMap: {
-          ApiId: apiStack.httpApi.httpApiId,
-        },
+        dimensionsMap: { ApiId: apiStack.httpApi.httpApiId },
         period: cdk.Duration.minutes(5),
         statistic: 'Average',
       }),
@@ -161,7 +149,6 @@ export class MonitoringStack extends cdk.Stack {
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     });
 
-    // Add alarm actions if SNS topic exists
     if (this.alarmTopic) {
       const alarmAction = new actions.SnsAction(this.alarmTopic);
       api4xxAlarm.addAlarmAction(alarmAction);
@@ -175,78 +162,108 @@ export class MonitoringStack extends cdk.Stack {
       dashboardName: `telehealth-${environment}`,
     });
 
-    // API Gateway metrics
+    // Row 1: API Gateway overview
     const apiMetricsWidget = new cloudwatch.GraphWidget({
-      title: 'API Gateway Metrics',
+      title: 'API Gateway - Requests & Latency',
+      width: 12,
       left: [
         new cloudwatch.Metric({
           namespace: 'AWS/ApiGatewayV2',
           metricName: 'Count',
-          dimensionsMap: {
-            ApiId: apiStack.httpApi.httpApiId,
-          },
+          dimensionsMap: { ApiId: apiStack.httpApi.httpApiId },
           statistic: 'Sum',
+          label: 'Request Count',
         }),
       ],
       right: [
         new cloudwatch.Metric({
           namespace: 'AWS/ApiGatewayV2',
           metricName: 'IntegrationLatency',
-          dimensionsMap: {
-            ApiId: apiStack.httpApi.httpApiId,
-          },
+          dimensionsMap: { ApiId: apiStack.httpApi.httpApiId },
           statistic: 'Average',
+          label: 'Avg Latency (ms)',
         }),
       ],
     });
 
-    // Lambda metrics
-    const lambdaMetricsWidget = new cloudwatch.GraphWidget({
-      title: 'Lambda Function Metrics',
-      left: [
-        apiStack.doctorBasicInfoFunction.metricInvocations(),
-        apiStack.doctorProfileFunction.metricInvocations(),
-        apiStack.consultationServicesFunction.metricInvocations(),
-        apiStack.doctorAvailabilityFunction.metricInvocations(),
-      ],
-      right: [
-        apiStack.doctorBasicInfoFunction.metricErrors(),
-        apiStack.doctorProfileFunction.metricErrors(),
-        apiStack.consultationServicesFunction.metricErrors(),
-        apiStack.doctorAvailabilityFunction.metricErrors(),
-      ],
-    });
-
-    // Error rate widget
     const errorRateWidget = new cloudwatch.GraphWidget({
-      title: 'Error Rates',
+      title: 'API Gateway - Error Rates',
+      width: 12,
       left: [
         new cloudwatch.Metric({
           namespace: 'AWS/ApiGatewayV2',
           metricName: '4XXError',
-          dimensionsMap: {
-            ApiId: apiStack.httpApi.httpApiId,
-          },
+          dimensionsMap: { ApiId: apiStack.httpApi.httpApiId },
           statistic: 'Sum',
+          label: '4XX Errors',
         }),
         new cloudwatch.Metric({
           namespace: 'AWS/ApiGatewayV2',
           metricName: '5XXError',
-          dimensionsMap: {
-            ApiId: apiStack.httpApi.httpApiId,
-          },
+          dimensionsMap: { ApiId: apiStack.httpApi.httpApiId },
           statistic: 'Sum',
+          label: '5XX Errors',
         }),
+      ],
+    });
+
+    // Row 2: Core Lambda invocations
+    const coreLambdaWidget = new cloudwatch.GraphWidget({
+      title: 'Core Lambda Invocations',
+      width: 12,
+      left: [
+        apiStack.clientsFunction.metricInvocations({ label: 'Clients' }),
+        apiStack.therapistsFunction.metricInvocations({ label: 'Therapists' }),
+        apiStack.appointmentsFunction.metricInvocations({ label: 'Appointments' }),
+        apiStack.clinicalNotesFunction.metricInvocations({ label: 'Clinical Notes' }),
+      ],
+    });
+
+    const coreLambdaErrorsWidget = new cloudwatch.GraphWidget({
+      title: 'Core Lambda Errors',
+      width: 12,
+      left: [
+        apiStack.clientsFunction.metricErrors({ label: 'Clients' }),
+        apiStack.therapistsFunction.metricErrors({ label: 'Therapists' }),
+        apiStack.appointmentsFunction.metricErrors({ label: 'Appointments' }),
+        apiStack.clinicalNotesFunction.metricErrors({ label: 'Clinical Notes' }),
+      ],
+    });
+
+    // Row 3: Search & Profile Lambda metrics
+    const searchLambdaWidget = new cloudwatch.GraphWidget({
+      title: 'Search & Profile Lambda Invocations',
+      width: 12,
+      left: [
+        apiStack.therapistSearchFunction.metricInvocations({ label: 'Search' }),
+        apiStack.therapistAggregationFunction.metricInvocations({ label: 'Aggregation' }),
+        apiStack.therapistProfileFunction.metricInvocations({ label: 'Profile' }),
+        apiStack.therapistAvailabilityFunction.metricInvocations({ label: 'Availability' }),
+      ],
+    });
+
+    const chatbotLambdaWidget = new cloudwatch.GraphWidget({
+      title: 'Chatbot Lambda Metrics',
+      width: 12,
+      left: [
+        apiStack.chatbotFunction.metricInvocations({ label: 'Chatbot (HTTP)' }),
+        apiStack.websocketChatbotFunction.metricInvocations({ label: 'Chatbot (WS)' }),
+      ],
+      right: [
+        apiStack.chatbotFunction.metricErrors({ label: 'Chatbot Errors' }),
+        apiStack.websocketChatbotFunction.metricErrors({ label: 'WS Errors' }),
       ],
     });
 
     dashboard.addWidgets(
       apiMetricsWidget,
-      lambdaMetricsWidget,
-      errorRateWidget
+      errorRateWidget,
+      coreLambdaWidget,
+      coreLambdaErrorsWidget,
+      searchLambdaWidget,
+      chatbotLambdaWidget,
     );
 
-    // Output dashboard URL
     new cdk.CfnOutput(this, 'DashboardUrl', {
       value: `https://${this.region}.console.aws.amazon.com/cloudwatch/home?region=${this.region}#dashboards:name=${dashboard.dashboardName}`,
       exportName: `${environment}-dashboard-url`,

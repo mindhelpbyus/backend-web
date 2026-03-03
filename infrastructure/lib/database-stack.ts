@@ -1,4 +1,7 @@
 import * as cdk from 'aws-cdk-lib';
+import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as rds from 'aws-cdk-lib/aws-rds';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import { Construct } from 'constructs';
 import { EnvironmentConfig, getTableName } from '../config/environment';
@@ -9,332 +12,190 @@ export interface DatabaseStackProps extends cdk.StackProps {
 }
 
 export class DatabaseStack extends cdk.Stack {
-  public readonly patientsTable: dynamodb.Table;
-  public readonly doctorsTable: dynamodb.Table;
-  public readonly appointmentsTable: dynamodb.Table;
+  // RDS PostgreSQL
+  public readonly vpc: ec2.Vpc;
+  public readonly rdsInstance: rds.DatabaseInstance;
+  public readonly rdsProxy: rds.DatabaseProxy;
+  public readonly dbCredentials: secretsmanager.Secret;
+  public readonly lambdaSecurityGroup: ec2.SecurityGroup;
+
+  // DynamoDB (chatbot/websocket only)
   public readonly chatSessionsTable: dynamodb.Table;
   public readonly websocketConnectionsTable: dynamodb.Table;
-  
-  // Normalized doctor tables
-  public readonly doctorBasicInfoTable: dynamodb.Table;
-  public readonly doctorProfileTable: dynamodb.Table;
-  public readonly consultationServicesTable: dynamodb.Table;
-  public readonly doctorAvailabilityTable: dynamodb.Table;
 
   constructor(scope: Construct, id: string, props: DatabaseStackProps) {
     super(scope, id, props);
 
     const { environment, config } = props;
-    
-    // Convert config values to CDK enums
-    const billingMode = config.dynamodb.billingMode === 'PAY_PER_REQUEST' 
-      ? dynamodb.BillingMode.PAY_PER_REQUEST 
-      : dynamodb.BillingMode.PROVISIONED;
-      
-    const removalPolicy = config.dynamodb.removalPolicy === 'DESTROY' 
-      ? cdk.RemovalPolicy.DESTROY 
+
+    // -------------------------------------------------------
+    // VPC
+    // -------------------------------------------------------
+    this.vpc = new ec2.Vpc(this, 'TelehealthVpc', {
+      vpcName: `telehealth-vpc-${environment}`,
+      maxAzs: 2,
+      natGateways: 1,
+      subnetConfiguration: [
+        {
+          name: 'public',
+          subnetType: ec2.SubnetType.PUBLIC,
+          cidrMask: 24,
+        },
+        {
+          name: 'private',
+          subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS,
+          cidrMask: 24,
+        },
+        {
+          name: 'isolated',
+          subnetType: ec2.SubnetType.PRIVATE_ISOLATED,
+          cidrMask: 24,
+        },
+      ],
+    });
+
+    // -------------------------------------------------------
+    // Security Groups
+    // -------------------------------------------------------
+    const rdsSecurityGroup = new ec2.SecurityGroup(this, 'RdsSecurityGroup', {
+      vpc: this.vpc,
+      securityGroupName: `telehealth-rds-sg-${environment}`,
+      description: 'Security group for RDS PostgreSQL',
+      allowAllOutbound: false,
+    });
+
+    this.lambdaSecurityGroup = new ec2.SecurityGroup(this, 'LambdaSecurityGroup', {
+      vpc: this.vpc,
+      securityGroupName: `telehealth-lambda-sg-${environment}`,
+      description: 'Security group for Lambda functions',
+      allowAllOutbound: true,
+    });
+
+    // Allow Lambda → RDS on port 5432
+    rdsSecurityGroup.addIngressRule(
+      this.lambdaSecurityGroup,
+      ec2.Port.tcp(5432),
+      'Allow Lambda to connect to RDS PostgreSQL'
+    );
+
+    // -------------------------------------------------------
+    // RDS Credentials (Secrets Manager)
+    // -------------------------------------------------------
+    this.dbCredentials = new secretsmanager.Secret(this, 'DatabaseCredentials', {
+      secretName: config.secrets.databaseSecretName,
+      description: `Database credentials for telehealth ${environment}`,
+      generateSecretString: {
+        secretStringTemplate: JSON.stringify({ username: 'postgres' }),
+        generateStringKey: 'password',
+        excludePunctuation: true,
+        passwordLength: 32,
+      },
+    });
+
+    // -------------------------------------------------------
+    // RDS PostgreSQL Instance
+    // -------------------------------------------------------
+    const removalPolicy = config.rds.removalPolicy === 'DESTROY'
+      ? cdk.RemovalPolicy.DESTROY
+      : config.rds.removalPolicy === 'RETAIN'
+        ? cdk.RemovalPolicy.RETAIN
+        : cdk.RemovalPolicy.SNAPSHOT;
+
+    this.rdsInstance = new rds.DatabaseInstance(this, 'TelehealthDatabase', {
+      instanceIdentifier: `telehealth-db-${environment}`,
+      engine: rds.DatabaseInstanceEngine.postgres({
+        version: rds.PostgresEngineVersion.VER_15_4,
+      }),
+      instanceType: ec2.InstanceType.of(
+        ec2.InstanceClass.T3,
+        config.rds.instanceClass === 'db.t3.small' ? ec2.InstanceSize.SMALL : ec2.InstanceSize.MICRO
+      ),
+      vpc: this.vpc,
+      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
+      securityGroups: [rdsSecurityGroup],
+      credentials: rds.Credentials.fromSecret(this.dbCredentials),
+      databaseName: 'telehealth_db',
+      multiAz: config.rds.multiAz,
+      allocatedStorage: config.rds.storageGb,
+      maxAllocatedStorage: config.rds.maxStorageGb,
+      backupRetention: cdk.Duration.days(config.rds.backupRetentionDays),
+      deletionProtection: config.rds.deletionProtection,
+      removalPolicy,
+      cloudwatchLogsExports: ['postgresql'],
+      monitoringInterval: cdk.Duration.seconds(60),
+      storageEncrypted: true,
+      autoMinorVersionUpgrade: true,
+    });
+
+    // -------------------------------------------------------
+    // RDS Proxy (connection pooling for Lambda)
+    // -------------------------------------------------------
+    this.rdsProxy = new rds.DatabaseProxy(this, 'TelehealthProxy', {
+      proxyTarget: rds.ProxyTarget.fromInstance(this.rdsInstance),
+      secrets: [this.dbCredentials],
+      vpc: this.vpc,
+      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
+      securityGroups: [rdsSecurityGroup],
+      requireTLS: false,
+      dbProxyName: `telehealth-proxy-${environment}`,
+    });
+
+    // -------------------------------------------------------
+    // DynamoDB Tables (chatbot/websocket only)
+    // -------------------------------------------------------
+    const dynamoRemovalPolicy = config.dynamodb.removalPolicy === 'DESTROY'
+      ? cdk.RemovalPolicy.DESTROY
       : config.dynamodb.removalPolicy === 'RETAIN'
-      ? cdk.RemovalPolicy.RETAIN
-      : cdk.RemovalPolicy.SNAPSHOT;
+        ? cdk.RemovalPolicy.RETAIN
+        : cdk.RemovalPolicy.SNAPSHOT;
 
-    // Patients Table
-    this.patientsTable = new dynamodb.Table(this, 'PatientsTable', {
-      tableName: getTableName('patients', environment),
-      partitionKey: {
-        name: 'patientId',
-        type: dynamodb.AttributeType.STRING,
-      },
-      billingMode,
-      pointInTimeRecovery: config.dynamodb.pointInTimeRecovery,
-      removalPolicy,
-    });
+    const dynamoBillingMode = config.dynamodb.billingMode === 'PAY_PER_REQUEST'
+      ? dynamodb.BillingMode.PAY_PER_REQUEST
+      : dynamodb.BillingMode.PROVISIONED;
 
-    this.patientsTable.addGlobalSecondaryIndex({
-      indexName: 'email-index',
-      partitionKey: {
-        name: 'email',
-        type: dynamodb.AttributeType.STRING,
-      },
-      sortKey: {
-        name: 'createdAt',
-        type: dynamodb.AttributeType.STRING,
-      },
-    });
-
-    // Legacy Doctors Table (for backward compatibility)
-    this.doctorsTable = new dynamodb.Table(this, 'DoctorsTable', {
-      tableName: getTableName('doctors', environment),
-      partitionKey: {
-        name: 'doctorId',
-        type: dynamodb.AttributeType.STRING,
-      },
-      billingMode,
-      pointInTimeRecovery: config.dynamodb.pointInTimeRecovery,
-      removalPolicy,
-    });
-
-    this.doctorsTable.addGlobalSecondaryIndex({
-      indexName: 'email-index',
-      partitionKey: {
-        name: 'email',
-        type: dynamodb.AttributeType.STRING,
-      },
-      sortKey: {
-        name: 'createdAt',
-        type: dynamodb.AttributeType.STRING,
-      },
-    });
-
-    this.doctorsTable.addGlobalSecondaryIndex({
-      indexName: 'specialization-index',
-      partitionKey: {
-        name: 'specialization',
-        type: dynamodb.AttributeType.STRING,
-      },
-      sortKey: {
-        name: 'createdAt',
-        type: dynamodb.AttributeType.STRING,
-      },
-    });
-
-    // Doctor Basic Info Table (normalized schema)
-    this.doctorBasicInfoTable = new dynamodb.Table(this, 'DoctorBasicInfoTable', {
-      tableName: getTableName('doctor-basic-info', environment),
-      partitionKey: {
-        name: 'doctorId',
-        type: dynamodb.AttributeType.STRING,
-      },
-      billingMode,
-      pointInTimeRecovery: config.dynamodb.pointInTimeRecovery,
-      removalPolicy,
-    });
-
-    this.doctorBasicInfoTable.addGlobalSecondaryIndex({
-      indexName: 'location-index',
-      partitionKey: {
-        name: 'location',
-        type: dynamodb.AttributeType.STRING,
-      },
-      sortKey: {
-        name: 'rating',
-        type: dynamodb.AttributeType.NUMBER,
-      },
-    });
-
-    this.doctorBasicInfoTable.addGlobalSecondaryIndex({
-      indexName: 'rating-index',
-      partitionKey: {
-        name: 'rating',
-        type: dynamodb.AttributeType.NUMBER,
-      },
-      sortKey: {
-        name: 'yearsExperience',
-        type: dynamodb.AttributeType.NUMBER,
-      },
-    });
-
-    // Doctor Profile Table (normalized schema)
-    this.doctorProfileTable = new dynamodb.Table(this, 'DoctorProfileTable', {
-      tableName: getTableName('doctor-profile', environment),
-      partitionKey: {
-        name: 'doctorId',
-        type: dynamodb.AttributeType.STRING,
-      },
-      billingMode,
-      pointInTimeRecovery: config.dynamodb.pointInTimeRecovery,
-      removalPolicy,
-    });
-
-    this.doctorProfileTable.addGlobalSecondaryIndex({
-      indexName: 'specialty-index',
-      partitionKey: {
-        name: 'specialty',
-        type: dynamodb.AttributeType.STRING,
-      },
-      sortKey: {
-        name: 'createdAt',
-        type: dynamodb.AttributeType.STRING,
-      },
-    });
-
-    // Consultation Services Table (normalized schema)
-    this.consultationServicesTable = new dynamodb.Table(this, 'ConsultationServicesTable', {
-      tableName: getTableName('consultation-services', environment),
-      partitionKey: {
-        name: 'serviceId',
-        type: dynamodb.AttributeType.STRING,
-      },
-      billingMode,
-      pointInTimeRecovery: config.dynamodb.pointInTimeRecovery,
-      removalPolicy,
-    });
-
-    this.consultationServicesTable.addGlobalSecondaryIndex({
-      indexName: 'doctor-services-index',
-      partitionKey: {
-        name: 'doctorId',
-        type: dynamodb.AttributeType.STRING,
-      },
-      sortKey: {
-        name: 'isEnabled',
-        type: dynamodb.AttributeType.STRING,
-      },
-    });
-
-    this.consultationServicesTable.addGlobalSecondaryIndex({
-      indexName: 'service-type-index',
-      partitionKey: {
-        name: 'type',
-        type: dynamodb.AttributeType.STRING,
-      },
-      sortKey: {
-        name: 'pricePerHour',
-        type: dynamodb.AttributeType.NUMBER,
-      },
-    });
-
-    // Doctor Availability Table (normalized schema)
-    this.doctorAvailabilityTable = new dynamodb.Table(this, 'DoctorAvailabilityTable', {
-      tableName: getTableName('doctor-availability', environment),
-      partitionKey: {
-        name: 'availabilityId',
-        type: dynamodb.AttributeType.STRING,
-      },
-      billingMode,
-      pointInTimeRecovery: config.dynamodb.pointInTimeRecovery,
-      removalPolicy,
-    });
-
-    this.doctorAvailabilityTable.addGlobalSecondaryIndex({
-      indexName: 'doctor-availability-index',
-      partitionKey: {
-        name: 'doctorId',
-        type: dynamodb.AttributeType.STRING,
-      },
-      sortKey: {
-        name: 'specificDate',
-        type: dynamodb.AttributeType.STRING,
-      },
-    });
-
-    this.doctorAvailabilityTable.addGlobalSecondaryIndex({
-      indexName: 'available-slots-index',
-      partitionKey: {
-        name: 'doctorId',
-        type: dynamodb.AttributeType.STRING,
-      },
-      sortKey: {
-        name: 'isRecurring',
-        type: dynamodb.AttributeType.STRING,
-      },
-    });
-
-    // Appointments Table
-    this.appointmentsTable = new dynamodb.Table(this, 'AppointmentsTable', {
-      tableName: getTableName('appointments', environment),
-      partitionKey: {
-        name: 'appointmentId',
-        type: dynamodb.AttributeType.STRING,
-      },
-      billingMode,
-      pointInTimeRecovery: config.dynamodb.pointInTimeRecovery,
-      removalPolicy,
-    });
-
-    this.appointmentsTable.addGlobalSecondaryIndex({
-      indexName: 'patient-index',
-      partitionKey: {
-        name: 'patientId',
-        type: dynamodb.AttributeType.STRING,
-      },
-      sortKey: {
-        name: 'scheduleDate',
-        type: dynamodb.AttributeType.STRING,
-      },
-    });
-
-    this.appointmentsTable.addGlobalSecondaryIndex({
-      indexName: 'doctor-index',
-      partitionKey: {
-        name: 'doctorId',
-        type: dynamodb.AttributeType.STRING,
-      },
-      sortKey: {
-        name: 'scheduleDate',
-        type: dynamodb.AttributeType.STRING,
-      },
-    });
-
-    this.appointmentsTable.addGlobalSecondaryIndex({
-      indexName: 'status-index',
-      partitionKey: {
-        name: 'appointmentStatus',
-        type: dynamodb.AttributeType.STRING,
-      },
-      sortKey: {
-        name: 'createdAt',
-        type: dynamodb.AttributeType.STRING,
-      },
-    });
-
-    // Chat Sessions Table
     this.chatSessionsTable = new dynamodb.Table(this, 'ChatSessionsTable', {
       tableName: getTableName('chat-sessions', environment),
       partitionKey: {
         name: 'sessionId',
         type: dynamodb.AttributeType.STRING,
       },
-      billingMode,
+      billingMode: dynamoBillingMode,
       pointInTimeRecovery: config.dynamodb.pointInTimeRecovery,
-      removalPolicy,
+      removalPolicy: dynamoRemovalPolicy,
     });
 
-    // WebSocket Connections Table
     this.websocketConnectionsTable = new dynamodb.Table(this, 'WebSocketConnectionsTable', {
       tableName: getTableName('websocket-connections', environment),
       partitionKey: {
         name: 'connectionId',
         type: dynamodb.AttributeType.STRING,
       },
-      billingMode,
+      billingMode: dynamoBillingMode,
       pointInTimeRecovery: config.dynamodb.pointInTimeRecovery,
-      removalPolicy,
+      removalPolicy: dynamoRemovalPolicy,
     });
 
-    // Stack outputs
-    new cdk.CfnOutput(this, 'PatientsTableName', {
-      value: this.patientsTable.tableName,
-      exportName: `${environment}-patients-table-name`,
+    // -------------------------------------------------------
+    // Stack Outputs
+    // -------------------------------------------------------
+    new cdk.CfnOutput(this, 'VpcId', {
+      value: this.vpc.vpcId,
+      exportName: `${environment}-vpc-id`,
     });
 
-    new cdk.CfnOutput(this, 'DoctorsTableName', {
-      value: this.doctorsTable.tableName,
-      exportName: `${environment}-doctors-table-name`,
+    new cdk.CfnOutput(this, 'RdsEndpoint', {
+      value: this.rdsInstance.dbInstanceEndpointAddress,
+      exportName: `${environment}-rds-endpoint`,
     });
 
-    new cdk.CfnOutput(this, 'DoctorBasicInfoTableName', {
-      value: this.doctorBasicInfoTable.tableName,
-      exportName: `${environment}-doctor-basic-info-table-name`,
+    new cdk.CfnOutput(this, 'RdsProxyEndpoint', {
+      value: this.rdsProxy.endpoint,
+      exportName: `${environment}-rds-proxy-endpoint`,
     });
 
-    new cdk.CfnOutput(this, 'DoctorProfileTableName', {
-      value: this.doctorProfileTable.tableName,
-      exportName: `${environment}-doctor-profile-table-name`,
-    });
-
-    new cdk.CfnOutput(this, 'ConsultationServicesTableName', {
-      value: this.consultationServicesTable.tableName,
-      exportName: `${environment}-consultation-services-table-name`,
-    });
-
-    new cdk.CfnOutput(this, 'DoctorAvailabilityTableName', {
-      value: this.doctorAvailabilityTable.tableName,
-      exportName: `${environment}-doctor-availability-table-name`,
-    });
-
-    new cdk.CfnOutput(this, 'AppointmentsTableName', {
-      value: this.appointmentsTable.tableName,
-      exportName: `${environment}-appointments-table-name`,
+    new cdk.CfnOutput(this, 'DBSecretArn', {
+      value: this.dbCredentials.secretArn,
+      exportName: `${environment}-db-secret-arn`,
     });
 
     new cdk.CfnOutput(this, 'ChatSessionsTableName', {

@@ -1,1 +1,48 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+*.js.map
+*.d.ts.map
+
+# CDK outputs (generated — do NOT commit)
+cdk/cdk.out/
+cdk/cdk.out.deploy/
+cdk/cdk.out.deploy2/
+cdk/cdk.out.local/
+cdk/venv/
+infrastructure/cdk.out/
+
+# Environment files
+.env
+*.env
+!local.env
+!aws.env
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Python
+__pycache__/
+*.pyc
+venv/
+
+# SAM
+.aws-sam/
+
+# Misc build artifacts
+coverage/
+*.zip
+*.pid
+node_modules
 node_modules
