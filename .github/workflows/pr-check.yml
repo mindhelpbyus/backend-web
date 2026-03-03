@@ -1,0 +1,46 @@
+name: PR Check
+
+on:
+  pull_request:
+    branches: [main]
+
+env:
+  NODE_VERSION: '18'
+
+jobs:
+  validate:
+    name: Validate PR
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Build all Lambda functions
+        run: ./scripts/build-all.sh
+
+      - name: Run tests
+        run: npm test
+
+      - name: Install infrastructure dependencies
+        working-directory: infrastructure
+        run: npm ci
+
+      - name: Validate CDK synthesis
+        working-directory: infrastructure
+        run: |
+          npm run build
+          npx cdk synth --context environment=dev --quiet
+
+      - name: CDK Diff (informational)
+        working-directory: infrastructure
+        run: |
+          npx cdk diff --context environment=dev 2>&1 || true
+        continue-on-error: true
