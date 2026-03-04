@@ -91,7 +91,7 @@ jobs:
         working-directory: infrastructure
         run: |
           npm run build
-          npx cdk deploy --all \
+          npx cdk deploy telehealth-dev-database telehealth-dev-api \
             --context environment=dev \
             --require-approval never \
             --outputs-file ../cdk-outputs.json
@@ -148,7 +148,7 @@ jobs:
         working-directory: infrastructure
         run: |
           npm run build
-          npx cdk deploy --all \
+          npx cdk deploy telehealth-staging-database telehealth-staging-api \
             --context environment=staging \
             --require-approval never \
             --outputs-file ../cdk-outputs.json
@@ -200,7 +200,7 @@ jobs:
         working-directory: infrastructure
         run: |
           npm run build
-          npx cdk deploy --all \
+          npx cdk deploy telehealth-prod-database telehealth-prod-api \
             --context environment=prod \
             --require-approval never \
             --outputs-file ../cdk-outputs.json
