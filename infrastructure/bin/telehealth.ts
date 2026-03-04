@@ -48,6 +48,10 @@ const monitoringStack = new MonitoringStack(app, `${stackPrefix}-monitoring`, {
   description: `Telehealth Monitoring Stack - ${environment.toUpperCase()} environment`,
 });
 
+// Explicit dependencies to enforce deployment order
+apiStack.addDependency(databaseStack);
+monitoringStack.addDependency(apiStack);
+
 // Add common tags to all stacks
 const commonTags = {
   Project: 'Telehealth',
