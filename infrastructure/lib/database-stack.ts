@@ -103,7 +103,7 @@ export class DatabaseStack extends cdk.Stack {
     this.rdsInstance = new rds.DatabaseInstance(this, 'TelehealthDatabase', {
       instanceIdentifier: `telehealth-db-${environment}`,
       engine: rds.DatabaseInstanceEngine.postgres({
-        version: rds.PostgresEngineVersion.VER_17,
+        version: rds.PostgresEngineVersion.of('16.6', '16'),
       }),
       instanceType: ec2.InstanceType.of(
         ec2.InstanceClass.T3,
