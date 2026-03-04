@@ -92,8 +92,6 @@ const lambdaFunctionMap = {
     'TherapistAvailabilityFunction': 'therapist-availability',
     'TherapistProfileFunction': 'therapist-profile',
     'ConsultationServicesFunction': 'consultation-services',
-    'ChatbotFunction': 'chatbot',
-    'ChatbotWebSocketFunction': 'chatbot-websocket'
 };
 
 // Wrapper for invoking Lambda handlers

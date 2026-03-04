@@ -403,42 +403,6 @@ Resources:
             Path: /clinical-notes/diagnosis
             Method: GET
 
-  # Chatbot Functions
-  ChatbotFunction:
-    Type: AWS::Serverless::Function
-    Properties:
-      FunctionName: !Sub "${Environment}-chatbot"
-      CodeUri: src/lambdas/chatbot/dist/
-      Handler: handler.handler
-      Description: Chatbot API for client interactions
-      Environment:
-        Variables:
-          SERVICE_NAME: chatbot
-      Events:
-        ChatbotApi:
-          Type: Api
-          Properties:
-            RestApiId: !Ref TelehealthApi
-            Path: /chatbot/{proxy+}
-            Method: ANY
-
-  ChatbotWebsocketFunction:
-    Type: AWS::Serverless::Function
-    Properties:
-      FunctionName: !Sub "${Environment}-chatbot-websocket"
-      CodeUri: src/lambdas/chatbot-websocket/dist/
-      Handler: handler.handler
-      Description: WebSocket handler for real-time chatbot interactions
-      Environment:
-        Variables:
-          SERVICE_NAME: chatbot-websocket
-      Events:
-        WebSocketApi:
-          Type: Api
-          Properties:
-            RestApiId: !Ref TelehealthApi
-            Path: /ws/{proxy+}
-            Method: ANY
 
 Outputs:
   ApiGatewayEndpoint:

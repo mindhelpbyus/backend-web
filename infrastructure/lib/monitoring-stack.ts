@@ -50,8 +50,6 @@ export class MonitoringStack extends cdk.Stack {
       { name: 'ConsultationServices', func: apiStack.consultationServicesFunction },
       { name: 'Appointments', func: apiStack.appointmentsFunction },
       { name: 'ClinicalNotes', func: apiStack.clinicalNotesFunction },
-      { name: 'Chatbot', func: apiStack.chatbotFunction },
-      { name: 'WebSocketChatbot', func: apiStack.websocketChatbotFunction },
     ];
 
     lambdaFunctions.forEach(({ name, func }) => {
@@ -242,26 +240,12 @@ export class MonitoringStack extends cdk.Stack {
       ],
     });
 
-    const chatbotLambdaWidget = new cloudwatch.GraphWidget({
-      title: 'Chatbot Lambda Metrics',
-      width: 12,
-      left: [
-        apiStack.chatbotFunction.metricInvocations({ label: 'Chatbot (HTTP)' }),
-        apiStack.websocketChatbotFunction.metricInvocations({ label: 'Chatbot (WS)' }),
-      ],
-      right: [
-        apiStack.chatbotFunction.metricErrors({ label: 'Chatbot Errors' }),
-        apiStack.websocketChatbotFunction.metricErrors({ label: 'WS Errors' }),
-      ],
-    });
-
     dashboard.addWidgets(
       apiMetricsWidget,
       errorRateWidget,
       coreLambdaWidget,
       coreLambdaErrorsWidget,
       searchLambdaWidget,
-      chatbotLambdaWidget,
     );
 
     new cdk.CfnOutput(this, 'DashboardUrl', {

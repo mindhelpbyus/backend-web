@@ -22,11 +22,10 @@ export interface ApiStackProps extends cdk.StackProps {
  * src/lambdas/ so that CodeUri paths resolve correctly:
  *   clients, therapists, therapist-profile, therapist-availability,
  *   therapist-search, therapist-aggregation, consultation-services,
- *   appointments, clinical-notes, chatbot, chatbot-websocket
+ *   appointments, clinical-notes
  */
 export class ApiStack extends cdk.Stack {
   public readonly httpApi: apigateway.HttpApi;
-  public readonly websocketApi: apigateway.WebSocketApi;
   public readonly lambdaRole: iam.Role;
 
   // Lambda functions — names match src/lambdas/ directories
@@ -39,8 +38,6 @@ export class ApiStack extends cdk.Stack {
   public readonly consultationServicesFunction: lambda.Function;
   public readonly appointmentsFunction: lambda.Function;
   public readonly clinicalNotesFunction: lambda.Function;
-  public readonly chatbotFunction: lambda.Function;
-  public readonly websocketChatbotFunction: lambda.Function;
 
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props);
@@ -52,9 +49,6 @@ export class ApiStack extends cdk.Stack {
     // -------------------------------------------------------
     const jwtSecret = secretsmanager.Secret.fromSecretNameV2(
       this, 'JwtSecret', config.secrets.jwtSecretName
-    );
-    const openaiSecret = secretsmanager.Secret.fromSecretNameV2(
-      this, 'OpenaiSecret', config.secrets.openaiKeySecretName
     );
 
     // -------------------------------------------------------
@@ -91,13 +85,8 @@ export class ApiStack extends cdk.Stack {
       resources: [
         databaseStack.dbCredentials.secretArn,
         jwtSecret.secretArn,
-        openaiSecret.secretArn,
       ],
     }));
-
-    // DynamoDB access (chatbot tables only)
-    databaseStack.chatSessionsTable.grantReadWriteData(this.lambdaRole);
-    databaseStack.websocketConnectionsTable.grantReadWriteData(this.lambdaRole);
 
     // -------------------------------------------------------
     // Common Lambda environment variables
@@ -109,9 +98,6 @@ export class ApiStack extends cdk.Stack {
       // Database — Lambda reads the connection string via RDS Proxy
       DATABASE_URL: `postgresql://postgres@${databaseStack.rdsProxy.endpoint}:5432/telehealth_db`,
       DB_SECRET_ARN: databaseStack.dbCredentials.secretArn,
-      // Chatbot DynamoDB tables
-      CHAT_SESSIONS_TABLE: databaseStack.chatSessionsTable.tableName,
-      WEBSOCKET_CONNECTIONS_TABLE: databaseStack.websocketConnectionsTable.tableName,
       // Security
       JWT_SECRET_ARN: jwtSecret.secretArn,
     };
@@ -186,74 +172,6 @@ export class ApiStack extends cdk.Stack {
       vpcConfig,
     );
 
-    this.chatbotFunction = this.createLambdaFunction(
-      'ChatbotFunction', 'chatbot', environment, config,
-      {
-        ...commonEnvironment,
-        SERVICE_NAME: 'chatbot',
-        OPENAI_SECRET_ARN: openaiSecret.secretArn,
-        BEDROCK_MODEL_ID: 'amazon.nova-lite-v1:0',
-        MAX_TOKENS: '1000',
-        TEMPERATURE: '0.7',
-      },
-      vpcConfig,
-    );
-
-    // WebSocket Lambda — needs separate role for execute-api + Bedrock
-    const websocketRole = new iam.Role(this, 'WebSocketLambdaRole', {
-      roleName: `telehealth-ws-lambda-role-${environment}`,
-      assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-      managedPolicies: [
-        iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole'),
-        iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaVPCAccessExecutionRole'),
-      ],
-    });
-
-    websocketRole.addToPolicy(new iam.PolicyStatement({
-      sid: 'WebSocketAndBedrockAccess',
-      effect: iam.Effect.ALLOW,
-      actions: [
-        'execute-api:ManageConnections',
-        'bedrock:InvokeModel',
-        'bedrock:InvokeModelWithResponseStream',
-      ],
-      resources: ['*'],
-    }));
-
-    websocketRole.addToPolicy(new iam.PolicyStatement({
-      sid: 'SecretsManagerAccess',
-      effect: iam.Effect.ALLOW,
-      actions: ['secretsmanager:GetSecretValue'],
-      resources: [
-        databaseStack.dbCredentials.secretArn,
-        jwtSecret.secretArn,
-        openaiSecret.secretArn,
-      ],
-    }));
-
-    databaseStack.chatSessionsTable.grantReadWriteData(websocketRole);
-    databaseStack.websocketConnectionsTable.grantReadWriteData(websocketRole);
-
-    this.websocketChatbotFunction = new lambda.Function(this, 'WebSocketChatbotFunction', {
-      functionName: getLambdaFunctionName('chatbot-websocket', environment),
-      runtime: lambda.Runtime.NODEJS_18_X,
-      handler: 'handler.handler',
-      code: lambda.Code.fromAsset('../src/lambdas/chatbot-websocket/dist'),
-      role: websocketRole,
-      timeout: cdk.Duration.seconds(config.lambda.timeout),
-      memorySize: config.lambda.memorySize,
-      ...vpcConfig,
-      environment: {
-        ...commonEnvironment,
-        SERVICE_NAME: 'chatbot-websocket',
-        OPENAI_SECRET_ARN: openaiSecret.secretArn,
-        BEDROCK_MODEL_ID: 'amazon.nova-lite-v1:0',
-        MAX_TOKENS: '2000',
-        TEMPERATURE: '0.7',
-      },
-      tracing: config.lambda.enableXRay ? lambda.Tracing.ACTIVE : lambda.Tracing.DISABLED,
-    });
-
     // -------------------------------------------------------
     // HTTP API Gateway
     // -------------------------------------------------------
@@ -273,27 +191,12 @@ export class ApiStack extends cdk.Stack {
       },
     });
 
-    // -------------------------------------------------------
-    // WebSocket API Gateway
-    // -------------------------------------------------------
-    this.websocketApi = new apigateway.WebSocketApi(this, 'TelehealthWebSocketApi', {
-      apiName: `telehealth-websocket-${environment}`,
-      description: `Telehealth WebSocket API - ${environment.toUpperCase()}`,
-    });
-
-    // Add all routes
+    // Add routes
     this.addHttpApiRoutes();
-    this.addWebSocketApiRoutes();
 
-    // Create stages
+    // Create stage
     new apigateway.HttpStage(this, 'HttpApiStage', {
       httpApi: this.httpApi,
-      stageName: environment,
-      autoDeploy: true,
-    });
-
-    new apigateway.WebSocketStage(this, 'WebSocketApiStage', {
-      webSocketApi: this.websocketApi,
       stageName: environment,
       autoDeploy: true,
     });
@@ -306,19 +209,9 @@ export class ApiStack extends cdk.Stack {
       exportName: `${environment}-http-api-url`,
     });
 
-    new cdk.CfnOutput(this, 'WebSocketApiUrl', {
-      value: this.websocketApi.apiEndpoint,
-      exportName: `${environment}-websocket-api-url`,
-    });
-
     new cdk.CfnOutput(this, 'HttpApiId', {
       value: this.httpApi.httpApiId,
       exportName: `${environment}-http-api-id`,
-    });
-
-    new cdk.CfnOutput(this, 'WebSocketApiId', {
-      value: this.websocketApi.apiId,
-      exportName: `${environment}-websocket-api-id`,
     });
   }
 
@@ -391,10 +284,6 @@ export class ApiStack extends cdk.Stack {
     const clinicalNotesIntegration = new integrations.HttpLambdaIntegration(
       'ClinicalNotesIntegration', this.clinicalNotesFunction
     );
-    const chatbotIntegration = new integrations.HttpLambdaIntegration(
-      'ChatbotIntegration', this.chatbotFunction
-    );
-
     // --- Clients ---
     this.httpApi.addRoutes({
       path: '/clients',
@@ -553,37 +442,5 @@ export class ApiStack extends cdk.Stack {
       integration: clinicalNotesIntegration,
     });
 
-    // --- Chatbot ---
-    this.httpApi.addRoutes({
-      path: '/chatbot/{proxy+}',
-      methods: [apigateway.HttpMethod.ANY],
-      integration: chatbotIntegration,
-    });
-  }
-
-  // -------------------------------------------------------
-  // WebSocket API Routes
-  // -------------------------------------------------------
-  private addWebSocketApiRoutes(): void {
-    const websocketIntegration = new integrations.WebSocketLambdaIntegration(
-      'WebSocketChatbotIntegration',
-      this.websocketChatbotFunction
-    );
-
-    this.websocketApi.addRoute('$connect', {
-      integration: websocketIntegration,
-    });
-
-    this.websocketApi.addRoute('$disconnect', {
-      integration: websocketIntegration,
-    });
-
-    this.websocketApi.addRoute('startChat', {
-      integration: websocketIntegration,
-    });
-
-    this.websocketApi.addRoute('sendMessage', {
-      integration: websocketIntegration,
-    });
   }
 }

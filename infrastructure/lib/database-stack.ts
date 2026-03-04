@@ -2,9 +2,10 @@ import * as cdk from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as rds from 'aws-cdk-lib/aws-rds';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
-import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+
 import { Construct } from 'constructs';
-import { EnvironmentConfig, getTableName } from '../config/environment';
+import { EnvironmentConfig } from '../config/environment';
+
 
 export interface DatabaseStackProps extends cdk.StackProps {
   environment: string;
@@ -19,9 +20,7 @@ export class DatabaseStack extends cdk.Stack {
   public readonly dbCredentials: secretsmanager.Secret;
   public readonly lambdaSecurityGroup: ec2.SecurityGroup;
 
-  // DynamoDB (chatbot/websocket only)
-  public readonly chatSessionsTable: dynamodb.Table;
-  public readonly websocketConnectionsTable: dynamodb.Table;
+
 
   constructor(scope: Construct, id: string, props: DatabaseStackProps) {
     super(scope, id, props);
@@ -140,40 +139,6 @@ export class DatabaseStack extends cdk.Stack {
       dbProxyName: `telehealth-proxy-${environment}`,
     });
 
-    // -------------------------------------------------------
-    // DynamoDB Tables (chatbot/websocket only)
-    // -------------------------------------------------------
-    const dynamoRemovalPolicy = config.dynamodb.removalPolicy === 'DESTROY'
-      ? cdk.RemovalPolicy.DESTROY
-      : config.dynamodb.removalPolicy === 'RETAIN'
-        ? cdk.RemovalPolicy.RETAIN
-        : cdk.RemovalPolicy.SNAPSHOT;
-
-    const dynamoBillingMode = config.dynamodb.billingMode === 'PAY_PER_REQUEST'
-      ? dynamodb.BillingMode.PAY_PER_REQUEST
-      : dynamodb.BillingMode.PROVISIONED;
-
-    this.chatSessionsTable = new dynamodb.Table(this, 'ChatSessionsTable', {
-      tableName: getTableName('chat-sessions', environment),
-      partitionKey: {
-        name: 'sessionId',
-        type: dynamodb.AttributeType.STRING,
-      },
-      billingMode: dynamoBillingMode,
-      pointInTimeRecovery: config.dynamodb.pointInTimeRecovery,
-      removalPolicy: dynamoRemovalPolicy,
-    });
-
-    this.websocketConnectionsTable = new dynamodb.Table(this, 'WebSocketConnectionsTable', {
-      tableName: getTableName('websocket-connections', environment),
-      partitionKey: {
-        name: 'connectionId',
-        type: dynamodb.AttributeType.STRING,
-      },
-      billingMode: dynamoBillingMode,
-      pointInTimeRecovery: config.dynamodb.pointInTimeRecovery,
-      removalPolicy: dynamoRemovalPolicy,
-    });
 
     // -------------------------------------------------------
     // Stack Outputs
@@ -198,14 +163,5 @@ export class DatabaseStack extends cdk.Stack {
       exportName: `${environment}-db-secret-arn`,
     });
 
-    new cdk.CfnOutput(this, 'ChatSessionsTableName', {
-      value: this.chatSessionsTable.tableName,
-      exportName: `${environment}-chat-sessions-table-name`,
-    });
-
-    new cdk.CfnOutput(this, 'WebSocketConnectionsTableName', {
-      value: this.websocketConnectionsTable.tableName,
-      exportName: `${environment}-websocket-connections-table-name`,
-    });
   }
 }

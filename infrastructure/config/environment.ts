@@ -13,7 +13,7 @@ export interface EnvironmentConfig {
     removalPolicy: 'DESTROY' | 'RETAIN' | 'SNAPSHOT';
   };
 
-  // DynamoDB configuration (chatbot/websocket tables only)
+  // DynamoDB configuration
   dynamodb: {
     billingMode: 'PAY_PER_REQUEST' | 'PROVISIONED';
     pointInTimeRecovery: boolean;
@@ -59,7 +59,6 @@ export interface EnvironmentConfig {
   secrets: {
     databaseSecretName: string;
     jwtSecretName: string;
-    openaiKeySecretName: string;
   };
 }
 
@@ -115,7 +114,6 @@ const baseConfig: Omit<EnvironmentConfig, 'nodeEnv'> = {
   secrets: {
     databaseSecretName: 'telehealth/database',
     jwtSecretName: 'telehealth/jwt-secret',
-    openaiKeySecretName: 'telehealth/openai-api-key',
   },
 };
 
@@ -150,7 +148,6 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
       ...baseConfig.secrets,
       databaseSecretName: 'telehealth/local/database',
       jwtSecretName: 'telehealth/local/jwt-secret',
-      openaiKeySecretName: 'telehealth/local/openai-api-key',
     },
   },
 
@@ -180,7 +177,6 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
       ...baseConfig.secrets,
       databaseSecretName: 'telehealth/dev/database',
       jwtSecretName: 'telehealth/dev/jwt-secret',
-      openaiKeySecretName: 'telehealth/dev/openai-api-key',
     },
   },
 
@@ -224,7 +220,6 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
       ...baseConfig.secrets,
       databaseSecretName: 'telehealth/staging/database',
       jwtSecretName: 'telehealth/staging/jwt-secret',
-      openaiKeySecretName: 'telehealth/staging/openai-api-key',
     },
   },
 
@@ -276,7 +271,6 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
       ...baseConfig.secrets,
       databaseSecretName: 'telehealth/prod/database',
       jwtSecretName: 'telehealth/prod/jwt-secret',
-      openaiKeySecretName: 'telehealth/prod/openai-api-key',
     },
   },
 };
