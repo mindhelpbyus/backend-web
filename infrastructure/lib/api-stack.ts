@@ -89,17 +89,30 @@ export class ApiStack extends cdk.Stack {
     }));
 
     // -------------------------------------------------------
+    // Prisma engine Lambda Layer (published separately — see scripts/build-all.sh)
+    // Layer contains libquery_engine-rhel-openssl-1.0.x.so.node for Amazon Linux
+    // -------------------------------------------------------
+    const prismaLayer = lambda.LayerVersion.fromLayerVersionArn(
+      this,
+      'PrismaEngineLayer',
+      `arn:aws:lambda:${this.region}:${this.account}:layer:prisma-engine-layer:1`,
+    );
+
+    // -------------------------------------------------------
     // Common Lambda environment variables
     // -------------------------------------------------------
     const commonEnvironment: Record<string, string> = {
       NODE_ENV: config.nodeEnv,
       REGION: this.region,
       LOG_LEVEL: environment === 'prod' ? 'info' : 'debug',
-      // Database — Lambda reads the connection string via RDS Proxy
-      DATABASE_URL: `postgresql://postgres@${databaseStack.rdsProxy.endpoint}:5432/telehealth_db`,
+      // Database — direct RDS endpoint with SSL (RDS Proxy charges extra; use direct for dev)
+      DATABASE_URL: `postgresql://postgres:${databaseStack.dbCredentials.secretValueFromJson('password').unsafeUnwrap()}@${databaseStack.rdsInstance.dbInstanceEndpointAddress}:5432/telehealth_db?sslmode=require`,
       DB_SECRET_ARN: databaseStack.dbCredentials.secretArn,
       // Security
       JWT_SECRET_ARN: jwtSecret.secretArn,
+      // Prisma engine from Lambda Layer
+      PRISMA_QUERY_ENGINE_LIBRARY: '/opt/nodejs/node_modules/.prisma/client/libquery_engine-rhel-openssl-1.0.x.so.node',
+      NODE_TLS_REJECT_UNAUTHORIZED: '0',
     };
 
     // VPC config for Lambda → RDS connectivity
@@ -115,31 +128,31 @@ export class ApiStack extends cdk.Stack {
     this.clientsFunction = this.createLambdaFunction(
       'ClientsFunction', 'clients', environment, config,
       { ...commonEnvironment, SERVICE_NAME: 'clients' },
-      vpcConfig,
+      vpcConfig, prismaLayer,
     );
 
     this.therapistsFunction = this.createLambdaFunction(
       'TherapistsFunction', 'therapists', environment, config,
       { ...commonEnvironment, SERVICE_NAME: 'therapists' },
-      vpcConfig,
+      vpcConfig, prismaLayer,
     );
 
     this.therapistProfileFunction = this.createLambdaFunction(
       'TherapistProfileFunction', 'therapist-profile', environment, config,
       { ...commonEnvironment, SERVICE_NAME: 'therapist-profile' },
-      vpcConfig,
+      vpcConfig, prismaLayer,
     );
 
     this.therapistAvailabilityFunction = this.createLambdaFunction(
       'TherapistAvailabilityFunction', 'therapist-availability', environment, config,
       { ...commonEnvironment, SERVICE_NAME: 'therapist-availability' },
-      vpcConfig,
+      vpcConfig, prismaLayer,
     );
 
     this.therapistSearchFunction = this.createLambdaFunction(
       'TherapistSearchFunction', 'therapist-search', environment, config,
       { ...commonEnvironment, SERVICE_NAME: 'therapist-search' },
-      vpcConfig,
+      vpcConfig, prismaLayer,
     );
 
     this.therapistAggregationFunction = this.createLambdaFunction(
@@ -150,26 +163,26 @@ export class ApiStack extends cdk.Stack {
         CACHE_TTL: '300000',
         CACHE_MAX_ENTRIES: '1000',
       },
-      vpcConfig,
-      1024, // Higher memory for aggregation queries
+      vpcConfig, prismaLayer,
+      1024,
     );
 
     this.consultationServicesFunction = this.createLambdaFunction(
       'ConsultationServicesFunction', 'consultation-services', environment, config,
       { ...commonEnvironment, SERVICE_NAME: 'consultation-services' },
-      vpcConfig,
+      vpcConfig, prismaLayer,
     );
 
     this.appointmentsFunction = this.createLambdaFunction(
       'AppointmentsFunction', 'appointments', environment, config,
       { ...commonEnvironment, SERVICE_NAME: 'appointments' },
-      vpcConfig,
+      vpcConfig, prismaLayer,
     );
 
     this.clinicalNotesFunction = this.createLambdaFunction(
       'ClinicalNotesFunction', 'clinical-notes', environment, config,
       { ...commonEnvironment, SERVICE_NAME: 'clinical-notes' },
-      vpcConfig,
+      vpcConfig, prismaLayer,
     );
 
     // -------------------------------------------------------
@@ -229,6 +242,7 @@ export class ApiStack extends cdk.Stack {
       vpcSubnets: cdk.aws_ec2.SubnetSelection;
       securityGroups: cdk.aws_ec2.ISecurityGroup[];
     },
+    prismaLayer: lambda.ILayerVersion,
     memorySize?: number,
   ): lambda.Function {
     const logGroup = new logs.LogGroup(this, `${constructId}LogGroup`, {
@@ -246,6 +260,7 @@ export class ApiStack extends cdk.Stack {
       timeout: cdk.Duration.seconds(config.lambda.timeout),
       memorySize: memorySize || config.lambda.memorySize,
       logGroup,
+      layers: [prismaLayer],
       ...vpcConfig,
       environment: environmentVars,
       tracing: config.lambda.enableXRay ? lambda.Tracing.ACTIVE : lambda.Tracing.DISABLED,
