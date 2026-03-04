@@ -41,7 +41,7 @@ export class TelehealthStack extends cdk.Stack {
     this.monitoringStack = new MonitoringStack(this, 'Monitoring', {
       environment,
       config,
-      apiStack: this.apiStack,
+      httpApiId: this.apiStack.httpApi.httpApiId,
     });
 
     // Add dependencies

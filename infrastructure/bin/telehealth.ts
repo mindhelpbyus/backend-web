@@ -44,7 +44,7 @@ const monitoringStack = new MonitoringStack(app, `${stackPrefix}-monitoring`, {
   env,
   environment,
   config,
-  apiStack,
+  httpApiId: apiStack.httpApi.httpApiId,
   description: `Telehealth Monitoring Stack - ${environment.toUpperCase()} environment`,
 });
 
