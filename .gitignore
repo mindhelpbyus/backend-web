@@ -48,3 +48,7 @@ node_modules
 node_modules
 node_modules
 node_modules
+
+infrastructure/**/*.js
+infrastructure/**/*.d.ts
+
