@@ -95,7 +95,7 @@ export class ApiStack extends cdk.Stack {
     const prismaLayer = lambda.LayerVersion.fromLayerVersionArn(
       this,
       'PrismaEngineLayer',
-      `arn:aws:lambda:${this.region}:${this.account}:layer:prisma-engine-layer:1`,
+      `arn:aws:lambda:${this.region}:${this.account}:layer:prisma-engine-layer:2`,
     );
 
     // -------------------------------------------------------
