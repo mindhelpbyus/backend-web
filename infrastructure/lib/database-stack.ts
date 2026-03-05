@@ -139,6 +139,10 @@ export class DatabaseStack extends cdk.Stack {
       dbProxyName: `telehealth-proxy-${environment}`,
     });
 
+    // Keeping this auto-generated export alive temporarily to avoid CloudFormation failure 
+    // due to the API stack dropping the reference to the proxy endpoint in this same commit.
+    this.exportValue(this.rdsProxy.endpoint);
+
 
     // -------------------------------------------------------
     // Stack Outputs
