@@ -11,7 +11,7 @@ function getRazorpayInstance(): Razorpay {
   if (!razorpayInstance) {
     const keyId = process.env.RAZORPAY_KEY_ID || 'rzp_test_Rj2dYIRyp99oaS';
     const keySecret = process.env.RAZORPAY_KEY_SECRET || 'NNBbFElOijSCAsqlBySTkMUF';
-    
+
     razorpayInstance = new Razorpay({
       key_id: keyId,
       key_secret: keySecret,
@@ -29,20 +29,20 @@ interface AppointmentQueryParams {
 export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> => {
   const path = event.rawPath || event.requestContext?.http?.path || '/';
   const method = event.requestContext?.http?.method || 'GET';
-  
+
   console.log('Appointments Lambda - Path:', path, 'Method:', method);
-  
+
   try {
     // GET /appointments/therapist/{therapistId} or GET /appointments/therapist?therapistId=X
     const therapistMatch = path.match(/^\/appointments\/therapist\/(\d+)$/);
     const isTherapistQuery = path === '/appointments/therapist' && method === 'GET';
-    
+
     if ((therapistMatch || isTherapistQuery) && method === 'GET') {
       const queryParams = event.queryStringParameters || {};
-      const therapistId = therapistMatch 
-        ? parseInt(therapistMatch[1], 10) 
+      const therapistId = therapistMatch
+        ? parseInt(therapistMatch[1], 10)
         : parseInt(queryParams.therapistId || '0', 10);
-      
+
       if (!therapistId) {
         return {
           statusCode: 400,
@@ -57,18 +57,18 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           })
         };
       }
-      
+
       console.log('Fetching appointments for therapist:', therapistId, 'with params:', queryParams);
-      
+
       const whereClause: any = {
         therapistId: therapistId
       };
-      
+
       // Add status filter if provided
       if (queryParams.status) {
         whereClause.status = queryParams.status;
       }
-      
+
       // Add date range filters if provided
       if (queryParams.startDate) {
         whereClause.startTime = {
@@ -76,14 +76,14 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           gte: new Date(queryParams.startDate)
         };
       }
-      
+
       if (queryParams.endDate) {
         whereClause.endTime = {
           ...whereClause.endTime,
           lte: new Date(queryParams.endDate)
         };
       }
-      
+
       const appointments = await prisma.appointment.findMany({
         where: whereClause,
         orderBy: {
@@ -108,9 +108,9 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           }
         }
       });
-      
+
       console.log(`Found ${appointments.length} appointments for therapist ${therapistId}`);
-      
+
       return {
         statusCode: 200,
         headers: {
@@ -126,17 +126,17 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         })
       };
     }
-    
+
     // GET /appointments/client/{clientId} or GET /appointments/client?clientId=X
     const clientMatch = path.match(/^\/appointments\/client\/(\d+)$/);
     const isClientQuery = path === '/appointments/client' && method === 'GET';
-    
+
     if ((clientMatch || isClientQuery) && method === 'GET') {
       const queryParams = event.queryStringParameters || {};
-      const clientId = clientMatch 
-        ? parseInt(clientMatch[1], 10) 
+      const clientId = clientMatch
+        ? parseInt(clientMatch[1], 10)
         : parseInt(queryParams.clientId || '0', 10);
-      
+
       if (!clientId) {
         return {
           statusCode: 400,
@@ -151,31 +151,31 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           })
         };
       }
-      
+
       console.log('Fetching appointments for client:', clientId, 'with params:', queryParams);
-      
+
       const whereClause: any = {
         clientId: clientId
       };
-      
+
       if (queryParams.status) {
         whereClause.status = queryParams.status;
       }
-      
+
       if (queryParams.startDate) {
         whereClause.startTime = {
           ...whereClause.startTime,
           gte: new Date(queryParams.startDate)
         };
       }
-      
+
       if (queryParams.endDate) {
         whereClause.endTime = {
           ...whereClause.endTime,
           lte: new Date(queryParams.endDate)
         };
       }
-      
+
       const appointments = await prisma.appointment.findMany({
         where: whereClause,
         orderBy: {
@@ -200,9 +200,9 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           }
         }
       });
-      
+
       console.log(`Found ${appointments.length} appointments for client ${clientId}`);
-      
+
       return {
         statusCode: 200,
         headers: {
@@ -218,13 +218,13 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         })
       };
     }
-    
+
     // POST /appointments - Create new appointment
     if (path === '/appointments' && method === 'POST') {
       const body = event.body ? JSON.parse(event.body) : {};
-      
+
       console.log('Creating appointment with data:', body);
-      
+
       // Validate required fields
       if (!body.therapistId || !body.clientId || !body.startTime || !body.endTime) {
         return {
@@ -240,7 +240,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           })
         };
       }
-      
+
       // Create the appointment
       const appointment = await prisma.appointment.create({
         data: {
@@ -272,9 +272,9 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           }
         }
       });
-      
+
       console.log('Created appointment:', appointment.id);
-      
+
       return {
         statusCode: 201,
         headers: {
@@ -287,16 +287,16 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         })
       };
     }
-    
+
     // POST /appointments/order - Create Razorpay order
     if (path === '/appointments/order' && method === 'POST') {
       const body = event.body ? JSON.parse(event.body) : {};
-      
+
       console.log('Creating Razorpay order with data:', body);
-      
+
       try {
         const razorpay = getRazorpayInstance();
-        
+
         // Create order with Razorpay
         const options = {
           amount: Math.round(body.amount * 100), // Convert to paise (smallest currency unit)
@@ -307,13 +307,13 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
             createdAt: new Date().toISOString()
           }
         };
-        
+
         console.log('Razorpay order options:', options);
-        
+
         const order = await razorpay.orders.create(options);
-        
+
         console.log('Razorpay order created:', order.id);
-        
+
         return {
           statusCode: 200,
           headers: {
@@ -353,26 +353,26 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         };
       }
     }
-    
+
     // POST /appointments/payment/confirm - Confirm payment
     if (path === '/appointments/payment/confirm' && method === 'POST') {
       const body = event.body ? JSON.parse(event.body) : {};
-      
+
       console.log('Confirming payment with data:', body);
-      
+
       try {
         const razorpay = getRazorpayInstance();
-        
+
         // Verify payment signature if provided
         if (body.razorpay_order_id && body.razorpay_payment_id && body.razorpay_signature) {
           const crypto = require('crypto');
           const keySecret = process.env.RAZORPAY_KEY_SECRET || 'NNBbFElOijSCAsqlBySTkMUF';
-          
+
           const generatedSignature = crypto
             .createHmac('sha256', keySecret)
             .update(`${body.razorpay_order_id}|${body.razorpay_payment_id}`)
             .digest('hex');
-          
+
           if (generatedSignature !== body.razorpay_signature) {
             return {
               statusCode: 400,
@@ -387,7 +387,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
             };
           }
         }
-        
+
         // Fetch payment details from Razorpay
         let paymentDetails = null;
         if (body.razorpay_payment_id || body.paymentId || body.paymentTransactionId) {
@@ -398,7 +398,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
             console.warn('Could not fetch payment details:', error);
           }
         }
-        
+
         // Update appointment status to confirmed if appointmentId is provided
         if (body.appointmentId) {
           try {
@@ -406,18 +406,18 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
               status: 'confirmed',
               paymentTransactionId: body.razorpay_payment_id || body.paymentId || body.paymentTransactionId,
             };
-            
+
             // Add fee details if provided
             if (body.sessionFees !== undefined) updateData.sessionFees = body.sessionFees;
             if (body.gst !== undefined) updateData.gst = body.gst;
             if (body.serviceCharge !== undefined) updateData.serviceCharge = body.serviceCharge;
             if (body.totalFees !== undefined) updateData.totalFees = body.totalFees;
-            
+
             // If payment details were fetched, use the amount from Razorpay
             if (paymentDetails?.amount) {
               updateData.totalFees = Number(paymentDetails.amount) / 100;
             }
-            
+
             await prisma.appointment.update({
               where: { id: parseInt(body.appointmentId, 10) },
               data: updateData
@@ -427,7 +427,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
             console.error('Failed to update appointment status:', error);
           }
         }
-        
+
         return {
           statusCode: 200,
           headers: {
@@ -468,27 +468,27 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
     // GET /appointments - List all appointments
     if (path === '/appointments' && method === 'GET') {
       const queryParams = event.queryStringParameters || {};
-      
+
       const whereClause: any = {};
-      
+
       if (queryParams.status) {
         whereClause.status = queryParams.status;
       }
-      
+
       if (queryParams.startDate) {
         whereClause.startTime = {
           ...whereClause.startTime,
           gte: new Date(queryParams.startDate)
         };
       }
-      
+
       if (queryParams.endDate) {
         whereClause.endTime = {
           ...whereClause.endTime,
           lte: new Date(queryParams.endDate)
         };
       }
-      
+
       const appointments = await prisma.appointment.findMany({
         where: whereClause,
         orderBy: {
@@ -513,7 +513,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           }
         }
       });
-      
+
       return {
         statusCode: 200,
         headers: {
@@ -532,7 +532,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
     const appointmentMatch = path.match(/^\/appointments\/(\d+)$/);
     if (appointmentMatch && method === 'GET') {
       const appointmentId = parseInt(appointmentMatch[1], 10);
-      
+
       const appointment = await prisma.appointment.findUnique({
         where: { id: appointmentId },
         include: {
@@ -554,7 +554,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           }
         }
       });
-      
+
       if (!appointment) {
         return {
           statusCode: 404,
@@ -568,7 +568,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           })
         };
       }
-      
+
       return {
         statusCode: 200,
         headers: {
@@ -586,16 +586,16 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
     if (appointmentMatch && method === 'PUT') {
       const appointmentId = parseInt(appointmentMatch[1], 10);
       const body = event.body ? JSON.parse(event.body) : {};
-      
+
       const updateData: any = {};
-      
+
       if (body.status) updateData.status = body.status;
       if (body.startTime) updateData.startTime = new Date(body.startTime);
       if (body.endTime) updateData.endTime = new Date(body.endTime);
       if (body.type) updateData.type = body.type;
       if (body.consultingReason !== undefined) updateData.consultingReason = body.consultingReason;
       if (body.notes !== undefined) updateData.notes = body.notes;
-      
+
       const appointment = await prisma.appointment.update({
         where: { id: appointmentId },
         data: updateData,
@@ -618,7 +618,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           }
         }
       });
-      
+
       return {
         statusCode: 200,
         headers: {
@@ -635,13 +635,13 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
     // DELETE /appointments/{appointmentId} - Cancel appointment
     if (appointmentMatch && method === 'DELETE') {
       const appointmentId = parseInt(appointmentMatch[1], 10);
-      
+
       try {
         // Fetch appointment to check payment details
         const appointment = await prisma.appointment.findUnique({
           where: { id: appointmentId }
         });
-        
+
         if (!appointment) {
           return {
             statusCode: 404,
@@ -655,35 +655,41 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
             })
           };
         }
-        
+
         let refundDetails = null;
-        
+
         // Process refund if payment was made
         if (appointment.paymentTransactionId) {
           try {
             const razorpay = getRazorpayInstance();
-            
+
             console.log('Processing refund for payment:', appointment.paymentTransactionId);
-            
+
             // Create refund
-            const refund = await razorpay.payments.refund(appointment.paymentTransactionId, {
-              amount: appointment.totalFees ? Math.round(appointment.totalFees * 100) : undefined, // Full refund if amount not specified
+            const refundConfig: any = {
               notes: {
                 appointmentId: appointmentId.toString(),
                 reason: 'Appointment cancelled',
                 cancelledAt: new Date().toISOString()
               }
-            });
-            
+            };
+
+            // Only add amount if we have it, otherwise Razorpay does a full refund automatically
+            if (appointment.totalFees) {
+              refundConfig.amount = Math.round(appointment.totalFees * 100);
+            }
+
+            const refund = await razorpay.payments.refund(appointment.paymentTransactionId, refundConfig);
+
             console.log('Refund created:', refund.id);
-            
+
             refundDetails = {
               refundId: refund.id,
               amount: refund.amount ? refund.amount / 100 : 0, // Convert from paise to rupees
               status: refund.status,
               createdAt: refund.created_at
             };
-            
+
             // Update appointment with refund transaction ID
             await prisma.appointment.update({
               where: { id: appointmentId },
@@ -693,7 +699,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
                 cancelledAt: new Date()
               }
             });
-            
+
           } catch (refundError) {
             console.error('Refund failed:', refundError);
             // Continue with cancellation even if refund fails
@@ -717,7 +723,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
             }
           });
         }
-        
+
         return {
           statusCode: 200,
           headers: {
@@ -746,7 +752,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         };
       }
     }
-    
+
     // Route not found
     console.log('Route not found:', path, method);
     return {
@@ -763,7 +769,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         method: method
       })
     };
-    
+
   } catch (error) {
     console.error('Error in appointments handler:', error);
     return {
