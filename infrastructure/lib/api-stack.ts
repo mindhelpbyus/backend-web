@@ -404,6 +404,16 @@ export class ApiStack extends cdk.Stack {
       methods: [apigateway.HttpMethod.GET],
       integration: appointmentsIntegration,
     });
+    this.httpApi.addRoutes({
+      path: '/appointments/order',
+      methods: [apigateway.HttpMethod.POST],
+      integration: appointmentsIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/appointments/payment/confirm',
+      methods: [apigateway.HttpMethod.POST],
+      integration: appointmentsIntegration,
+    });
 
     // --- Clinical Notes ---
     this.httpApi.addRoutes({
