@@ -241,11 +241,39 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         };
       }
 
+      let therapistInternalId = parseInt(body.therapistId, 10);
+      let clientInternalId = parseInt(body.clientId, 10);
+
+      // Resolve cognitoId UUID strings to Postgres integer IDs if necessary
+      if (typeof body.clientId === 'string' && String(clientInternalId) !== body.clientId) {
+        const clientUser = await prisma.user.findUnique({ where: { cognitoId: body.clientId } });
+        if (!clientUser) {
+          return {
+            statusCode: 404,
+            headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+            body: JSON.stringify({ success: false, error: 'Client not found by cognitoId' })
+          };
+        }
+        clientInternalId = clientUser.id;
+      }
+
+      if (typeof body.therapistId === 'string' && String(therapistInternalId) !== body.therapistId) {
+        const therapistUser = await prisma.user.findUnique({ where: { cognitoId: body.therapistId } });
+        if (!therapistUser) {
+          return {
+            statusCode: 404,
+            headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+            body: JSON.stringify({ success: false, error: 'Therapist not found by cognitoId' })
+          };
+        }
+        therapistInternalId = therapistUser.id;
+      }
+
       // Create the appointment
       const appointment = await prisma.appointment.create({
         data: {
-          therapistId: parseInt(body.therapistId, 10),
-          clientId: parseInt(body.clientId, 10),
+          therapistId: therapistInternalId,
+          clientId: clientInternalId,
           startTime: new Date(body.startTime),
           endTime: new Date(body.endTime),
           type: body.type || 'video',
