@@ -11983,6 +11983,7 @@ class TherapistService {
                     isActive: true,
                     organizationId: data.organizationId,
                     profilePhoto: data.profilePhoto,
+                                cognitoId: data.cognitoId,
                     therapistProfile: {
                         create: {
                             licenseNumber: data.licenseNumber,

@@ -14437,6 +14437,7 @@ const handlerImpl = async (event) => {
                         profilePhoto: body.profilePhoto,
                         isActive: true,
                         organizationId: body.organizationId,
+                                cognitoId: body.cognitoId,
                         clientProfile: body.clientProfile ? {
                             create: {
                                 assignedTherapistId: body.clientProfile.assignedTherapistId,
