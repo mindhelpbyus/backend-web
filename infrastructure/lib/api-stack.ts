@@ -326,6 +326,11 @@ export class ApiStack extends cdk.Stack {
       integration: clientsIntegration,
     });
     this.httpApi.addRoutes({
+      path: '/clients/by-cognito-id/{cognitoId}',
+      methods: [apigateway.HttpMethod.GET],
+      integration: clientsIntegration,
+    });
+    this.httpApi.addRoutes({
       path: '/clients/{clientId}',
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
       integration: clientsIntegration,
