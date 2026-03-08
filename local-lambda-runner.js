@@ -92,6 +92,8 @@ const lambdaFunctionMap = {
     'TherapistAvailabilityFunction': 'therapist-availability',
     'TherapistProfileFunction': 'therapist-profile',
     'ConsultationServicesFunction': 'consultation-services',
+    'JournalFunction': 'journal',
+    'DailyMoodFunction': 'daily-mood',
 };
 
 // Wrapper for invoking Lambda handlers
@@ -235,6 +237,26 @@ app.delete('/clinical-notes/:noteId', (req, res) => invokeLambda(req, res, 'Clin
 // Note actions
 app.post('/clinical-notes/:noteId/sign', (req, res) => invokeLambda(req, res, 'ClinicalNotesFunction'));
 app.post('/clinical-notes/:noteId/addendum', (req, res) => invokeLambda(req, res, 'ClinicalNotesFunction'));
+
+// --- Journal ---
+
+// Tag route (MUST BE BEFORE :entryId routes)
+app.get('/journal/tags', (req, res) => invokeLambda(req, res, 'JournalFunction'));
+
+// Journal Entry CRUD routes
+app.post('/journal/entries', (req, res) => invokeLambda(req, res, 'JournalFunction'));
+app.get('/journal/entries', (req, res) => invokeLambda(req, res, 'JournalFunction'));
+app.get('/journal/entries/:entryId', (req, res) => invokeLambda(req, res, 'JournalFunction'));
+app.put('/journal/entries/:entryId', (req, res) => invokeLambda(req, res, 'JournalFunction'));
+app.delete('/journal/entries/:entryId', (req, res) => invokeLambda(req, res, 'JournalFunction'));
+
+// --- Daily Mood ---
+
+// Daily Mood CRUD routes
+app.post('/moods', (req, res) => invokeLambda(req, res, 'DailyMoodFunction'));
+app.get('/moods', (req, res) => invokeLambda(req, res, 'DailyMoodFunction'));
+app.put('/moods/:moodId', (req, res) => invokeLambda(req, res, 'DailyMoodFunction'));
+app.delete('/moods/:moodId', (req, res) => invokeLambda(req, res, 'DailyMoodFunction'));
 
 // Start Server
 app.listen(PORT, () => {

@@ -38,6 +38,8 @@ export class ApiStack extends cdk.Stack {
   public readonly consultationServicesFunction: lambda.Function;
   public readonly appointmentsFunction: lambda.Function;
   public readonly clinicalNotesFunction: lambda.Function;
+  public readonly journalFunction: lambda.Function;
+  public readonly dailyMoodFunction: lambda.Function;
 
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props);
@@ -185,6 +187,18 @@ export class ApiStack extends cdk.Stack {
       vpcConfig, prismaLayer,
     );
 
+    this.journalFunction = this.createLambdaFunction(
+      'JournalFunction', 'journal', environment, config,
+      { ...commonEnvironment, SERVICE_NAME: 'journal' },
+      vpcConfig, prismaLayer,
+    );
+
+    this.dailyMoodFunction = this.createLambdaFunction(
+      'DailyMoodFunction', 'daily-mood', environment, config,
+      { ...commonEnvironment, SERVICE_NAME: 'daily-mood' },
+      vpcConfig, prismaLayer,
+    );
+
     // -------------------------------------------------------
     // HTTP API Gateway
     // -------------------------------------------------------
@@ -298,6 +312,12 @@ export class ApiStack extends cdk.Stack {
     );
     const clinicalNotesIntegration = new integrations.HttpLambdaIntegration(
       'ClinicalNotesIntegration', this.clinicalNotesFunction
+    );
+    const journalIntegration = new integrations.HttpLambdaIntegration(
+      'JournalIntegration', this.journalFunction
+    );
+    const dailyMoodIntegration = new integrations.HttpLambdaIntegration(
+      'DailyMoodIntegration', this.dailyMoodFunction
     );
     // --- Clients ---
     this.httpApi.addRoutes({
@@ -465,6 +485,35 @@ export class ApiStack extends cdk.Stack {
       path: '/clinical-notes/diagnosis',
       methods: [apigateway.HttpMethod.GET],
       integration: clinicalNotesIntegration,
+    });
+
+    // --- Journal ---
+    this.httpApi.addRoutes({
+      path: '/journal/entries',
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
+      integration: journalIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/journal/entries/{entryId}',
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
+      integration: journalIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/journal/tags',
+      methods: [apigateway.HttpMethod.GET],
+      integration: journalIntegration,
+    });
+
+    // --- Daily Mood ---
+    this.httpApi.addRoutes({
+      path: '/moods',
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
+      integration: dailyMoodIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/moods/{moodId}',
+      methods: [apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
+      integration: dailyMoodIntegration,
     });
 
   }
