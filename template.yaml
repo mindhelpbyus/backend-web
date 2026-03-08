@@ -300,6 +300,12 @@ Resources:
             RestApiId: !Ref TelehealthApi
             Path: /appointments/therapist
             Method: GET
+        GetTherapistAppointmentsByPath:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /appointments/therapist/{therapistId}
+            Method: GET
         # Client-specific appointments
         GetClientAppointments:
           Type: Api
@@ -307,6 +313,25 @@ Resources:
             RestApiId: !Ref TelehealthApi
             Path: /appointments/client
             Method: GET
+        GetClientAppointmentsByPath:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /appointments/client/{clientId}
+            Method: GET
+        # Payment-related endpoints
+        CreatePaymentOrder:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /appointments/order
+            Method: POST
+        ConfirmPayment:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /appointments/payment/confirm
+            Method: POST
 
   # Clinical Notes Lambda Function
   ClinicalNotesFunction:
