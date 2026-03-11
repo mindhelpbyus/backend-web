@@ -40,6 +40,7 @@ export class ApiStack extends cdk.Stack {
   public readonly clinicalNotesFunction: lambda.Function;
   public readonly journalFunction: lambda.Function;
   public readonly dailyMoodFunction: lambda.Function;
+  public readonly notificationsFunction: lambda.Function;
 
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props);
@@ -88,6 +89,17 @@ export class ApiStack extends cdk.Stack {
         databaseStack.dbCredentials.secretArn,
         jwtSecret.secretArn,
       ],
+    }));
+
+    // SES Send Email access for Notifications Lambda
+    this.lambdaRole.addToPolicy(new iam.PolicyStatement({
+      sid: 'SESAccess',
+      effect: iam.Effect.ALLOW,
+      actions: [
+        'ses:SendEmail',
+        'ses:SendRawEmail',
+      ],
+      resources: ['*'],
     }));
 
     // -------------------------------------------------------
@@ -196,6 +208,20 @@ export class ApiStack extends cdk.Stack {
     this.dailyMoodFunction = this.createLambdaFunction(
       'DailyMoodFunction', 'daily-mood', environment, config,
       { ...commonEnvironment, SERVICE_NAME: 'daily-mood' },
+      vpcConfig, prismaLayer,
+    );
+
+    this.notificationsFunction = this.createLambdaFunction(
+      'NotificationsFunction', 'notifications', environment, config,
+      {
+        ...commonEnvironment,
+        SERVICE_NAME: 'notifications',
+        SES_REGION: 'ap-south-1',
+        SES_FROM_EMAIL: 'noreply@mindhelpbyus.com',
+        SES_FROM_NAME: 'MindHelp',
+        WHATSAPP_PHONE_NUMBER_ID: '',
+        WHATSAPP_ACCESS_TOKEN: ''
+      },
       vpcConfig, prismaLayer,
     );
 
@@ -318,6 +344,9 @@ export class ApiStack extends cdk.Stack {
     );
     const dailyMoodIntegration = new integrations.HttpLambdaIntegration(
       'DailyMoodIntegration', this.dailyMoodFunction
+    );
+    const notificationsIntegration = new integrations.HttpLambdaIntegration(
+      'NotificationsIntegration', this.notificationsFunction
     );
     // --- Clients ---
     this.httpApi.addRoutes({
@@ -529,6 +558,38 @@ export class ApiStack extends cdk.Stack {
       path: '/moods/{moodId}',
       methods: [apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
       integration: dailyMoodIntegration,
+    });
+
+    // --- Notifications ---
+    this.httpApi.addRoutes({
+      path: '/notifications/send',
+      methods: [apigateway.HttpMethod.POST],
+      integration: notificationsIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/notifications/send-multi',
+      methods: [apigateway.HttpMethod.POST],
+      integration: notificationsIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/notifications/templates',
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
+      integration: notificationsIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/notifications/templates/{templateId}',
+      methods: [apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
+      integration: notificationsIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/notifications/logs',
+      methods: [apigateway.HttpMethod.GET],
+      integration: notificationsIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/notifications/logs/{logId}',
+      methods: [apigateway.HttpMethod.GET],
+      integration: notificationsIntegration,
     });
 
   }
