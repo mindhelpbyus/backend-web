@@ -446,11 +446,78 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
               updateData.totalFees = Number(paymentDetails.amount) / 100;
             }
 
-            await prisma.appointment.update({
+            const confirmedAppt = await prisma.appointment.update({
               where: { id: parseInt(body.appointmentId, 10) },
-              data: updateData
+              data: updateData,
+              include: { client: true, therapist: true }
             });
             console.log('Appointment status updated to confirmed:', body.appointmentId);
+
+            // Trigger Notifications (Fire-and-forget so we do not block response)
+            try {
+              // eslint-disable-next-line @typescript-eslint/no-require-imports
+              const { NotificationService, EmailChannel, WhatsAppChannel } = require('../../../shared/notifications');
+              const notifSvc = new NotificationService(prisma);
+              notifSvc.registerChannel(new EmailChannel({
+                region: process.env.SES_REGION ?? 'ap-south-1',
+                fromEmail: process.env.SES_FROM_EMAIL ?? 'noreply@mindhelpbyus.com',
+                fromName: 'MindHelp'
+              }));
+
+              if (process.env.WHATSAPP_PHONE_NUMBER_ID && process.env.WHATSAPP_ACCESS_TOKEN) {
+                notifSvc.registerChannel(new WhatsAppChannel({
+                  phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID,
+                  accessToken: process.env.WHATSAPP_ACCESS_TOKEN
+                }));
+              }
+
+              if (confirmedAppt.client?.email) {
+                const formattedDateLong = new Intl.DateTimeFormat('en-IN', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(confirmedAppt.startTime);
+                const sessionDateOnly = new Intl.DateTimeFormat('en-IN', { dateStyle: 'long', timeZone: 'Asia/Kolkata' }).format(confirmedAppt.startTime);
+                const sessionTimeOnly = new Intl.DateTimeFormat('en-IN', { timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(confirmedAppt.startTime);
+                const durationMins = Math.round((confirmedAppt.endTime.getTime() - confirmedAppt.startTime.getTime()) / 60000);
+                const therapistFullName = `${confirmedAppt.therapist.firstName} ${confirmedAppt.therapist.lastName || ''}`.trim();
+                const clientFirstName = confirmedAppt.client.firstName || 'User';
+
+                // Send payment confirmation
+                notifSvc.sendMultiChannel({
+                  channels: ['email'],
+                  recipient: confirmedAppt.client.email,
+                  templateId: 'payment-confirmation',
+                  userId: confirmedAppt.client.id,
+                  data: {
+                    firstName: clientFirstName,
+                    amount: updateData.totalFees || 0,
+                    currency: 'INR',
+                    transactionId: updateData.paymentTransactionId,
+                    appointmentDate: formattedDateLong,
+                    therapistName: therapistFullName,
+                    sessionFees: updateData.sessionFees || 0,
+                    gst: updateData.gst || 0,
+                    serviceCharge: updateData.serviceCharge || 0
+                  }
+                }).catch(console.error);
+
+                // Send session booking confirmation
+                notifSvc.sendMultiChannel({
+                  channels: ['email'],
+                  recipient: confirmedAppt.client.email,
+                  templateId: 'session-booking-confirmation',
+                  userId: confirmedAppt.client.id,
+                  data: {
+                    firstName: clientFirstName,
+                    therapistName: therapistFullName,
+                    sessionDate: sessionDateOnly,
+                    sessionTime: sessionTimeOnly,
+                    sessionType: confirmedAppt.type,
+                    duration: durationMins,
+                    meetingLink: confirmedAppt.videoRoomUrl || 'Will be shared prior to session'
+                  }
+                }).catch(console.error);
+              }
+            } catch (notifErr) {
+              console.error('Failed to initialize or send notifications:', notifErr);
+            }
           } catch (error) {
             console.error('Failed to update appointment status:', error);
           }

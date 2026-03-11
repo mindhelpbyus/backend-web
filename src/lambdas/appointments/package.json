@@ -16,8 +16,10 @@
   },
   "dependencies": {
     "@aws-sdk/client-secrets-manager": "^3.400.0",
+    "@aws-sdk/client-ses": "^3.1006.0",
     "@prisma/client": "^5.7.1",
     "aws-lambda": "^1.0.7",
+    "axios": "^1.13.6",
     "jsonwebtoken": "^9.0.0",
     "pg": "^8.19.0",
     "razorpay": "^2.9.6"
