@@ -440,6 +440,77 @@ Resources:
             Path: /clinical-notes/diagnosis
             Method: GET
 
+  # Notifications Lambda Function (Email + WhatsApp)
+  NotificationsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${Environment}-notifications"
+      CodeUri: src/lambdas/notifications/dist/
+      Handler: handler.handler
+      Description: Extensible notification service supporting email (SES) and WhatsApp (Meta Cloud API)
+      Environment:
+        Variables:
+          SERVICE_NAME: notifications
+          # AWS SES
+          SES_REGION: ap-south-1
+          SES_FROM_EMAIL: noreply@mindhelpbyus.com
+          SES_FROM_NAME: MindHelp
+          # WhatsApp (Meta Cloud API) — populate via SSM / Secrets Manager in prod
+          WHATSAPP_PHONE_NUMBER_ID: ""
+          WHATSAPP_ACCESS_TOKEN: ""
+      Events:
+        # Send via single channel
+        SendNotification:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /notifications/send
+            Method: POST
+        # Send via multiple channels at once
+        SendMultiChannel:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /notifications/send-multi
+            Method: POST
+        # Template management
+        ListTemplates:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /notifications/templates
+            Method: GET
+        CreateTemplate:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /notifications/templates
+            Method: POST
+        UpdateTemplate:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /notifications/templates/{templateId}
+            Method: PUT
+        DeleteTemplate:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /notifications/templates/{templateId}
+            Method: DELETE
+        # Notification logs
+        GetNotificationLogs:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /notifications/logs
+            Method: GET
+        GetNotificationLogById:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /notifications/logs/{logId}
+            Method: GET
 
 Outputs:
   ApiGatewayEndpoint:
@@ -489,3 +560,9 @@ Outputs:
     Value: !GetAtt ClinicalNotesFunction.Arn
     Export:
       Name: !Sub "${Environment}-clinical-notes-arn"
+
+  NotificationsFunctionArn:
+    Description: "Notifications Lambda Function ARN"
+    Value: !GetAtt NotificationsFunction.Arn
+    Export:
+      Name: !Sub "${Environment}-notifications-arn"

@@ -67,6 +67,7 @@ model User {
   reviewsAsClient         Review[]          @relation("clientReviews")
   journalEntries          JournalEntry[]
   dailyMoods              DailyMood[]
+  notifications           NotificationLog[]
 
   @@index([email])
   @@index([cognitoId])
@@ -257,4 +258,47 @@ model DailyMood {
   @@index([userId])
   @@index([createdAt])
   @@index([mood])
+}
+
+// ─────────────────────────────────────────────
+// Notification Service Models
+// ─────────────────────────────────────────────
+
+// Audit log for every notification attempt
+model NotificationLog {
+  id            Int      @id @default(autoincrement())
+  userId        Int?     // Optional: which user this notification is for
+  channel       String   // 'email', 'whatsapp', 'sms', etc.
+  templateId    String?  // Template id used
+  recipient     String   // Email address or phone number (E.164)
+  subject       String?  // Subject line (email only)
+  status        String   // 'sent', 'failed', 'pending', 'delivered'
+  externalMsgId String?  // Provider message id (SES MessageId / WhatsApp msg id)
+  errorMessage  String?  // Error detail if status = 'failed'
+  metadata      Json?    // Extra context (template variables, etc.)
+  createdAt     DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([channel])
+  @@index([status])
+  @@index([createdAt])
+}
+
+// Custom (user-created) notification templates stored in the database
+model NotificationTemplate {
+  id        String   @id @default(cuid())
+  name      String   @unique // Machine-readable slug, e.g. "appointment-reminder"
+  channel   String   // 'email', 'whatsapp', 'sms', 'all'
+  subject   String?  // Subject template (email only)
+  bodyHtml  String?  // HTML body template (email only)
+  bodyText  String   // Plain-text / WhatsApp body template
+  variables String[] @default([]) // Expected {{variable}} names
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([channel])
+  @@index([isActive])
 }

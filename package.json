@@ -39,6 +39,7 @@
   "devDependencies": {
     "@aws-cdk/aws-apigatewayv2-alpha": "^2.114.1-alpha.0",
     "@aws-cdk/aws-apigatewayv2-integrations-alpha": "^2.114.1-alpha.0",
+    "@aws-sdk/client-ses": "^3.1006.0",
     "@types/aws-lambda": "^8.10.119",
     "@types/bcryptjs": "^2.4.2",
     "@types/chokidar": "^1.7.5",
