@@ -198,6 +198,144 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       };
     }
 
+    // GET /clients/{clientId}/therapist - Get therapist(s) associated with a client
+    const clientTherapistMatch = path.match(/^\/clients\/(\d+)\/therapist$/);
+    if (clientTherapistMatch && method === 'GET') {
+      const clientId = parseInt(clientTherapistMatch[1], 10);
+
+      console.log('Fetching therapist(s) for client:', clientId);
+
+      // 1. Get directly assigned therapist via ClientProfile
+      const clientProfile = await prisma.clientProfile.findUnique({
+        where: { userId: clientId },
+        include: {
+          assignedTherapist: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  email: true,
+                  firstName: true,
+                  lastName: true,
+                  profilePhoto: true
+                }
+              }
+            }
+          }
+        }
+      });
+
+      const assignedTherapist = clientProfile?.assignedTherapist?.user || null;
+
+      // 2. Get distinct therapists from appointment history
+      const appointments = await prisma.appointment.findMany({
+        where: { clientId },
+        select: {
+          therapist: {
+            select: {
+              id: true,
+              email: true,
+              firstName: true,
+              lastName: true,
+              profilePhoto: true
+            }
+          }
+        },
+        distinct: ['therapistId']
+      });
+
+      // De-duplicate: exclude the assigned therapist from appointment list
+      const assignedId = assignedTherapist?.id;
+      const appointmentTherapists = appointments
+        .map(a => a.therapist)
+        .filter(t => t.id !== assignedId);
+
+      return {
+        statusCode: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*'
+        },
+        body: JSON.stringify({
+          success: true,
+          data: {
+            assignedTherapist,
+            appointmentTherapists
+          }
+        })
+      };
+    }
+
+    // GET /therapist/{therapistId}/clients - Get client list for a therapist
+    const therapistClientsMatch = path.match(/^\/therapist\/(\d+)\/clients$/);
+    if (therapistClientsMatch && method === 'GET') {
+      const therapistId = parseInt(therapistClientsMatch[1], 10);
+
+      console.log('Fetching clients for therapist:', therapistId);
+
+      // 1. Get clients directly assigned to this therapist
+      const assignedProfiles = await prisma.clientProfile.findMany({
+        where: { assignedTherapistId: therapistId },
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              firstName: true,
+              lastName: true,
+              profilePhoto: true
+            }
+          }
+        }
+      });
+
+      const assignedClients = assignedProfiles.map(p => p.user);
+      const assignedIds = new Set(assignedClients.map(c => c.id));
+
+      // 2. Get distinct clients from appointment history
+      const appointments = await prisma.appointment.findMany({
+        where: {
+          therapistId,
+          clientId: { not: null }
+        },
+        select: {
+          client: {
+            select: {
+              id: true,
+              email: true,
+              firstName: true,
+              lastName: true,
+              profilePhoto: true
+            }
+          }
+        },
+        distinct: ['clientId']
+      });
+
+      // De-duplicate: exclude already-assigned clients
+      const appointmentClients = appointments
+        .map(a => a.client!)
+        .filter(c => c && !assignedIds.has(c.id));
+
+      const totalCount = assignedClients.length + appointmentClients.length;
+
+      return {
+        statusCode: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*'
+        },
+        body: JSON.stringify({
+          success: true,
+          data: {
+            assignedClients,
+            appointmentClients
+          },
+          count: totalCount
+        })
+      };
+    }
+
     // Route not found
     console.log('Route not found:', path, method);
     return {
@@ -209,7 +347,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       body: JSON.stringify({
         success: false,
         error: 'Route not found',
-        message: 'Supported routes: GET /clients/by-cognito-id/{cognitoId}, POST /clients, GET /clients/{clientId}',
+        message: 'Supported routes: GET /clients/by-cognito-id/{cognitoId}, POST /clients, GET /clients/{clientId}, GET /clients/{clientId}/therapist, GET /therapist/{therapistId}/clients',
         path: path,
         method: method
       })

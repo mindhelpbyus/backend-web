@@ -95,6 +95,18 @@ Resources:
             RestApiId: !Ref TelehealthApi
             Path: /clients/{clientId}
             Method: DELETE
+        GetClientTherapist:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /clients/{clientId}/therapist
+            Method: GET
+        GetTherapistClients:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /therapist/{therapistId}/clients
+            Method: GET
 
   # Therapists Lambda Function
   TherapistsFunction:

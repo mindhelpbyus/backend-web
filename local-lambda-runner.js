@@ -191,6 +191,14 @@ app.delete('/therapists/:therapistId', (req, res) => invokeLambda(req, res, 'The
 // --- Clients ---
 app.get('/clients', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
 app.post('/clients', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
+
+// Specific routes (must be before :clientId to avoid being swallowed)
+app.get('/clients/by-cognito-id/:cognitoId', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
+
+// New: therapist list for a client and client list for a therapist (must be before :clientId)
+app.get('/therapist/:therapistId/clients', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
+app.get('/clients/:clientId/therapist', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
+
 app.get('/clients/:clientId', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
 app.put('/clients/:clientId', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
 app.delete('/clients/:clientId', (req, res) => invokeLambda(req, res, 'ClientsFunction'));

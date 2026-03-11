@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -28,7 +29,7 @@
             padding: 20px;
             border-radius: 8px;
             margin-bottom: 20px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
         }
 
         h1 {
@@ -104,7 +105,7 @@
         .content {
             background: white;
             border-radius: 8px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
             overflow: hidden;
         }
 
@@ -255,8 +256,60 @@
             margin-bottom: 15px;
             opacity: 0.5;
         }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: white;
+            width: 600px;
+            max-width: 90%;
+            margin: 50px auto;
+            padding: 20px;
+            border-radius: 8px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 13px;
+            font-family: inherit;
+        }
+
+        .modal-actions {
+            margin-top: 20px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
     </style>
 </head>
+
 <body>
     <div class="container">
         <header>
@@ -278,8 +331,11 @@
             <div class="table-header">
                 <h2 id="tableTitle">Select a table</h2>
                 <div class="controls">
+                    <button class="primary" id="createBtn" onclick="openCreateModal()"
+                        style="display: none; background: #10b981; color: white;">+ Add New</button>
                     <input type="text" class="search-box" id="searchBox" placeholder="Search..." style="display: none;">
-                    <button class="secondary" id="refreshBtn" onclick="refreshCurrentTable()" style="display: none;">Refresh</button>
+                    <button class="secondary" id="refreshBtn" onclick="refreshCurrentTable()"
+                        style="display: none;">Refresh</button>
                 </div>
             </div>
             <div id="tableContent">
@@ -290,22 +346,47 @@
         </div>
     </div>
 
+    <div id="itemModal" class="modal">
+        <div class="modal-content">
+            <h2 id="modalTitle" style="margin-bottom: 15px;">Add Item</h2>
+            <form id="itemForm" onsubmit="handleFormSubmit(event)">
+                <div id="formFields"></div>
+                <div class="modal-actions">
+                    <button type="button" class="secondary" onclick="closeModal()">Cancel</button>
+                    <button type="submit" id="saveBtn">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script>
-        const API_URL = 'http://localhost:3000';
+        const API_URL = 'https://dvlt9jkpv6.execute-api.us-east-1.amazonaws.com';
         let currentTable = null;
+        let currentData = [];
+        let currentRecordId = null;
         let currentPage = 0;
         const pageSize = 50;
 
         async function init() {
+            if (window.location.protocol === 'file:') {
+                document.getElementById('tableContent').innerHTML = `
+                    <div class="error-message" style="margin-top: 20px;">
+                        <strong>CORS Error Prevented:</strong> You are opening this file directly in the browser (file://). 
+                        AWS API Gateway blocks requests from 'file://' origins. 
+                        Please run a local server and open this via http://localhost.
+                        <br><br>
+                        Run this in your terminal:<br>
+                        <code>python3 -m http.server 8080</code><br>
+                        Then visit: <strong>http://localhost:8080/db-viewer.html</strong>
+                    </div>`;
+                updateStatus(false, 'Blocked by CORS (file://)');
+                return;
+            }
+
             try {
-                // Check health
-                const healthRes = await fetch(`${API_URL}/health`);
-                if (healthRes.ok) {
-                    updateStatus(true, 'Connected');
-                    loadTables();
-                } else {
-                    updateStatus(false, 'API Error');
-                }
+                // Skip health check as no /health endpoint exists on API gateway
+                updateStatus(true, 'Connected (Skipped Health Check)');
+                loadTables();
             } catch (error) {
                 updateStatus(false, 'Connection Failed');
                 console.error('Init error:', error);
@@ -322,7 +403,7 @@
         async function loadTables() {
             const tables = [
                 { name: 'Appointment', label: 'Appointments', icon: '📅' },
-                { name: 'TherapistAvailability', label: 'Therapist Availability', icon: '🕐' }
+                { name: 'Therapists', label: 'Therapists', icon: '👨‍⚕️' }
             ];
 
             const grid = document.getElementById('tablesGrid');
@@ -347,8 +428,9 @@
             try {
                 const endpoint = getEndpoint(tableName);
                 const res = await fetch(`${API_URL}${endpoint}`);
+                if (!res.ok) throw new Error('API failed');
                 const data = await res.json();
-                const count = data.data?.count || data.data?.items?.length || 0;
+                const count = data?.data?.count || data?.data?.items?.length || (Array.isArray(data) ? data.length : 0);
                 document.getElementById(`count-${tableName}`).textContent = `${count} rows`;
             } catch (error) {
                 document.getElementById(`count-${tableName}`).textContent = 'Error loading';
@@ -358,7 +440,7 @@
         function getEndpoint(tableName) {
             const endpoints = {
                 'Appointment': '/appointments',
-                'TherapistAvailability': '/therapist-availability'
+                'Therapists': '/therapists'
             };
             return endpoints[tableName] || '/appointments';
         }
@@ -374,6 +456,7 @@
             document.getElementById('tableTitle').textContent = label;
             document.getElementById('searchBox').style.display = 'none';
             document.getElementById('refreshBtn').style.display = 'inline-block';
+            document.getElementById('createBtn').style.display = 'inline-block';
 
             loadTableData();
         }
@@ -390,13 +473,13 @@
                 if (currentTable === 'Appointment') {
                     const res = await fetch(`${API_URL}/appointments`);
                     const result = await res.json();
-                    data = result.data?.items || [];
-                    total = result.data?.count || 0;
-                } else if (currentTable === 'TherapistAvailability') {
-                    const res = await fetch(`${API_URL}/therapist-availability`);
+                    data = Array.isArray(result) ? result : (result?.data?.items || result?.items || []);
+                    total = result?.data?.count || result?.count || data.length;
+                } else if (currentTable === 'Therapists') {
+                    const res = await fetch(`${API_URL}/therapists`);
                     const result = await res.json();
-                    data = result.data?.items || [];
-                    total = data.length;
+                    data = Array.isArray(result) ? result : (result?.data?.items || result?.items || []);
+                    total = result?.data?.count || result?.count || data.length;
                 } else {
                     content.innerHTML = '<div class="empty-state"><p>Table viewer not yet implemented for this table</p></div>';
                     return;
@@ -407,6 +490,7 @@
                     return;
                 }
 
+                currentData = data;
                 renderTable(data, total);
             } catch (error) {
                 content.innerHTML = `<div class="error-message">Error loading data: ${error.message}</div>`;
@@ -415,7 +499,7 @@
 
         function renderTable(data, total) {
             const content = document.getElementById('tableContent');
-            
+
             if (data.length === 0) {
                 content.innerHTML = '<div class="empty-state"><p>No data found</p></div>';
                 return;
@@ -429,6 +513,7 @@
             columns.forEach(col => {
                 html += `<th>${col}</th>`;
             });
+            html += '<th>Actions</th>';
             html += '</tr></thead>';
 
             // Body
@@ -454,6 +539,7 @@
 
                     html += `<td>${cellHtml}</td>`;
                 });
+                html += `<td><button class="secondary" onclick="openEditModal('${row.id}')">Edit</button></td>`;
                 html += '</tr>';
             });
             html += '</tbody></table></div>';
@@ -488,8 +574,113 @@
             }
         }
 
+        function getEndpointBase() {
+            return currentTable === 'Appointment' ? '/appointments' : '/therapists';
+        }
+
+        function openCreateModal() {
+            currentRecordId = null;
+            document.getElementById('modalTitle').textContent = `Add New ${currentTable}`;
+            generateForm();
+            document.getElementById('itemModal').style.display = 'block';
+        }
+
+        function openEditModal(id) {
+            currentRecordId = id;
+            // Handle both int and string ids
+            const row = currentData.find(r => String(r.id) === String(id));
+            document.getElementById('modalTitle').textContent = `Edit ${currentTable}`;
+            generateForm(row);
+            document.getElementById('itemModal').style.display = 'block';
+        }
+
+        function closeModal() {
+            document.getElementById('itemModal').style.display = 'none';
+        }
+
+        function generateForm(data = null) {
+            const fields = currentData.length > 0 ? Object.keys(currentData[0]) : ['id', 'name'];
+            const html = fields.map(field => {
+                if (field === 'id' && !data) return ''; // Auto-generated ID typically not provided on creation
+                const val = data ? data[field] : '';
+                const isObj = val && typeof val === 'object';
+                const strVal = isObj ? JSON.stringify(val) : (val !== null && val !== undefined ? val : '');
+
+                return `
+                    <div class="form-group">
+                        <label>${field}</label>
+                        <input type="text" name="${field}" value="${strVal.replace(/"/g, '&quot;')}" ${field === 'id' ? 'readonly style="background:#f3f4f6;"' : ''}>
+                    </div>
+                `;
+            }).join('');
+            document.getElementById('formFields').innerHTML = html;
+        }
+
+        async function handleFormSubmit(e) {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const payload = {};
+
+            const originalRow = currentRecordId ? currentData.find(r => String(r.id) === String(currentRecordId)) : null;
+
+            formData.forEach((value, key) => {
+                if (value !== '') {
+                    try {
+                        const parsed = (value.startsWith('{') || value.startsWith('[')) ? JSON.parse(value) : value;
+                        // Type conversion based on original data type (e.g. to int or boolean)
+                        if (originalRow && originalRow[key] !== null && originalRow[key] !== undefined) {
+                            if (typeof originalRow[key] === 'number') {
+                                payload[key] = Number(parsed);
+                            } else if (typeof originalRow[key] === 'boolean') {
+                                payload[key] = (parsed === 'true' || parsed === true) ? true : false;
+                            } else {
+                                payload[key] = parsed;
+                            }
+                        } else {
+                            payload[key] = parsed;
+                        }
+                    } catch {
+                        payload[key] = value;
+                    }
+                }
+            });
+
+            const endpoint = getEndpointBase() + (currentRecordId ? `/${currentRecordId}` : '');
+            const method = currentRecordId ? 'PUT' : 'POST';
+
+            try {
+                const saveBtn = document.getElementById('saveBtn');
+                saveBtn.textContent = 'Saving...';
+                saveBtn.disabled = true;
+
+                const res = await fetch(API_URL + endpoint, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                saveBtn.textContent = 'Save';
+                saveBtn.disabled = false;
+
+                if (!res.ok) {
+                    const errText = await res.text();
+                    throw new Error(errText);
+                }
+
+                alert('Saved successfully!');
+                closeModal();
+                loadTableData();
+                if (currentTable) loadTableCount(currentTable);
+            } catch (err) {
+                document.getElementById('saveBtn').textContent = 'Save';
+                document.getElementById('saveBtn').disabled = false;
+                alert('Error: ' + err.message);
+            }
+        }
+
         // Initialize on load
         window.addEventListener('load', init);
     </script>
 </body>
+
 </html>
