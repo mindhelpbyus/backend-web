@@ -460,7 +460,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
               const notifSvc = new NotificationService(prisma);
               notifSvc.registerChannel(new EmailChannel({
                 region: process.env.SES_REGION ?? 'ap-south-1',
-                fromEmail: process.env.SES_FROM_EMAIL ?? 'noreply@mindhelpbyus.com',
+                fromEmail: process.env.SES_FROM_EMAIL ?? 'mindhelpbyus@gmail.com',
                 fromName: 'MindHelp'
               }));
 
