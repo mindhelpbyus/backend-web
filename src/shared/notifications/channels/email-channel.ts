@@ -38,7 +38,11 @@ export class EmailChannel implements INotificationChannel {
         message: RenderedMessage,
         _options?: NotificationChannelOptions
     ): Promise<SendResult> {
+        console.log(`📧 [EmailChannel] send() called for recipient: ${recipient}`);
+        console.log(`📧 [EmailChannel] SES Region: ${this.client.config.region}`);
+        
         if (!this.validateRecipient(recipient)) {
+            console.error(`📧 [EmailChannel] Invalid email address: ${recipient}`);
             return {
                 success: false,
                 channel: 'email',
@@ -51,6 +55,10 @@ export class EmailChannel implements INotificationChannel {
         const fromAddress = this.fromName
             ? `${this.fromName} <${this.fromEmail}>`
             : this.fromEmail;
+
+        console.log(`📧 [EmailChannel] From address: ${fromAddress}`);
+        console.log(`📧 [EmailChannel] Subject: ${message.subject}`);
+        console.log(`📧 [EmailChannel] Has HTML body: ${!!message.bodyHtml}`);
 
         const command = new SendEmailCommand({
             Source: fromAddress,
@@ -80,8 +88,9 @@ export class EmailChannel implements INotificationChannel {
         });
 
         try {
+            console.log(`📧 [EmailChannel] Sending email via AWS SES to ${recipient}...`);
             const response = await this.client.send(command);
-            console.log(`[EmailChannel] Sent to ${recipient}, MessageId: ${response.MessageId}`);
+            console.log(`✅ [EmailChannel] SUCCESS - Email sent to ${recipient}, MessageId: ${response.MessageId}`);
 
             return {
                 success: true,
@@ -92,14 +101,19 @@ export class EmailChannel implements INotificationChannel {
             };
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : String(error);
-            console.error(`[EmailChannel] Failed to send to ${recipient}:`, errorMessage);
+            const errorCode = error instanceof Error && 'Code' in error ? (error as any).Code : 'UNKNOWN';
+            
+            console.error(`❌ [EmailChannel] FAILED to send to ${recipient}`);
+            console.error(`❌ [EmailChannel] Error Code: ${errorCode}`);
+            console.error(`❌ [EmailChannel] Error Message: ${errorMessage}`);
+            console.error(`❌ [EmailChannel] Full Error:`, JSON.stringify(error, null, 2));
 
             return {
                 success: false,
                 channel: 'email',
                 recipient,
                 sentAt: new Date().toISOString(),
-                error: errorMessage,
+                error: `${errorCode}: ${errorMessage}`,
             };
         }
     }

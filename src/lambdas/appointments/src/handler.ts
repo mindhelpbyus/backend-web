@@ -1,6 +1,7 @@
 import { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda';
 import { PrismaClient } from '@prisma/client';
 import Razorpay from 'razorpay';
+import { NotificationService, EmailChannel, WhatsAppChannel } from '../../../shared/notifications';
 
 const prisma = new PrismaClient();
 
@@ -427,6 +428,9 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           }
         }
 
+        // Declare confirmedAppt outside the if block so it's accessible in the return statement
+        let confirmedAppt: any = null;
+
         // Update appointment status to confirmed if appointmentId is provided
         if (body.appointmentId) {
           try {
@@ -446,29 +450,50 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
               updateData.totalFees = Number(paymentDetails.amount) / 100;
             }
 
-            const confirmedAppt = await prisma.appointment.update({
+            confirmedAppt = await prisma.appointment.update({
               where: { id: parseInt(body.appointmentId, 10) },
               data: updateData,
               include: { client: true, therapist: true }
             });
             console.log('Appointment status updated to confirmed:', body.appointmentId);
+            console.log('📧 [Payment Confirmation] Appointment data:', JSON.stringify({
+              id: confirmedAppt.id,
+              clientId: confirmedAppt.clientId,
+              therapistId: confirmedAppt.therapistId,
+              hasClient: !!confirmedAppt.client,
+              hasTherapist: !!confirmedAppt.therapist,
+              clientEmail: confirmedAppt.client?.email,
+              clientFirstName: confirmedAppt.client?.firstName
+            }));
 
             // Trigger Notifications (Fire-and-forget so we do not block response)
             try {
-              // eslint-disable-next-line @typescript-eslint/no-require-imports
-              const { NotificationService, EmailChannel, WhatsAppChannel } = require('../../../shared/notifications');
+              console.log('📧 [Payment Confirmation] Starting email notification process...');
+              console.log('📧 [Payment Confirmation] Client object:', JSON.stringify(confirmedAppt.client));
+              console.log('📧 [Payment Confirmation] Client email:', confirmedAppt.client?.email);
+              
+              console.log('📧 [Payment Confirmation] Notification modules loaded');
+              
               const notifSvc = new NotificationService(prisma);
+              console.log('📧 [Payment Confirmation] NotificationService initialized');
+              
+              const sesRegion = process.env.SES_REGION ?? 'ap-south-1';
+              const sesFromEmail = process.env.SES_FROM_EMAIL ?? 'mindhelpbyus@gmail.com';
+              console.log('📧 [Payment Confirmation] SES Config - Region:', sesRegion, 'From Email:', sesFromEmail);
+              
               notifSvc.registerChannel(new EmailChannel({
-                region: process.env.SES_REGION ?? 'ap-south-1',
-                fromEmail: process.env.SES_FROM_EMAIL ?? 'mindhelpbyus@gmail.com',
+                region: sesRegion,
+                fromEmail: sesFromEmail,
                 fromName: 'MindHelp'
               }));
+              console.log('📧 [Payment Confirmation] EmailChannel registered');
 
               if (process.env.WHATSAPP_PHONE_NUMBER_ID && process.env.WHATSAPP_ACCESS_TOKEN) {
                 notifSvc.registerChannel(new WhatsAppChannel({
                   phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID,
                   accessToken: process.env.WHATSAPP_ACCESS_TOKEN
                 }));
+                console.log('📧 [Payment Confirmation] WhatsAppChannel registered');
               }
 
               if (confirmedAppt.client?.email) {
@@ -479,8 +504,11 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
                 const therapistFullName = `${confirmedAppt.therapist.firstName} ${confirmedAppt.therapist.lastName || ''}`.trim();
                 const clientFirstName = confirmedAppt.client.firstName || 'User';
 
+                console.log("📧 [Payment Confirmation] SENDING EMAILS NOW to", confirmedAppt.client.email);
+
                 // Send payment confirmation
-                notifSvc.sendMultiChannel({
+                console.log('📧 [Payment Confirmation] Sending payment-confirmation email...');
+                const paymentResult = await notifSvc.sendMultiChannel({
                   channels: ['email'],
                   recipient: confirmedAppt.client.email,
                   templateId: 'payment-confirmation',
@@ -496,10 +524,12 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
                     gst: updateData.gst || 0,
                     serviceCharge: updateData.serviceCharge || 0
                   }
-                }).catch(console.error);
+                });
+                console.log('📧 [Payment Confirmation] Payment confirmation result:', JSON.stringify(paymentResult));
 
                 // Send session booking confirmation
-                notifSvc.sendMultiChannel({
+                console.log('📧 [Payment Confirmation] Sending session-booking-confirmation email...');
+                const bookingResult = await notifSvc.sendMultiChannel({
                   channels: ['email'],
                   recipient: confirmedAppt.client.email,
                   templateId: 'session-booking-confirmation',
@@ -513,10 +543,14 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
                     duration: durationMins,
                     meetingLink: confirmedAppt.videoRoomUrl || 'Will be shared prior to session'
                   }
-                }).catch(console.error);
+                });
+                console.log('📧 [Payment Confirmation] Session booking result:', JSON.stringify(bookingResult));
+              } else {
+                console.log('⚠️ [Payment Confirmation] No client email found, skipping email notifications');
               }
             } catch (notifErr) {
-              console.error('Failed to initialize or send notifications:', notifErr);
+              console.error('❌ [Payment Confirmation] Failed to initialize or send notifications:', notifErr);
+              console.error('❌ [Payment Confirmation] Error stack:', notifErr instanceof Error ? notifErr.stack : 'No stack trace');
             }
           } catch (error) {
             console.error('Failed to update appointment status:', error);
@@ -532,6 +566,26 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           body: JSON.stringify({
             success: true,
             data: {
+              // Return the confirmed appointment if it was updated
+              ...(body.appointmentId && confirmedAppt ? {
+                id: confirmedAppt.id,
+                clientId: confirmedAppt.clientId,
+                therapistId: confirmedAppt.therapistId,
+                startTime: confirmedAppt.startTime,
+                endTime: confirmedAppt.endTime,
+                type: confirmedAppt.type,
+                status: confirmedAppt.status,
+                paymentTransactionId: confirmedAppt.paymentTransactionId,
+                sessionFees: confirmedAppt.sessionFees,
+                gst: confirmedAppt.gst,
+                serviceCharge: confirmedAppt.serviceCharge,
+                totalFees: confirmedAppt.totalFees,
+                client: confirmedAppt.client,
+                therapist: confirmedAppt.therapist,
+                clientIntId: confirmedAppt.clientId,
+                therapistIntId: confirmedAppt.therapistId
+              } : {}),
+              // Also include payment details
               orderId: body.razorpay_order_id || body.orderId,
               paymentId: body.razorpay_payment_id || body.paymentId,
               signature: body.razorpay_signature,

@@ -54,6 +54,8 @@ export class NotificationService {
     async send(request: NotificationRequest): Promise<SendResult> {
         const { channel, recipient, templateId, data, userId, channelOptions } = request;
 
+        console.log(`📧 [NotificationService] send() called - Channel: ${channel}, Recipient: ${recipient}, Template: ${templateId}`);
+
         // Get the channel strategy
         const channelStrategy = this.channels.get(channel);
         if (!channelStrategy) {
@@ -64,6 +66,7 @@ export class NotificationService {
                 sentAt: new Date().toISOString(),
                 error: `Channel "${channel}" is not registered. Registered channels: ${this.getRegisteredChannels().join(', ')}`,
             };
+            console.error(`❌ [NotificationService] Channel not registered: ${channel}`);
             await this.logResult(userId, templateId, result);
             return result;
         }
@@ -71,7 +74,9 @@ export class NotificationService {
         // Render the template
         let rendered;
         try {
+            console.log(`📧 [NotificationService] Rendering template: ${templateId}`);
             rendered = this.templateEngine.render(templateId, data);
+            console.log(`✅ [NotificationService] Template rendered successfully`);
         } catch (err) {
             const result: SendResult = {
                 success: false,
@@ -80,16 +85,19 @@ export class NotificationService {
                 sentAt: new Date().toISOString(),
                 error: err instanceof Error ? err.message : String(err),
             };
+            console.error(`❌ [NotificationService] Template rendering failed:`, err);
             await this.logResult(userId, templateId, result);
             return result;
         }
 
         // Dispatch to channel
+        console.log(`📧 [NotificationService] Dispatching to channel: ${channel}`);
         const result = await channelStrategy.send(recipient, rendered, channelOptions);
 
         // Persist log
         await this.logResult(userId, templateId, result, rendered.subject);
 
+        console.log(`📧 [NotificationService] Send result:`, JSON.stringify(result));
         return result;
     }
 
