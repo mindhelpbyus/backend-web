@@ -15688,6 +15688,44 @@ const handlerImpl = async (event) => {
                 return jsonResponse(errorResponse.statusCode, errorResponse.body);
             }
         }
+        // GET /therapists/me — resolve the calling therapist's integer ID from their Cognito JWT
+        if (path === "/therapists/me" && method === "GET") {
+            try {
+                const authHeader = parsedEvent.headers?.Authorization || parsedEvent.headers?.authorization || '';
+                const token = authHeader.replace(/^Bearer\s+/i, '');
+                if (!token) {
+                    return jsonResponse(401, JSON.stringify({ error: 'Missing Authorization header' }));
+                }
+                const payloadBase64 = token.split('.')[1];
+                if (!payloadBase64) {
+                    return jsonResponse(401, JSON.stringify({ error: 'Invalid token format' }));
+                }
+                const payload = JSON.parse(Buffer.from(payloadBase64, 'base64').toString('utf8'));
+                const cognitoSub = payload.sub;
+                const email = payload.email;
+                if (!cognitoSub && !email) {
+                    return jsonResponse(401, JSON.stringify({ error: 'Token missing sub and email claims' }));
+                }
+                let user = null;
+                if (cognitoSub) {
+                    user = await prisma.user.findUnique({ where: { cognitoId: cognitoSub } });
+                }
+                if (!user && email) {
+                    user = await prisma.user.findUnique({ where: { email } });
+                    if (user && cognitoSub && !user.cognitoId) {
+                        user = await prisma.user.update({ where: { id: user.id }, data: { cognitoId: cognitoSub } });
+                    }
+                }
+                if (!user) {
+                    return jsonResponse(404, JSON.stringify({ error: 'Therapist not found' }));
+                }
+                return jsonResponse(200, JSON.stringify({ id: user.id, email: user.email, role: user.role, cognitoId: user.cognitoId }));
+            }
+            catch (err) {
+                logger.error('Error in /therapists/me', { error: err instanceof Error ? err.message : String(err) });
+                return jsonResponse(500, JSON.stringify({ error: 'Internal server error' }));
+            }
+        }
         // Handle therapist-specific routes
         const doctorIdMatch = path.match(/^\/therapists\/([^\/]+)$/);
         if (doctorIdMatch) {

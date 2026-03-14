@@ -33,9 +33,9 @@ module.exports = {
           from: path.resolve(__dirname, '../../../node_modules/.prisma/client'),
           to: 'node_modules/.prisma/client',
           filter: (resourcePath) => {
-            // Only copy the Linux binary for Lambda, exclude other platform binaries
+            // Only copy the Linux binary for Lambda, exclude mac and musl binaries
             if (resourcePath.includes('.node')) {
-              return resourcePath.includes('linux-musl') || resourcePath.includes('rhel-openssl');
+              return resourcePath.includes('rhel-openssl-1.0.x');
             }
             return true;
           },

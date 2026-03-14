@@ -95,15 +95,21 @@ const handlerImpl = async (event) => {
             }
             logger.info('Processing therapist creation request', {
                 ...logContext,
+                email: body.email,
+                firstName: body.firstName,
+                lastName: body.lastName,
                 name: body.name,
-                location: body.location
+                location: body.location,
+                source: 'signup'
             });
-            // Extract first and last name from full name
-            const nameParts = body.name.split(' ');
-            const firstName = nameParts[0] || '';
-            const lastName = nameParts.slice(1).join(' ') || '';
-            // Check for duplicate therapist
-            const isDuplicate = await therapistService.checkDuplicateTherapist(firstName, lastName, body.location);
+            // Extract first and last name — accept either a full 'name' field or separate 'firstName'/'lastName'
+            const nameParts = body.name ? body.name.split(' ') : [];
+            const firstName = body.firstName || nameParts[0] || '';
+            const lastName = body.lastName || nameParts.slice(1).join(' ') || '';
+            // Check for duplicate therapist (only if name and location are provided)
+            const isDuplicate = (firstName || lastName || body.location)
+                ? await therapistService.checkDuplicateTherapist(firstName, lastName, body.location)
+                : false;
             if (isDuplicate) {
                 logger.warn('Therapist creation attempt with duplicate name/location', {
                     ...logContext,
@@ -171,6 +177,47 @@ const handlerImpl = async (event) => {
             }
         }
         // Get all therapists with pagination
+        // GET /therapists/me — resolve the calling therapist's integer ID from their Cognito JWT sub
+        if (path === "/therapists/me" && method === "GET") {
+            try {
+                const authHeader = parsedEvent.headers?.Authorization || parsedEvent.headers?.authorization || '';
+                const token = authHeader.replace(/^Bearer\s+/i, '');
+                if (!token) {
+                    return jsonResponse(401, JSON.stringify({ error: 'Missing Authorization header' }));
+                }
+                // Decode JWT payload (no verification needed — API Gateway already validates the token)
+                const payloadBase64 = token.split('.')[1];
+                if (!payloadBase64) {
+                    return jsonResponse(401, JSON.stringify({ error: 'Invalid token format' }));
+                }
+                const payload = JSON.parse(Buffer.from(payloadBase64, 'base64').toString('utf8'));
+                const cognitoSub = payload.sub;
+                const email = payload.email;
+                if (!cognitoSub && !email) {
+                    return jsonResponse(401, JSON.stringify({ error: 'Token missing sub and email claims' }));
+                }
+                // Look up user by cognitoId first, then fall back to email
+                let user = null;
+                if (cognitoSub) {
+                    user = await prisma.user.findUnique({ where: { cognitoId: cognitoSub } });
+                }
+                if (!user && email) {
+                    user = await prisma.user.findUnique({ where: { email } });
+                    // Backfill cognitoId if missing
+                    if (user && cognitoSub && !user.cognitoId) {
+                        user = await prisma.user.update({ where: { id: user.id }, data: { cognitoId: cognitoSub } });
+                    }
+                }
+                if (!user) {
+                    return jsonResponse(404, JSON.stringify({ error: 'Therapist not found' }));
+                }
+                return jsonResponse(200, JSON.stringify({ id: user.id, email: user.email, role: user.role, cognitoId: user.cognitoId }));
+            }
+            catch (err) {
+                logger.error('Error in /therapists/me', { error: err instanceof Error ? err.message : String(err) });
+                return jsonResponse(500, JSON.stringify({ error: 'Internal server error' }));
+            }
+        }
         if (path === "/therapists" && method === "GET") {
             const monitor = new logger_1.PerformanceMonitor(logger, 'list_therapists', logContext);
             const queryParams = parsedEvent.queryStringParameters || {};

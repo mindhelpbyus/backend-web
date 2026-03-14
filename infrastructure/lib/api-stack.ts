@@ -372,6 +372,11 @@ export class ApiStack extends cdk.Stack {
       integration: therapistsIntegration,
     });
     this.httpApi.addRoutes({
+      path: '/therapists/me',
+      methods: [apigateway.HttpMethod.GET],
+      integration: therapistsIntegration,
+    });
+    this.httpApi.addRoutes({
       path: '/therapists/{therapistId}',
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
       integration: therapistsIntegration,

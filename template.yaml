@@ -120,6 +120,12 @@ Resources:
         Variables:
           SERVICE_NAME: therapists
       Events:
+        GetTherapistMe:
+          Type: Api
+          Properties:
+            RestApiId: !Ref TelehealthApi
+            Path: /therapists/me
+            Method: GET
         GetTherapists:
           Type: Api
           Properties:
