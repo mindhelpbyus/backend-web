@@ -208,3 +208,5 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
 };
 // Force redeploy
 console.log("Restored!");
+// forces rebuild again
+console.log("Trigger Redploy 2");
