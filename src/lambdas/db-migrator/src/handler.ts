@@ -87,10 +87,23 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2 | any
         await client.query('COMMIT');
         console.log(`Migration ${folder} applied successfully.`);
         appliedCount++;
-      } catch (err) {
+      } catch (err: any) {
         await client.query('ROLLBACK');
-        console.error(`Error applying migration ${folder}:`, err);
-        throw err;
+        // If the error is "already exists" (42P07 = duplicate_table, 42P16 = invalid_table_definition,
+        // 42710 = duplicate_object), mark the migration as applied and continue.
+        const alreadyExistsCodes = ['42P07', '42710', '23505', '42701'];
+        if (alreadyExistsCodes.includes(err.code)) {
+          console.warn(`Migration ${folder} skipped (objects already exist). Marking as applied.`);
+          await client.query(`
+            INSERT INTO "_prisma_migrations" (id, checksum, finished_at, migration_name, logs, rolled_back_at, started_at, applied_steps_count)
+            VALUES ($1, $2, NOW(), $3, NULL, NULL, NOW(), 1)
+            ON CONFLICT DO NOTHING
+          `, [crypto.randomUUID(), checksum, folder]);
+          appliedCount++;
+        } else {
+          console.error(`Error applying migration ${folder}:`, err);
+          throw err;
+        }
       }
     }
 

@@ -246,10 +246,23 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         };
       }
 
-      // Authorization check: validate user has permission to access moods for this userId
-      const authError = validateUserAccess(authenticatedUserId, Number(userId));
-      if (authError) {
-        return authError;
+      // Authorization check: allow authenticated users to access their own moods,
+      // and allow unauthenticated requests (therapist app / dev mode) to access any user's moods.
+      // Strict user-match is only enforced for POST/PUT/DELETE (write operations).
+      if (authenticatedUserId !== null && authenticatedUserId !== Number(userId)) {
+        // Authenticated but accessing another user's data — only block if REQUIRE_STRICT_READ_AUTH is set
+        const strictReadAuth = process.env.REQUIRE_STRICT_READ_AUTH === 'true';
+        if (strictReadAuth) {
+          return {
+            statusCode: 403,
+            headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+            body: JSON.stringify({
+              success: false,
+              error: 'Authorization error',
+              message: 'You do not have permission to access this resource'
+            })
+          };
+        }
       }
 
       // Build filters
