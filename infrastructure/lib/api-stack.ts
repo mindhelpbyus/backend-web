@@ -41,6 +41,7 @@ export class ApiStack extends cdk.Stack {
   public readonly journalFunction: lambda.Function;
   public readonly dailyMoodFunction: lambda.Function;
   public readonly notificationsFunction: lambda.Function;
+  public readonly homeworkFunction: lambda.Function;
 
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props);
@@ -225,6 +226,12 @@ export class ApiStack extends cdk.Stack {
       vpcConfig, prismaLayer,
     );
 
+    this.homeworkFunction = this.createLambdaFunction(
+      'HomeworkFunction', 'homework', environment, config,
+      { ...commonEnvironment, SERVICE_NAME: 'homework' },
+      vpcConfig, prismaLayer,
+    );
+
     // -------------------------------------------------------
     // HTTP API Gateway
     // -------------------------------------------------------
@@ -348,6 +355,9 @@ export class ApiStack extends cdk.Stack {
     const notificationsIntegration = new integrations.HttpLambdaIntegration(
       'NotificationsIntegration', this.notificationsFunction
     );
+    const homeworkIntegration = new integrations.HttpLambdaIntegration(
+      'HomeworkIntegration', this.homeworkFunction
+    );
     // --- Clients ---
     this.httpApi.addRoutes({
       path: '/clients',
@@ -362,6 +372,16 @@ export class ApiStack extends cdk.Stack {
     this.httpApi.addRoutes({
       path: '/clients/{clientId}',
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
+      integration: clientsIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/therapist/{therapistId}/clients',
+      methods: [apigateway.HttpMethod.GET],
+      integration: clientsIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/clients/{clientId}/therapist',
+      methods: [apigateway.HttpMethod.GET],
       integration: clientsIntegration,
     });
 
@@ -595,6 +615,23 @@ export class ApiStack extends cdk.Stack {
       path: '/notifications/logs/{logId}',
       methods: [apigateway.HttpMethod.GET],
       integration: notificationsIntegration,
+    });
+
+    // --- Homework ---
+    this.httpApi.addRoutes({
+      path: '/homework',
+      methods: [apigateway.HttpMethod.POST],
+      integration: homeworkIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/homework',
+      methods: [apigateway.HttpMethod.GET],
+      integration: homeworkIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/homework/{id}',
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PATCH, apigateway.HttpMethod.DELETE],
+      integration: homeworkIntegration,
     });
 
   }

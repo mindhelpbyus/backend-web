@@ -68,6 +68,8 @@ model User {
   journalEntries          JournalEntry[]
   dailyMoods              DailyMood[]
   notifications           NotificationLog[]
+  homeworkAsClient        Homework[]        @relation("clientHomework")
+  homeworkAsTherapist     Homework[]        @relation("therapistHomework")
 
   @@index([email])
   @@index([cognitoId])
@@ -164,6 +166,7 @@ model Appointment {
   client        User?          @relation("client", fields: [clientId], references: [id])
   clinicalNotes ClinicalNote[]
   reviews       Review[]
+  homework      Homework[]
 
   @@index([therapistId])
   @@index([clientId])
@@ -301,4 +304,33 @@ model NotificationTemplate {
 
   @@index([channel])
   @@index([isActive])
+}
+
+// Homework Assignment model
+model Homework {
+  id                Int       @id @default(autoincrement())
+  clientId          Int
+  therapistId       Int
+  appointmentId     Int?
+  title             String
+  instructions      String?
+  category          String?
+  status            String    @default("assigned")
+  assignedDate      DateTime  @default(now())
+  dueDate           DateTime?
+  completedDate     DateTime?
+  clientResponse    String?
+  therapistFeedback String?
+  templateId        Int?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  client      User         @relation("clientHomework",    fields: [clientId],    references: [id])
+  therapist   User         @relation("therapistHomework", fields: [therapistId], references: [id])
+  appointment Appointment? @relation(fields: [appointmentId], references: [id])
+
+  @@index([clientId])
+  @@index([therapistId])
+  @@index([status])
+  @@index([assignedDate])
 }
