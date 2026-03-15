@@ -46,14 +46,22 @@ export class SecretsManagerService {
         return secretObj.url;
       }
 
-      if (secretObj.host && secretObj.username && secretObj.password && secretObj.dbname) {
-        const port = secretObj.port || 5432;
-        const url = `postgresql://${secretObj.username}:${secretObj.password}@${secretObj.host}:${port}/${secretObj.dbname}`;
-        logger.info('Built DATABASE_URL from Secrets Manager components');
+      // RDS Secrets Manager secrets store username + password.
+      // Host and dbname come from env vars set by CDK (DATABASE_HOST, DATABASE_NAME).
+      const host = secretObj.host || process.env.DATABASE_HOST;
+      const dbname = secretObj.dbname || process.env.DATABASE_NAME || 'telehealth_db';
+      const port = secretObj.port || process.env.DATABASE_PORT || 5432;
+      const username = secretObj.username;
+      const password = secretObj.password;
+
+      if (host && username && password && dbname) {
+        const sslMode = process.env.DATABASE_SSL_MODE || 'require';
+        const url = `postgresql://${username}:${encodeURIComponent(password)}@${host}:${port}/${dbname}?sslmode=${sslMode}`;
+        logger.info('Built DATABASE_URL from Secrets Manager + environment');
         return url;
       }
 
-      throw new Error('Invalid secret format: missing required fields');
+      throw new Error('Invalid secret format: missing required fields (host, username, password, dbname)');
     } catch (error) {
       logger.error('Failed to retrieve database URL from Secrets Manager', { error });
       throw error;

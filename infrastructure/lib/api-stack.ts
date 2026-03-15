@@ -118,17 +118,26 @@ export class ApiStack extends cdk.Stack {
     // -------------------------------------------------------
     // Common Lambda environment variables
     // -------------------------------------------------------
+    // Build DATABASE_URL using a CloudFormation dynamic reference for the password.
+    // {{resolve:secretsmanager:...}} is resolved by CloudFormation at deploy time and
+    // injected as a plain string into the Lambda env var — Prisma reads it correctly.
+    // This avoids unsafeUnwrap() which embeds a broken CFn token at synth time.
+    const dbPassword = `{{resolve:secretsmanager:${databaseStack.dbCredentials.secretArn}:SecretString:password}}`;
+    const dbHost = databaseStack.rdsInstance.dbInstanceEndpointAddress;
+    const databaseUrl = `postgresql://postgres:${dbPassword}@${dbHost}:5432/telehealth_db?sslmode=require`;
+
     const commonEnvironment: Record<string, string> = {
       NODE_ENV: config.nodeEnv,
       REGION: this.region,
       LOG_LEVEL: environment === 'prod' ? 'info' : 'debug',
-      // Database — direct RDS endpoint with SSL (RDS Proxy charges extra; use direct for dev)
-      DATABASE_URL: `postgresql://postgres:${databaseStack.dbCredentials.secretValueFromJson('password').unsafeUnwrap()}@${databaseStack.rdsInstance.dbInstanceEndpointAddress}:5432/telehealth_db?sslmode=require`,
+      // DATABASE_URL is resolved by CloudFormation at deploy time via dynamic reference.
+      // The Lambda receives a fully-formed connection string with the real password.
+      DATABASE_URL: databaseUrl,
       DB_SECRET_ARN: databaseStack.dbCredentials.secretArn,
       // Security
       JWT_SECRET_ARN: jwtSecret.secretArn,
-      // Prisma engine from Lambda Layer
-      PRISMA_QUERY_ENGINE_LIBRARY: '/var/task/node_modules/.prisma/client/libquery_engine-rhel-openssl-1.0.x.so.node',
+      // Prisma engine — layer mounts at /opt, so the engine lives under /opt/nodejs
+      PRISMA_QUERY_ENGINE_LIBRARY: '/opt/nodejs/node_modules/.prisma/client/libquery_engine-rhel-openssl-1.0.x.so.node',
       NODE_TLS_REJECT_UNAUTHORIZED: '0',
     };
 
