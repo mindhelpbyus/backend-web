@@ -5,6 +5,7 @@ import * as integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import * as triggers from 'aws-cdk-lib/triggers';
 import { Construct } from 'constructs';
 import { DatabaseStack } from './database-stack';
 import { EnvironmentConfig, getLambdaFunctionName } from '../config/environment';
@@ -42,6 +43,7 @@ export class ApiStack extends cdk.Stack {
   public readonly dailyMoodFunction: lambda.Function;
   public readonly notificationsFunction: lambda.Function;
   public readonly homeworkFunction: lambda.Function;
+  public readonly dbMigratorFunction: lambda.Function;
 
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props);
@@ -231,6 +233,18 @@ export class ApiStack extends cdk.Stack {
       { ...commonEnvironment, SERVICE_NAME: 'homework' },
       vpcConfig, prismaLayer,
     );
+
+    this.dbMigratorFunction = this.createLambdaFunction(
+      'DbMigratorFunction', 'db-migrator', environment, config,
+      { ...commonEnvironment, SERVICE_NAME: 'db-migrator' },
+      vpcConfig, prismaLayer,
+    );
+
+    new triggers.Trigger(this, 'DbMigratorTrigger', {
+      handler: this.dbMigratorFunction,
+      invocationType: triggers.InvocationType.EVENT,
+      executeOnHandlerChange: true,
+    });
 
     // -------------------------------------------------------
     // HTTP API Gateway

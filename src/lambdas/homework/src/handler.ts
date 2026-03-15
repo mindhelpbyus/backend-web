@@ -208,3 +208,5 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
     await prisma.$disconnect();
   }
 };
+// Force redeploy
+console.log("Restored!");
