@@ -7,10 +7,11 @@ import * as crypto from 'crypto';
 export const handler = async (event: any): Promise<APIGatewayProxyResultV2 | any> => {
   console.log('Starting DB migration run...');
 
-  const dbHost = process.env.DB_HOST;
-  const dbPassword = process.env.DB_PASSWORD;
-  const dbName = process.env.DB_NAME || 'telehealth_db';
-  const connectionString = `postgresql://postgres:${dbPassword}@${dbHost}:5432/${dbName}?sslmode=require`;
+  const connectionString = process.env.DATABASE_URL;
+
+  if (!connectionString) {
+    throw new Error('DATABASE_URL environment variable is missing');
+  }
 
   const client = new Client({
     connectionString,

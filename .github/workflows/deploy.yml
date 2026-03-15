@@ -96,17 +96,7 @@ jobs:
             --require-approval never \
             --outputs-file ../cdk-outputs.json
 
-      - name: Run database migrations
-        run: |
-          SECRET=$(aws secretsmanager get-secret-value --secret-id telehealth/rds/credentials --query SecretString --output text)
-          DB_USER=$(echo $SECRET | jq -r '.username')
-          DB_PASS=$(echo $SECRET | jq -r '.password')
-          DB_HOST=$(echo $SECRET | jq -r '.host')
-          DB_PORT=$(echo $SECRET | jq -r '.port')
-          DB_NAME=$(echo $SECRET | jq -r '.dbname')
-          export DATABASE_URL="postgresql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${DB_NAME}?sslmode=require"
-          npm ci
-          npx prisma migrate deploy
+
 
       - name: Post-deploy health check
         run: |
