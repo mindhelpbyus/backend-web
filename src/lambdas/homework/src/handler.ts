@@ -204,8 +204,6 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       error: 'Internal server error',
       message: errorMessage,
     });
-  } finally {
-    await prisma.$disconnect();
   }
 };
 // Force redeploy
