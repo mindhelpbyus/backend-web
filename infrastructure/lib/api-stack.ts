@@ -43,6 +43,7 @@ export class ApiStack extends cdk.Stack {
   public readonly dailyMoodFunction: lambda.Function;
   public readonly notificationsFunction: lambda.Function;
   public readonly homeworkFunction: lambda.Function;
+  public readonly intakeFormsFunction: lambda.Function;
   public readonly dbMigratorFunction: lambda.Function;
 
   constructor(scope: Construct, id: string, props: ApiStackProps) {
@@ -243,6 +244,12 @@ export class ApiStack extends cdk.Stack {
       vpcConfig, prismaLayer,
     );
 
+    this.intakeFormsFunction = this.createLambdaFunction(
+      'IntakeFormsFunction', 'intake-forms', environment, config,
+      { ...commonEnvironment, SERVICE_NAME: 'intake-forms' },
+      vpcConfig, prismaLayer,
+    );
+
     this.dbMigratorFunction = this.createLambdaFunction(
       'DbMigratorFunction', 'db-migrator', environment, config,
       { ...commonEnvironment, SERVICE_NAME: 'db-migrator' },
@@ -380,6 +387,9 @@ export class ApiStack extends cdk.Stack {
     );
     const homeworkIntegration = new integrations.HttpLambdaIntegration(
       'HomeworkIntegration', this.homeworkFunction
+    );
+    const intakeFormsIntegration = new integrations.HttpLambdaIntegration(
+      'IntakeFormsIntegration', this.intakeFormsFunction
     );
     // --- Clients ---
     this.httpApi.addRoutes({
@@ -655,6 +665,23 @@ export class ApiStack extends cdk.Stack {
       path: '/homework/{id}',
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PATCH, apigateway.HttpMethod.DELETE],
       integration: homeworkIntegration,
+    });
+
+    // --- Intake Forms ---
+    this.httpApi.addRoutes({
+      path: '/intake-forms',
+      methods: [apigateway.HttpMethod.POST],
+      integration: intakeFormsIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/intake-forms',
+      methods: [apigateway.HttpMethod.GET],
+      integration: intakeFormsIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/intake-forms/{id}',
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
+      integration: intakeFormsIntegration,
     });
 
   }
