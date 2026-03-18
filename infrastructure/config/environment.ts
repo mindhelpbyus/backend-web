@@ -60,6 +60,10 @@ export interface EnvironmentConfig {
     databaseSecretName: string;
     jwtSecretName: string;
   };
+
+  // S3 configuration (optional — defaults to empty string if not set)
+  s3BucketArn?: string;
+  s3BucketName?: string;
 }
 
 const baseConfig: Omit<EnvironmentConfig, 'nodeEnv'> = {

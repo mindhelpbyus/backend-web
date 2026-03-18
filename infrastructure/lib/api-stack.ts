@@ -44,6 +44,7 @@ export class ApiStack extends cdk.Stack {
   public readonly notificationsFunction: lambda.Function;
   public readonly homeworkFunction: lambda.Function;
   public readonly intakeFormsFunction: lambda.Function;
+  public readonly fileUploadFunction: lambda.Function;
   public readonly dbMigratorFunction: lambda.Function;
 
   constructor(scope: Construct, id: string, props: ApiStackProps) {
@@ -104,6 +105,20 @@ export class ApiStack extends cdk.Stack {
         'ses:SendRawEmail',
       ],
       resources: ['*'],
+    }));
+
+    // S3 access for file-upload Lambda (pre-signed URLs and object deletion)
+    this.lambdaRole.addToPolicy(new iam.PolicyStatement({
+      sid: 'S3FileUploadAccess',
+      effect: iam.Effect.ALLOW,
+      actions: [
+        's3:GetObject',
+        's3:PutObject',
+        's3:DeleteObject',
+      ],
+      resources: config.s3BucketArn
+        ? [`${config.s3BucketArn}/*`]
+        : ['*'],
     }));
 
     // -------------------------------------------------------
@@ -250,6 +265,12 @@ export class ApiStack extends cdk.Stack {
       vpcConfig, prismaLayer,
     );
 
+    this.fileUploadFunction = this.createLambdaFunction(
+      'FileUploadFunction', 'file-upload', environment, config,
+      { ...commonEnvironment, SERVICE_NAME: 'file-upload', S3_BUCKET_NAME: config.s3BucketName || '' },
+      vpcConfig, prismaLayer,
+    );
+
     this.dbMigratorFunction = this.createLambdaFunction(
       'DbMigratorFunction', 'db-migrator', environment, config,
       { ...commonEnvironment, SERVICE_NAME: 'db-migrator' },
@@ -390,6 +411,10 @@ export class ApiStack extends cdk.Stack {
     );
     const intakeFormsIntegration = new integrations.HttpLambdaIntegration(
       'IntakeFormsIntegration', this.intakeFormsFunction
+    );
+    // --- File Upload ---
+    const fileUploadIntegration = new integrations.HttpLambdaIntegration(
+      'FileUploadIntegration', this.fileUploadFunction
     );
     // --- Clients ---
     this.httpApi.addRoutes({
@@ -682,6 +707,18 @@ export class ApiStack extends cdk.Stack {
       path: '/intake-forms/{id}',
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
       integration: intakeFormsIntegration,
+    });
+
+    // --- File Upload ---
+    this.httpApi.addRoutes({
+      path: '/files',
+      methods: [apigateway.HttpMethod.POST, apigateway.HttpMethod.GET],
+      integration: fileUploadIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/files/{id}',
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.DELETE],
+      integration: fileUploadIntegration,
     });
 
   }

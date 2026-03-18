@@ -50,8 +50,9 @@ model User {
   role           String // 'therapist', 'client', 'admin'
   gender         String? // 'male', 'female', 'non-binary', 'prefer_not_to_say', etc.
   dateOfBirth    DateTime? // Date of birth
-  profilePhoto   String? // Profile photo URL - common for both therapist and client
-  isActive       Boolean   @default(true)
+  profilePhoto          String?   // Profile photo URL - common for both therapist and client
+  profilePhotoThumbnail String?   // Thumbnail URL for profile photo
+  isActive              Boolean   @default(true)
   organizationId Int?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -72,6 +73,7 @@ model User {
   homeworkAsTherapist     Homework[]        @relation("therapistHomework")
   intakeFormsAsClient     IntakeForm[]      @relation("clientIntakeForms")
   intakeFormsAsTherapist  IntakeForm[]      @relation("therapistIntakeForms")
+  uploadedFiles           FileRecord[]      @relation("uploadedFiles")
 
   @@index([email])
   @@index([cognitoId])
@@ -361,4 +363,25 @@ model IntakeForm {
 
   @@index([clientId])
   @@index([therapistId])
+}
+
+// File Record model for document and image upload service
+model FileRecord {
+  id               String   @id @default(cuid())
+  s3Key            String   @unique
+  url              String
+  thumbnailUrl     String?
+  mimeType         String
+  sizeBytes        Int
+  context          String   // 'chat_attachment' | 'profile_picture' | 'document_storage'
+  uploaderId       Int
+  linkedEntityId   String?
+  linkedEntityType String?
+  createdAt        DateTime @default(now())
+
+  uploader User @relation("uploadedFiles", fields: [uploaderId], references: [id])
+
+  @@index([uploaderId])
+  @@index([context])
+  @@index([linkedEntityId])
 }
