@@ -1,0 +1,14 @@
+{
+  "name": "device-token-storage",
+  "version": "1.0.0",
+  "description": "HTTP API handler — stores device tokens in DynamoDB after Amplify/Pinpoint registration",
+  "main": "index.js",
+  "scripts": {
+    "build": "mkdir -p dist && cp index.js dist/handler.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.0.0",
+    "@aws-sdk/lib-dynamodb": "^3.0.0",
+    "@aws-sdk/client-cloudwatch": "^3.0.0"
+  }
+}

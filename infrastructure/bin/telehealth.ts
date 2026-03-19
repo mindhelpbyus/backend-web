@@ -4,6 +4,7 @@ import * as cdk from 'aws-cdk-lib';
 import { TelehealthStack } from '../lib/telehealth-stack';
 import { DatabaseStack } from '../lib/database-stack';
 import { ApiStack } from '../lib/api-stack';
+import { CommunityStack } from '../lib/community-stack';
 import { MonitoringStack } from '../lib/monitoring-stack';
 import { getEnvironmentConfig } from '../config/environment';
 
@@ -39,18 +40,37 @@ const apiStack = new ApiStack(app, `${stackPrefix}-api`, {
   description: `Telehealth API Stack - ${environment.toUpperCase()} environment`,
 });
 
-// Create monitoring stack (depends on API stack)
+// Create community stack (httpApiId passed as string — avoids circular dependency)
+const communityStack = new CommunityStack(app, `${stackPrefix}-community`, {
+  env,
+  environment,
+  config,
+  httpApiId: apiStack.httpApi.httpApiId,
+  description: `Telehealth Community Stack - ${environment.toUpperCase()} environment`,
+});
+
+// Create monitoring stack (depends on API stack + community stack)
 const monitoringStack = new MonitoringStack(app, `${stackPrefix}-monitoring`, {
   env,
   environment,
   config,
   httpApiId: apiStack.httpApi.httpApiId,
+  community: {
+    chatHandlerName: communityStack.chatHandlerFn.functionName,
+    notificationHandlerName: communityStack.notificationHandlerFn.functionName,
+    tokenManagerName: communityStack.tokenManagerFn.functionName,
+    chatDlqUrl: communityStack.chatHandlerDlq.queueUrl,
+    notificationDlqUrl: communityStack.notificationHandlerDlq.queueUrl,
+    tokenManagerDlqUrl: communityStack.tokenManagerDlq.queueUrl,
+  },
   description: `Telehealth Monitoring Stack - ${environment.toUpperCase()} environment`,
 });
 
-// Explicit dependencies to enforce deployment order
+// Explicit dependencies to enforce deployment order: database → api → community → monitoring
 apiStack.addDependency(databaseStack);
+communityStack.addDependency(apiStack);
 monitoringStack.addDependency(apiStack);
+monitoringStack.addDependency(communityStack);
 
 // Add common tags to all stacks
 const commonTags = {
@@ -63,6 +83,7 @@ const commonTags = {
 Object.entries(commonTags).forEach(([key, value]) => {
   cdk.Tags.of(databaseStack).add(key, value);
   cdk.Tags.of(apiStack).add(key, value);
+  cdk.Tags.of(communityStack).add(key, value);
   cdk.Tags.of(monitoringStack).add(key, value);
 });
 

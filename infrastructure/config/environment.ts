@@ -64,6 +64,14 @@ export interface EnvironmentConfig {
   // S3 configuration (optional — defaults to empty string if not set)
   s3BucketArn?: string;
   s3BucketName?: string;
+
+  // Community services configuration
+  community: {
+    appSyncApiId: string;           // Pre-existing AppSync Event API ID
+    endUserMessagingAppId: string;  // AWS End User Messaging (Pinpoint) App ID for push notifications
+    attachmentsBucketName: string;  // S3 bucket for chat attachments
+    alertEmail?: string;            // Email for community alarm SNS topic (prod only)
+  };
 }
 
 const baseConfig: Omit<EnvironmentConfig, 'nodeEnv'> = {
@@ -119,6 +127,12 @@ const baseConfig: Omit<EnvironmentConfig, 'nodeEnv'> = {
     databaseSecretName: 'telehealth/database',
     jwtSecretName: 'telehealth/jwt-secret',
   },
+
+  community: {
+    appSyncApiId: 'da2-dxq4bhifxvatndzlmeiqrsct5q',
+    endUserMessagingAppId: '',  // Populate per environment below
+    attachmentsBucketName: 'telehealth-attachments',
+  },
 };
 
 const environmentConfigs: Record<string, EnvironmentConfig> = {
@@ -153,6 +167,11 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
       databaseSecretName: 'telehealth/local/database',
       jwtSecretName: 'telehealth/local/jwt-secret',
     },
+    community: {
+      ...baseConfig.community,
+      attachmentsBucketName: 'telehealth-local-attachments',
+      endUserMessagingAppId: 'f38b6ec6c53048a5b927ce32c5612ffc',
+    },
   },
 
   dev: {
@@ -181,6 +200,12 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
       ...baseConfig.secrets,
       databaseSecretName: 'telehealth/dev/database',
       jwtSecretName: 'telehealth/dev/jwt-secret',
+    },
+    community: {
+      ...baseConfig.community,
+      appSyncApiId: 'yz6wtkfvyfhn5pcg56gwhwkpsq',
+      endUserMessagingAppId: 'f38b6ec6c53048a5b927ce32c5612ffc',
+      attachmentsBucketName: 'telehealth-dev-attachments',
     },
   },
 
@@ -224,6 +249,11 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
       ...baseConfig.secrets,
       databaseSecretName: 'telehealth/staging/database',
       jwtSecretName: 'telehealth/staging/jwt-secret',
+    },
+    community: {
+      ...baseConfig.community,
+      endUserMessagingAppId: 'REPLACE_WITH_STAGING_APP_ID',
+      attachmentsBucketName: 'telehealth-staging-attachments',
     },
   },
 
@@ -275,6 +305,12 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
       ...baseConfig.secrets,
       databaseSecretName: 'telehealth/prod/database',
       jwtSecretName: 'telehealth/prod/jwt-secret',
+    },
+    community: {
+      ...baseConfig.community,
+      endUserMessagingAppId: 'REPLACE_WITH_PROD_APP_ID',
+      attachmentsBucketName: 'telehealth-prod-attachments',
+      alertEmail: 'alerts@telehealth.com',
     },
   },
 };

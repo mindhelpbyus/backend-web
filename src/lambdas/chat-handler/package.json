@@ -1,0 +1,17 @@
+{
+  "name": "chat-handler",
+  "version": "1.0.0",
+  "description": "AppSync Event API chat handler — stores messages to DynamoDB and triggers push notifications",
+  "main": "index.js",
+  "scripts": {
+    "build": "mkdir -p dist && cp index.js dist/handler.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.0.0",
+    "@aws-sdk/lib-dynamodb": "^3.0.0",
+    "@aws-sdk/signature-v4": "^3.0.0",
+    "@aws-sdk/credential-provider-node": "^3.0.0",
+    "@aws-crypto/sha256-js": "^3.0.0",
+    "@smithy/protocol-http": "^3.0.0"
+  }
+}

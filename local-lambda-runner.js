@@ -17,6 +17,18 @@ process.env.DATABASE_URL = "postgresql://postgres:password@localhost:5432/telehe
 process.env.AWS_REGION = "us-east-1";
 process.env.TABLE_NAME_PREFIX = "local"; // Adjust based on your table naming convention
 
+// Community services environment variables (DynamoDB Local on port 8000)
+process.env.ENVIRONMENT = "local";
+process.env.MESSAGES_TABLE = "local-chat-messages";
+process.env.CONVERSATIONS_TABLE = "local-conversations";
+process.env.DEVICE_TOKENS_TABLE = "local-device-tokens";
+process.env.USER_ENDPOINTS_TABLE = "local-user-endpoints";
+process.env.NOTIFICATION_DELIVERIES_TABLE = "local-notification-deliveries";
+process.env.DYNAMODB_ENDPOINT = "http://localhost:8000";
+process.env.APPSYNC_API_ID = process.env.APPSYNC_API_ID || "local-mock";
+process.env.APPSYNC_EVENT_ENDPOINT = process.env.APPSYNC_EVENT_ENDPOINT || "";
+process.env.END_USER_MESSAGING_APP_ID = process.env.END_USER_MESSAGING_APP_ID || "local-mock";
+
 // Helper to create API Gateway event structure (v2 format)
 const createEvent = (req, customPath) => {
     return {
@@ -94,6 +106,11 @@ const lambdaFunctionMap = {
     'ConsultationServicesFunction': 'consultation-services',
     'JournalFunction': 'journal',
     'DailyMoodFunction': 'daily-mood',
+    // Community services (plain JS, no TypeScript build — run `npm run build` in each dir first)
+    'ChatHandlerFunction': 'chat-handler',
+    'NotificationHandlerFunction': 'notification-handler',
+    'TokenManagerFunction': 'token-manager',
+    'DeviceTokenStorageFunction': 'device-token-storage',
 };
 
 // Wrapper for invoking Lambda handlers
@@ -265,6 +282,22 @@ app.post('/moods', (req, res) => invokeLambda(req, res, 'DailyMoodFunction'));
 app.get('/moods', (req, res) => invokeLambda(req, res, 'DailyMoodFunction'));
 app.put('/moods/:moodId', (req, res) => invokeLambda(req, res, 'DailyMoodFunction'));
 app.delete('/moods/:moodId', (req, res) => invokeLambda(req, res, 'DailyMoodFunction'));
+
+// --- Device Token Storage (HTTP API routes) ---
+// chat-handler, notification-handler, token-manager are AppSync/SNS event-driven — no HTTP routes
+
+app.post('/device-tokens', (req, res) =>
+    invokeLambda(req, res, 'DeviceTokenStorageFunction'));
+
+app.get('/device-tokens/:userId', (req, res) => {
+    req.query.userId = req.params.userId;
+    invokeLambda(req, res, 'DeviceTokenStorageFunction', 'handler', '/device-tokens/:userId');
+});
+
+app.delete('/device-tokens/:deviceId', (req, res) => {
+    req.query.deviceId = req.params.deviceId;
+    invokeLambda(req, res, 'DeviceTokenStorageFunction', 'handler', '/device-tokens/:deviceId');
+});
 
 // Start Server
 app.listen(PORT, () => {

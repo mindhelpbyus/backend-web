@@ -12,10 +12,22 @@ import { EnvironmentConfig, getLambdaFunctionName } from '../config/environment'
  * lambda.Function.fromFunctionName() which triggers
  * AWS::EarlyValidation::ResourceExistenceCheck at changeset creation time.
  */
+
+// Lightweight community descriptor — plain strings to avoid cross-stack Lambda refs
+interface CommunityDescriptor {
+  chatHandlerName: string;
+  notificationHandlerName: string;
+  tokenManagerName: string;
+  chatDlqUrl: string;
+  notificationDlqUrl: string;
+  tokenManagerDlqUrl: string;
+}
+
 export interface MonitoringStackProps extends cdk.StackProps {
   environment: string;
   config: EnvironmentConfig;
   httpApiId: string; // passed as a plain string to avoid cross-stack ref
+  community: CommunityDescriptor; // passed as plain strings to avoid cross-stack Lambda refs
 }
 
 // Lightweight descriptor — just name + resolved function name string
@@ -30,7 +42,7 @@ export class MonitoringStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: MonitoringStackProps) {
     super(scope, id, props);
 
-    const { environment, config, httpApiId } = props;
+    const { environment, config, httpApiId, community } = props;
 
     // SNS topic for alarm notifications (if email configured)
     if (config.monitoring.alarmNotificationEmail) {
@@ -41,6 +53,17 @@ export class MonitoringStack extends cdk.Stack {
 
       this.alarmTopic.addSubscription(
         new subscriptions.EmailSubscription(config.monitoring.alarmNotificationEmail)
+      );
+    }
+
+    // Community alarm SNS topic (therapistApp addition)
+    if (config.community.alertEmail) {
+      const communityAlarmTopic = new sns.Topic(this, 'CommunityAlarmTopic', {
+        topicName: `telehealth-${environment}-alarm-notifications`,
+        displayName: `Telehealth Community Alarms - ${environment.toUpperCase()}`,
+      });
+      communityAlarmTopic.addSubscription(
+        new subscriptions.EmailSubscription(config.community.alertEmail)
       );
     }
 
@@ -62,9 +85,24 @@ export class MonitoringStack extends cdk.Stack {
       functionName: getLambdaFunctionName(baseName, environment),
     }));
 
-    this.createLambdaAlarms(lambdaDescriptors, config);
+    const coreErrorAlarms = this.createLambdaAlarms(lambdaDescriptors, config);
     this.createApiGatewayAlarms(httpApiId, config);
-    this.createDashboard(lambdaDescriptors, httpApiId, environment);
+
+    // Community Lambda alarms (therapistApp monitoring enhancement)
+    const communityLambdaDescs: LambdaDescriptor[] = [
+      { name: 'ChatHandler', functionName: community.chatHandlerName },
+      { name: 'NotificationHandler', functionName: community.notificationHandlerName },
+      { name: 'TokenManager', functionName: community.tokenManagerName },
+    ];
+    const communityErrorAlarms = this.createLambdaAlarms(communityLambdaDescs, config);
+
+    // DLQ depth alarms (therapistApp addition)
+    const dlqAlarms = this.createDlqAlarms(community, environment);
+
+    // Composite alarms (therapistApp addition)
+    this.createCompositeAlarms(environment, [...coreErrorAlarms, ...communityErrorAlarms], dlqAlarms);
+
+    this.createDashboard(lambdaDescriptors, communityLambdaDescs, httpApiId, environment, community);
   }
 
   private lambdaMetric(functionName: string, metricName: string, statistic: string, period = cdk.Duration.minutes(5)): cloudwatch.Metric {
@@ -80,7 +118,9 @@ export class MonitoringStack extends cdk.Stack {
   private createLambdaAlarms(
     descriptors: LambdaDescriptor[],
     config: EnvironmentConfig,
-  ): void {
+  ): cloudwatch.Alarm[] {
+    const errorAlarms: cloudwatch.Alarm[] = [];
+
     descriptors.forEach(({ name, functionName }) => {
       // Prefix with functionName to avoid collisions with alarms in other stacks
       const errorAlarm = new cloudwatch.Alarm(this, `${name}ErrorAlarm`, {
@@ -91,6 +131,7 @@ export class MonitoringStack extends cdk.Stack {
         evaluationPeriods: 2,
         treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
       });
+      errorAlarms.push(errorAlarm);
 
       const durationAlarm = new cloudwatch.Alarm(this, `${name}DurationAlarm`, {
         alarmName: `${functionName}-Duration`,
@@ -116,6 +157,61 @@ export class MonitoringStack extends cdk.Stack {
         durationAlarm.addAlarmAction(alarmAction);
         throttleAlarm.addAlarmAction(alarmAction);
       }
+    });
+
+    return errorAlarms;
+  }
+
+  private sqsMetric(queueName: string, metricName: string): cloudwatch.Metric {
+    return new cloudwatch.Metric({
+      namespace: 'AWS/SQS',
+      metricName,
+      dimensionsMap: { QueueName: queueName },
+      statistic: 'Maximum',
+      period: cdk.Duration.minutes(5),
+    });
+  }
+
+  private createDlqAlarms(community: CommunityDescriptor, environment: string): cloudwatch.Alarm[] {
+    const dlqs = [
+      { name: 'ChatHandlerDlq', queueName: `telehealth-${environment}-chat-handler-dlq` },
+      { name: 'NotificationHandlerDlq', queueName: `telehealth-${environment}-notification-handler-dlq` },
+      { name: 'TokenManagerDlq', queueName: `telehealth-${environment}-token-manager-dlq` },
+    ];
+
+    return dlqs.map(({ name, queueName }) => {
+      const alarm = new cloudwatch.Alarm(this, `${name}DepthAlarm`, {
+        alarmName: `${queueName}-Depth`,
+        alarmDescription: `DLQ ${queueName} has messages — Lambda errors may be accumulating`,
+        metric: this.sqsMetric(queueName, 'ApproximateNumberOfMessagesVisible'),
+        threshold: 1,
+        evaluationPeriods: 2,
+        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      });
+
+      if (this.alarmTopic) {
+        alarm.addAlarmAction(new actions.SnsAction(this.alarmTopic));
+      }
+
+      return alarm;
+    });
+  }
+
+  private createCompositeAlarms(
+    environment: string,
+    allErrorAlarms: cloudwatch.Alarm[],
+    dlqAlarms: cloudwatch.Alarm[],
+  ): void {
+    new cloudwatch.CompositeAlarm(this, 'SystemHealthAlarm', {
+      compositeAlarmName: `telehealth-${environment}-system-health`,
+      alarmDescription: 'Any Lambda function is reporting errors — investigate immediately',
+      alarmRule: cloudwatch.AlarmRule.anyOf(...allErrorAlarms),
+    });
+
+    new cloudwatch.CompositeAlarm(this, 'CriticalDlqIssuesAlarm', {
+      compositeAlarmName: `telehealth-${environment}-critical-dlq-issues`,
+      alarmDescription: 'One or more DLQs have depth > 0 — Lambda failures are accumulating',
+      alarmRule: cloudwatch.AlarmRule.anyOf(...dlqAlarms),
     });
   }
 
@@ -156,8 +252,10 @@ export class MonitoringStack extends cdk.Stack {
 
   private createDashboard(
     descriptors: LambdaDescriptor[],
+    communityDescs: LambdaDescriptor[],
     httpApiId: string,
     environment: string,
+    community: CommunityDescriptor,
   ): void {
     const dashboard = new cloudwatch.Dashboard(this, 'TelehealthDashboard', {
       dashboardName: `telehealth-${environment}`,
@@ -205,7 +303,61 @@ export class MonitoringStack extends cdk.Stack {
       left: searchDescs.map(d => this.lambdaMetric(d.functionName, 'Invocations', 'Sum').with({ label: d.name })),
     });
 
-    dashboard.addWidgets(apiMetricsWidget, errorRateWidget, coreLambdaWidget, coreLambdaErrorsWidget, searchLambdaWidget);
+    // Community Lambda invocations widget
+    const communityInvocationsWidget = new cloudwatch.GraphWidget({
+      title: 'Community Lambda Invocations',
+      width: 12,
+      left: communityDescs.map(d => this.lambdaMetric(d.functionName, 'Invocations', 'Sum').with({ label: d.name })),
+    });
+
+    // Community Lambda errors widget
+    const communityErrorsWidget = new cloudwatch.GraphWidget({
+      title: 'Community Lambda Errors',
+      width: 12,
+      left: communityDescs.map(d => this.lambdaMetric(d.functionName, 'Errors', 'Sum').with({ label: d.name })),
+    });
+
+    // DLQ depth widget
+    const dlqDepthWidget = new cloudwatch.GraphWidget({
+      title: 'Dead-Letter Queue Depths',
+      width: 12,
+      left: [
+        this.sqsMetric(`telehealth-${environment}-chat-handler-dlq`, 'ApproximateNumberOfMessagesVisible').with({ label: 'Chat Handler DLQ' }),
+        this.sqsMetric(`telehealth-${environment}-notification-handler-dlq`, 'ApproximateNumberOfMessagesVisible').with({ label: 'Notification Handler DLQ' }),
+        this.sqsMetric(`telehealth-${environment}-token-manager-dlq`, 'ApproximateNumberOfMessagesVisible').with({ label: 'Token Manager DLQ' }),
+      ],
+    });
+
+    // Push notification delivery metrics widget
+    const pushNotificationWidget = new cloudwatch.GraphWidget({
+      title: 'Push Notification Delivery',
+      width: 12,
+      left: [
+        new cloudwatch.Metric({ namespace: 'PushNotifications', metricName: 'NotificationsSent', statistic: 'Sum', label: 'Sent' }),
+        new cloudwatch.Metric({ namespace: 'PushNotifications', metricName: 'NotificationsDelivered', statistic: 'Sum', label: 'Delivered' }),
+        new cloudwatch.Metric({ namespace: 'PushNotifications', metricName: 'NotificationsFailed', statistic: 'Sum', label: 'Failed' }),
+      ],
+    });
+
+    // Device token registration metrics widget
+    const deviceTokenWidget = new cloudwatch.GraphWidget({
+      title: 'Device Token Registrations',
+      width: 12,
+      left: [
+        new cloudwatch.Metric({ namespace: 'PushNotifications', metricName: 'DeviceTokensStored', statistic: 'Sum', label: 'Tokens Stored' }),
+        new cloudwatch.Metric({ namespace: 'PushNotifications', metricName: 'DeviceTokenStorageErrors', statistic: 'Sum', label: 'Storage Errors' }),
+        new cloudwatch.Metric({ namespace: 'PushNotifications', metricName: 'TokenRegistrations', statistic: 'Sum', label: 'Registered (TokenManager)' }),
+      ],
+    });
+
+    dashboard.addWidgets(
+      apiMetricsWidget, errorRateWidget,
+      coreLambdaWidget, coreLambdaErrorsWidget,
+      searchLambdaWidget,
+      communityInvocationsWidget, communityErrorsWidget,
+      dlqDepthWidget, pushNotificationWidget,
+      deviceTokenWidget,
+    );
 
     new cdk.CfnOutput(this, 'DashboardUrl', {
       value: `https://${this.region}.console.aws.amazon.com/cloudwatch/home?region=${this.region}#dashboards:name=${dashboard.dashboardName}`,

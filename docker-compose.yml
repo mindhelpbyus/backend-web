@@ -18,8 +18,25 @@ services:
     networks:
       - telehealth-network
 
+  dynamodb-local:
+    image: amazon/dynamodb-local:latest
+    container_name: telehealth-dynamodb
+    ports:
+      - "8000:8000"
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-dbPath", "/data"]
+    volumes:
+      - dynamodb_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:8000/shell/ > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - telehealth-network
+
 volumes:
   postgres_data:
+  dynamodb_data:
 
 networks:
   telehealth-network:
