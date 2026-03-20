@@ -105,9 +105,24 @@ npx cdk bootstrap "aws://$ACCOUNT_ID/$REGION" \
   --trust "$ACCOUNT_ID"
 print_success "CDK toolkit stack bootstrapped"
 
-# ─── Deploy Bootstrap Stack (OIDC + Route53) ─────────────────────────────────
-print_header "Step 7/8: Deploy Bootstrap Stack (GitHub OIDC + Route53)"
-print_status "Deploying BootstrapStack to create: GitHub OIDC provider, IAM role, Route53 HostedZone..."
+# ─── Ensure GitHub OIDC Provider exists (global IAM resource) ────────────────
+print_header "Step 7/9: Ensure GitHub OIDC Provider"
+print_status "Checking for GitHub OIDC provider (global IAM resource — one per account)..."
+OIDC_ARN="arn:aws:iam::${ACCOUNT_ID}:oidc-provider/token.actions.githubusercontent.com"
+if aws iam get-open-id-connect-provider --open-id-connect-provider-arn "$OIDC_ARN" &>/dev/null; then
+  print_success "GitHub OIDC provider already exists — skipping creation"
+else
+  print_status "Creating GitHub OIDC provider..."
+  aws iam create-open-id-connect-provider \
+    --url "https://token.actions.githubusercontent.com" \
+    --client-id-list "sts.amazonaws.com" \
+    --thumbprint-list "6938fd4d98bab03faadb97b34396831e3780aea1"
+  print_success "GitHub OIDC provider created: $OIDC_ARN"
+fi
+
+# ─── Deploy Bootstrap Stack (IAM Role + Route53) ─────────────────────────────
+print_header "Step 8/9: Deploy Bootstrap Stack (IAM deployer role + Route53)"
+print_status "Deploying BootstrapStack to create: GitHub deployer IAM role, Route53 HostedZone..."
 npm run build
 CDK_DEFAULT_REGION="$REGION" CDK_DEFAULT_ACCOUNT="$ACCOUNT_ID" \
 npx cdk deploy "telehealth-${ENV}-bootstrap" \
@@ -127,8 +142,8 @@ echo -e "${GREEN}  Bootstrap Complete!${NC}"
 echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo ""
 
-# ─── Step 7: Post-bootstrap manual actions ────────────────────────────────────
-print_header "Step 8/8: Required Post-Bootstrap Actions"
+# ─── Post-bootstrap manual actions ────────────────────────────────────────────
+print_header "Step 9/9: Required Post-Bootstrap Actions"
 
 if [ -n "$DEPLOYER_ROLE_ARN" ]; then
   echo -e "${YELLOW}Action 1 (GitHub → Settings → Secrets and variables → Actions):${NC}"

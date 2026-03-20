@@ -36,17 +36,19 @@ export class BootstrapStack extends cdk.Stack {
 
     // -------------------------------------------------------
     // GitHub OIDC Identity Provider
-    // Only one OIDC provider per URL is allowed per AWS account.
-    // If it already exists from a previous deployment or manual creation,
-    // importing is handled via CDK context — CDK will not error on re-synth.
+    // The GitHub OIDC provider is a GLOBAL IAM resource — exactly one exists
+    // per AWS account regardless of region. We import it by its deterministic
+    // ARN rather than creating it, so this stack is idempotent even when the
+    // provider was previously created manually or by a prior deployment.
+    //
+    // For brand-new accounts, bootstrap-new-account.sh creates the provider
+    // via AWS CLI before running this CDK deploy.
     // -------------------------------------------------------
-    const githubProvider = new iam.OpenIdConnectProvider(this, 'GitHubOidcProvider', {
-      url: 'https://token.actions.githubusercontent.com',
-      clientIds: ['sts.amazonaws.com'],
-      // These thumbprints ensure we trust GitHub's OIDC endpoint certificate chain.
-      // GitHub's root CA thumbprint — this is stable and does not need rotation.
-      thumbprints: ['6938fd4d98bab03faadb97b34396831e3780aea1'],
-    });
+    const githubProvider = iam.OpenIdConnectProvider.fromOpenIdConnectProviderArn(
+      this,
+      'GitHubOidcProvider',
+      `arn:aws:iam::${this.account}:oidc-provider/token.actions.githubusercontent.com`,
+    );
 
     // -------------------------------------------------------
     // GitHub Actions Deployer Role
