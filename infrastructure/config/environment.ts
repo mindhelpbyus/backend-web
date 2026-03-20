@@ -86,6 +86,22 @@ export interface EnvironmentConfig {
   domain?: {
     hostedZoneDomain: string;       // e.g. 'mindhelpbyus.com'
     apiSubdomain?: string;          // e.g. 'api' → api.mindhelpbyus.com
+
+    /**
+     * Legacy CNAME records — keeps existing app endpoints working during and after migration.
+     * Each entry creates a Route53 CNAME record pointing a friendly subdomain at the
+     * existing AWS-generated hostname. The apps keep using these stable CNAMEs forever
+     * and never need to know the raw AWS resource IDs.
+     *
+     * Example:
+     *   { subdomain: 'appsync', target: 'e5v5xpri5bcnhoh3rtiyujngcq.appsync-api.us-east-1.amazonaws.com' }
+     *   → appsync.mindhelpbyus.com CNAME e5v5xpri5bcnhoh3rtiyujngcq.appsync-api.us-east-1.amazonaws.com
+     */
+    legacyCnames?: Array<{
+      subdomain: string;    // e.g. 'appsync', 'device-token-api'
+      target: string;       // Raw AWS hostname to point at
+      comment?: string;     // Human-readable note for what this CNAME is for
+    }>;
   };
 
   // GitHub / CI-CD configuration (NEW — needed by BootstrapStack for OIDC)
@@ -172,6 +188,28 @@ const baseConfig: Omit<EnvironmentConfig, 'nodeEnv'> = {
   domain: {
     hostedZoneDomain: 'mindhelpbyus.com',
     apiSubdomain: 'api',
+
+    /**
+     * Legacy CNAME records for existing endpoints that are not yet managed by CDK.
+     * These create stable Route53 subdomains so the Flutter apps never need to
+     * reference raw AWS-generated hostnames again.
+     *
+     * Update both `amplifyconfiguration.dart` files to use these CNAMEs once DNS propagates:
+     *   EventsAPI endpoint:    appsync.mindhelpbyus.com/graphql
+     *   DeviceTokenAPI endpoint: device-api.mindhelpbyus.com
+     */
+    legacyCnames: [
+      {
+        subdomain: 'appsync',
+        target: 'e5v5xpri5bcnhoh3rtiyujngcq.appsync-api.us-east-1.amazonaws.com',
+        comment: 'AppSync GraphQL API — used by EventsAPI in amplifyconfiguration.dart',
+      },
+      {
+        subdomain: 'device-api',
+        target: 'f6879pv6vf.execute-api.us-east-1.amazonaws.com',
+        comment: 'DeviceTokenAPI REST endpoint — used by DeviceTokenAPI in amplifyconfiguration.dart',
+      },
+    ],
   },
 
   // GitHub OIDC — update org/repo to match your repository

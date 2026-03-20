@@ -8,6 +8,9 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
+import * as appsync from 'aws-cdk-lib/aws-appsync';
+import * as cognito from 'aws-cdk-lib/aws-cognito';
+import * as pinpointLib from 'aws-cdk-lib/aws-pinpoint';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as backup from 'aws-cdk-lib/aws-backup';
 import { Construct } from 'constructs';
@@ -16,7 +19,14 @@ import { EnvironmentConfig } from '../config/environment';
 export interface CommunityStackProps extends cdk.StackProps {
   environment: string;
   config: EnvironmentConfig;
-  httpApiId: string; // plain string — avoids cross-stack circular dependency
+  httpApiId: string;           // plain string — avoids cross-stack circular dependency
+  /**
+   * Cognito User Pool ID — used as the AppSync Events API authorizer so that
+   * Cognito-authenticated clients can subscribe to real-time channels.
+   */
+  userPoolId: string;          // Cognito User Pool ID — AppSync auth + Identity Pool
+  userPoolProviderName: string; // e.g. cognito-idp.us-east-1.amazonaws.com/us-east-1_XXXXX
+  userPoolClientId: string;    // Cognito App Client ID linked to the Identity Pool
 }
 
 export class CommunityStack extends cdk.Stack {
@@ -28,16 +38,84 @@ export class CommunityStack extends cdk.Stack {
   public readonly chatHandlerDlq: sqs.Queue;
   public readonly notificationHandlerDlq: sqs.Queue;
   public readonly tokenManagerDlq: sqs.Queue;
+  /** AppSync Events API ID — used by chat-handler Lambda and output to apps */
+  public readonly appSyncApiId: string;
+  /** AppSync Events API HTTPS endpoint — for amplifyconfiguration.dart */
+  public readonly appSyncEndpoint: string;
+  /** Pinpoint App ID — analytics + push notifications in amplifyconfiguration.dart */
+  public readonly pinpointAppId: string;
+  /** Cognito Identity Pool ID — amplifyconfiguration.dart CredentialsProvider.PoolId */
+  public readonly identityPoolId: string;
 
   constructor(scope: Construct, id: string, props: CommunityStackProps) {
     super(scope, id, props);
 
-    const { environment, config, httpApiId } = props;
+    const { environment, config, httpApiId, userPoolId, userPoolProviderName, userPoolClientId } = props;
     const isProd = environment === 'prod';
     const isNonDev = environment === 'staging' || isProd;
     const prefix = `telehealth-${environment}`;
 
-    // ─── KMS Key ─────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // AppSync Events API (real-time pub/sub for chat + notifications)
+    // ─────────────────────────────────────────────────────────────────────────
+    // AppSync Events API uses CfnGraphQLApi with apiType: 'MERGED' for Events.
+    // The Events API is different from the classic GraphQL API:
+    //   • No schema/resolvers — it is a pure pub/sub channel bus
+    //   • Clients subscribe to named channels (e.g. 'chat/conv-123')
+    //   • Lambdas publish events via SigV4-signed POST to the /event endpoint
+    //
+    // Auth config:
+    //   • AMAZON_COGNITO_USER_POOLS → clients (Flutter apps) subscribe
+    //   • AWS_IAM                   → Lambda (chat-handler) publishes
+    // ─────────────────────────────────────────────────────────────────────────
+    const appSyncApi = new appsync.CfnGraphQLApi(this, 'AppSyncEventsApi', {
+      name: `${prefix}-events-api`,
+      apiType: 'MERGED',                  // MERGED = Events API mode
+      mergedApiExecutionRoleArn: undefined, // not needed for Events-only
+      // Primary auth: Cognito (Flutter app subscribers)
+      authenticationType: 'AMAZON_COGNITO_USER_POOLS',
+      userPoolConfig: {
+        userPoolId,
+        awsRegion: this.region,
+        defaultAction: 'ALLOW',
+      },
+      // Secondary auth: IAM (Lambda publishers)
+      additionalAuthenticationProviders: [
+        { authenticationType: 'AWS_IAM' },
+      ],
+      // Log all requests in non-prod; errors-only in prod
+      logConfig: {
+        cloudWatchLogsRoleArn: new iam.Role(this, 'AppSyncLoggingRole', {
+          assumedBy: new iam.ServicePrincipal('appsync.amazonaws.com'),
+          managedPolicies: [
+            iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSAppSyncPushToCloudWatchLogs'),
+          ],
+        }).roleArn,
+        fieldLogLevel: isProd ? 'ERROR' : 'ALL',
+        excludeVerboseContent: isProd,
+      },
+    });
+
+    this.appSyncApiId = appSyncApi.attrApiId;
+    // HTTPS endpoint for Flutter app amplifyconfiguration.dart EventsAPI
+    this.appSyncEndpoint = `https://${appSyncApi.attrGraphQlUrl.replace('/graphql', '')}.appsync-api.${this.region}.amazonaws.com`;
+    // Lambda needs the /event subpath for publishing
+    const appSyncEventEndpoint = `https://${appSyncApi.attrApiId}.appsync-api.${this.region}.amazonaws.com/event`;
+
+    // ─── Stack Outputs for AppSync ───────────────────────────────────────────
+    new cdk.CfnOutput(this, 'AppSyncApiId', {
+      value: this.appSyncApiId,
+      exportName: `${environment}-appsync-api-id`,
+      description: 'AppSync Events API ID',
+    });
+
+    new cdk.CfnOutput(this, 'AppSyncEndpoint', {
+      value: `https://${appSyncApi.attrApiId}.appsync-api.${this.region}.amazonaws.com/graphql`,
+      exportName: `${environment}-appsync-endpoint`,
+      description: 'AppSync Events API endpoint — update amplifyconfiguration.dart EventsAPI endpoint',
+    });
+
+
     const communityKey = new kms.Key(this, 'CommunitySecretsKey', {
       alias: `alias/${prefix}-community-secrets`,
       description: `KMS key for community services secrets - ${environment}`,
@@ -254,7 +332,14 @@ export class CommunityStack extends cdk.Stack {
     }));
     chatHandlerRole.addToPolicy(new iam.PolicyStatement({
       actions: ['appsync:EventPublish'],
-      resources: [`arn:aws:appsync:${this.region}:${this.account}:apis/${config.community.appSyncApiId}/*`],
+      resources: [`arn:aws:appsync:${this.region}:${this.account}:apis/${this.appSyncApiId}/*`],
+    }));
+    chatHandlerRole.addToPolicy(new iam.PolicyStatement({
+      actions: ['appsync:EventPublish'],
+      resources: [
+        // Fallback: also allow the legacy/existing API while migration is in progress
+        `arn:aws:appsync:${this.region}:${this.account}:apis/${config.community.appSyncApiId}/*`,
+      ],
     }));
     chatHandlerRole.addToPolicy(new iam.PolicyStatement({
       actions: ['sqs:SendMessage'],
@@ -371,7 +456,7 @@ export class CommunityStack extends cdk.Stack {
 
     // ─── Lambda Functions ─────────────────────────────────────────────────────
 
-    // chat-handler (Node.js 20.x, event-driven via AppSync)
+    // chat-handler (Node.js 20.x, triggered by AppSync Events API)
     this.chatHandlerFn = new lambda.Function(this, 'ChatHandlerFunction', {
       functionName: `${prefix}-chat-handler`,
       runtime: lambda.Runtime.NODEJS_20_X,
@@ -384,13 +469,51 @@ export class CommunityStack extends cdk.Stack {
         ...commonEnv,
         MESSAGES_TABLE: chatMessagesTable.tableName,
         CONVERSATIONS_TABLE: conversationsTable.tableName,
-        APPSYNC_API_ID: config.community.appSyncApiId,
-        // Full HTTPS endpoint required by the handler for SigV4-signed HTTP calls
-        APPSYNC_EVENT_ENDPOINT: `https://${config.community.appSyncApiId}.appsync-api.${config.region}.amazonaws.com/event`,
+        APPSYNC_API_ID: this.appSyncApiId,
+        // CDK-managed Events API endpoint (replaces hardcoded config value)
+        APPSYNC_EVENT_ENDPOINT: appSyncEventEndpoint,
       },
       deadLetterQueue: this.chatHandlerDlq,
       logRetention,
       tracing: config.lambda.enableXRay ? lambda.Tracing.ACTIVE : lambda.Tracing.DISABLED,
+    });
+
+    // Wire chat-handler Lambda as the AppSync Events API handler.
+    // CfnChannelNamespace is not in this CDK version — use raw CfnResource
+    // which maps 1:1 to AWS::AppSync::ChannelNamespace CloudFormation resource.
+    new cdk.CfnResource(this, 'ChatChannelNamespace', {
+      type: 'AWS::AppSync::ChannelNamespace',
+      properties: {
+        ApiId: this.appSyncApiId,
+        Name: 'chat',
+        // IAM → Lambda publishers; Cognito → Flutter app subscribers
+        PublishAuthModes: [{ AuthType: 'AWS_IAM' }],
+        SubscribeAuthModes: [{ AuthType: 'AMAZON_COGNITO_USER_POOLS' }],
+        HandlerConfigs: [{
+          Behavior: 'HANDLE_DATA_FROM_CLIENTS',
+          Integration: {
+            DataSourceType: 'LAMBDA',
+            LambdaConfig: { LambdaFunctionArn: this.chatHandlerFn.functionArn },
+          },
+        }],
+      },
+    });
+
+    // Notifications channel — no handler; pub/sub only
+    new cdk.CfnResource(this, 'NotificationsChannelNamespace', {
+      type: 'AWS::AppSync::ChannelNamespace',
+      properties: {
+        ApiId: this.appSyncApiId,
+        Name: 'notifications',
+        PublishAuthModes: [{ AuthType: 'AWS_IAM' }],
+        SubscribeAuthModes: [{ AuthType: 'AMAZON_COGNITO_USER_POOLS' }],
+      },
+    });
+
+    // Grant AppSync permission to invoke the chat-handler Lambda
+    this.chatHandlerFn.addPermission('AppSyncInvoke', {
+      principal: new iam.ServicePrincipal('appsync.amazonaws.com'),
+      sourceArn: `arn:aws:appsync:${this.region}:${this.account}:apis/${this.appSyncApiId}/*`,
     });
 
     // notification-handler (Node.js 20.x, event-driven via AppSync/SNS)
@@ -580,6 +703,104 @@ export class CommunityStack extends cdk.Stack {
       metricName: 'TokenRegistrationError',
       metricValue: '1',
       defaultValue: 0,
+    });
+
+    // ─── Pinpoint App (analytics + push notification targeting) ─────────────
+    const pinpointApp = new pinpointLib.CfnApp(this, 'PinpointApp', {
+      name: `${prefix}-telehealth`,
+    });
+    this.pinpointAppId = pinpointApp.ref;
+
+    // Wire CDK-managed Pinpoint App ID into Lambda environment (overrides config value)
+    this.notificationHandlerFn.addEnvironment('PINPOINT_APP_ID', this.pinpointAppId);
+    this.notificationHandlerFn.addEnvironment('END_USER_MESSAGING_APP_ID', this.pinpointAppId);
+    this.tokenManagerFn.addEnvironment('PINPOINT_APP_ID', this.pinpointAppId);
+    this.tokenManagerFn.addEnvironment('END_USER_MESSAGING_APP_ID', this.pinpointAppId);
+    this.deviceTokenStorageFn.addEnvironment('END_USER_MESSAGING_APP_ID', this.pinpointAppId);
+
+    new cdk.CfnOutput(this, 'PinpointAppId', {
+      value: this.pinpointAppId,
+      exportName: `${environment}-pinpoint-app-id`,
+      description: 'Pinpoint App ID — update amplifyconfiguration.dart analytics + push notifications appId',
+    });
+
+    // ─── Cognito Identity Pool ───────────────────────────────────────────────
+    // Issues temporary AWS credentials to authenticated users so Flutter apps
+    // can directly call S3 (attachments), Pinpoint (analytics), AppSync (chat).
+    const identityPool = new cognito.CfnIdentityPool(this, 'IdentityPool', {
+      identityPoolName: `${prefix.replace(/-/g, '_')}_identity_pool`,
+      allowUnauthenticatedIdentities: false,
+      cognitoIdentityProviders: [{
+        clientId: userPoolClientId,
+        providerName: userPoolProviderName,
+        serverSideTokenCheck: true,
+      }],
+    });
+    this.identityPoolId = identityPool.ref;
+
+    // Authenticated IAM role — Cognito signed-in users get these AWS permissions
+    const authenticatedRole = new iam.Role(this, 'IdentityPoolAuthRole', {
+      roleName: `${prefix}-cognito-authenticated`,
+      assumedBy: new iam.FederatedPrincipal(
+        'cognito-identity.amazonaws.com',
+        {
+          StringEquals: { 'cognito-identity.amazonaws.com:aud': identityPool.ref },
+          'ForAnyValue:StringLike': { 'cognito-identity.amazonaws.com:amr': 'authenticated' },
+        },
+        'sts:AssumeRoleWithWebIdentity',
+      ),
+    });
+    // S3: scoped to the user's own cognito sub prefix
+    authenticatedRole.addToPolicy(new iam.PolicyStatement({
+      sid: 'S3OwnUploads',
+      actions: ['s3:PutObject', 's3:GetObject', 's3:DeleteObject'],
+      resources: [attachmentsBucket.arnForObjects('private/${cognito-identity.amazonaws.com:sub}/*')],
+    }));
+    // Pinpoint: analytics recording + device endpoint registration
+    authenticatedRole.addToPolicy(new iam.PolicyStatement({
+      sid: 'PinpointAccess',
+      actions: [
+        'mobiletargeting:PutEvents',
+        'mobiletargeting:UpdateEndpoint',
+        'mobiletargeting:GetUserEndpoints',
+      ],
+      resources: [
+        `arn:aws:mobiletargeting:${this.region}:${this.account}:apps/${this.pinpointAppId}`,
+        `arn:aws:mobiletargeting:${this.region}:${this.account}:apps/${this.pinpointAppId}/*`,
+      ],
+    }));
+    // AppSync Events: connect + subscribe on chat/notifications channels
+    authenticatedRole.addToPolicy(new iam.PolicyStatement({
+      sid: 'AppSyncSubscribe',
+      actions: ['appsync:EventConnect', 'appsync:EventSubscribe'],
+      resources: [`arn:aws:appsync:${this.region}:${this.account}:apis/${this.appSyncApiId}/*`],
+    }));
+
+    // Unauthenticated role — no guest access
+    const unauthRole = new iam.Role(this, 'IdentityPoolUnauthRole', {
+      roleName: `${prefix}-cognito-unauthenticated`,
+      assumedBy: new iam.FederatedPrincipal(
+        'cognito-identity.amazonaws.com',
+        {
+          StringEquals: { 'cognito-identity.amazonaws.com:aud': identityPool.ref },
+          'ForAnyValue:StringLike': { 'cognito-identity.amazonaws.com:amr': 'unauthenticated' },
+        },
+        'sts:AssumeRoleWithWebIdentity',
+      ),
+    });
+
+    new cognito.CfnIdentityPoolRoleAttachment(this, 'IdentityPoolRoles', {
+      identityPoolId: identityPool.ref,
+      roles: {
+        authenticated: authenticatedRole.roleArn,
+        unauthenticated: unauthRole.roleArn,
+      },
+    });
+
+    new cdk.CfnOutput(this, 'IdentityPoolId', {
+      value: this.identityPoolId,
+      exportName: `${environment}-identity-pool-id`,
+      description: 'Cognito Identity Pool ID — update amplifyconfiguration.dart CredentialsProvider.CognitoIdentity.Default.PoolId',
     });
 
     // ─── Stack Outputs ────────────────────────────────────────────────────────

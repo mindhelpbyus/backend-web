@@ -103,6 +103,24 @@ export class BootstrapStack extends cdk.Stack {
         value: cdk.Fn.join(', ', this.hostedZone.hostedZoneNameServers!),
         description: 'Copy these NameServers to your Domain Registrar (one-time manual step)',
       });
+
+      // -------------------------------------------------------
+      // Legacy CNAME records — keeps existing endpoints stable.
+      // The apps reference e.g. appsync.mindhelpbyus.com which is
+      // a CNAME to the real AppSync/DeviceToken API hostname.
+      // When you eventually migrate those resources to CDK, simply
+      // update the CNAME target — zero app code change needed.
+      // -------------------------------------------------------
+      const legacyCnames = config.domain?.legacyCnames ?? [];
+      legacyCnames.forEach((entry, idx) => {
+        new route53.CnameRecord(this, `LegacyCname${idx}`, {
+          zone: this.hostedZone!,
+          recordName: entry.subdomain,
+          domainName: entry.target,
+          ttl: cdk.Duration.minutes(5),
+          comment: entry.comment,
+        });
+      });
     }
 
     // -------------------------------------------------------

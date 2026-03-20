@@ -86,12 +86,16 @@ const apiStack = new ApiStack(app, `${stackPrefix}-api`, {
   description: `Telehealth API Stack - ${environment.toUpperCase()} environment`,
 });
 
-// Community: DynamoDB + S3 + SQS DLQs + chat/push/token Lambdas + KMS + secrets
+// Community: DynamoDB + S3 + SQS DLQs + chat/push/token Lambdas + KMS + secrets + AppSync Events API
+// + Pinpoint (analytics/push) + Cognito Identity Pool (S3/Pinpoint/AppSync credentials)
 const communityStack = new CommunityStack(app, `${stackPrefix}-community`, {
   env,
   environment,
   config,
   httpApiId: apiStack.httpApi.httpApiId,
+  userPoolId: authStack.userPoolId,
+  userPoolProviderName: authStack.userPool.userPoolProviderName,
+  userPoolClientId: authStack.appClientId,
   description: `Telehealth Community Stack - ${environment.toUpperCase()} environment`,
 });
 

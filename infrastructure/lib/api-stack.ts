@@ -6,6 +6,9 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as triggers from 'aws-cdk-lib/triggers';
+import * as acm from 'aws-cdk-lib/aws-certificatemanager';
+import * as route53 from 'aws-cdk-lib/aws-route53';
+import * as route53targets from 'aws-cdk-lib/aws-route53-targets';
 import { Construct } from 'constructs';
 import * as authorizers from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { DatabaseStack } from './database-stack';
@@ -308,6 +311,11 @@ export class ApiStack extends cdk.Stack {
     this.httpApi = new apigateway.HttpApi(this, 'TelehealthHttpApi', {
       apiName: `telehealth-api-${environment}`,
       description: `Telehealth HTTP API - ${environment.toUpperCase()}`,
+      // createDefaultStage: false — we create $default explicitly below so the
+      // URL has NO stage prefix (e.g. https://{id}.execute-api.region.amazonaws.com/route)
+      // instead of https://{id}.execute-api.region.amazonaws.com/dev/route.
+      // Both Flutter apps expect no stage prefix in the URL path.
+      createDefaultStage: false,
       corsPreflight: {
         allowOrigins: config.security.corsOrigins,
         allowMethods: [
@@ -316,26 +324,94 @@ export class ApiStack extends cdk.Stack {
           apigateway.CorsHttpMethod.PUT,
           apigateway.CorsHttpMethod.DELETE,
           apigateway.CorsHttpMethod.OPTIONS,
+          apigateway.CorsHttpMethod.PATCH,
         ],
         allowHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-Api-Key'],
+        allowCredentials: false,
+        maxAge: cdk.Duration.days(1),
       },
     });
 
     // Add routes
     this.addHttpApiRoutes();
 
-    // Create stage
-    new apigateway.HttpStage(this, 'HttpApiStage', {
+    // $default stage — URLs are clean with no path prefix, e.g.:
+    //   https://{api-id}.execute-api.us-east-1.amazonaws.com/therapists   ✅
+    // instead of:
+    //   https://{api-id}.execute-api.us-east-1.amazonaws.com/dev/therapists  ❌
+    const defaultStage = new apigateway.HttpStage(this, 'DefaultStage', {
       httpApi: this.httpApi,
-      stageName: environment,
+      stageName: '$default',
       autoDeploy: true,
     });
+
+    // -------------------------------------------------------
+    // Custom Domain (optional — only when config.domain is set)
+    //
+    // When enabled, the API is reachable at a stable URL such as:
+    //   https://api.mindhelpbyus.com   (prod)
+    //   https://api-dev.mindhelpbyus.com  (dev)
+    //
+    // This URL never changes across account migrations — making it
+    // the permanent URL to hardcode in the Flutter apps instead of
+    // the raw execute-api URL which changes with every new deployment.
+    //
+    // Configure in environment.ts:
+    //   domain: { hostedZoneDomain: 'mindhelpbyus.com', apiSubdomain: 'api' }
+    // -------------------------------------------------------
+    if (config.domain?.hostedZoneDomain && config.domain?.apiSubdomain) {
+      const apiDomain = `${config.domain.apiSubdomain}.${config.domain.hostedZoneDomain}`;
+
+      // Look up the existing Route 53 Hosted Zone created by BootstrapStack
+      const hostedZone = route53.HostedZone.fromLookup(this, 'ApiHostedZone', {
+        domainName: config.domain.hostedZoneDomain,
+      });
+
+      // ACM certificate — DNS-validated automatically via the Hosted Zone
+      const certificate = new acm.Certificate(this, 'ApiCertificate', {
+        domainName: apiDomain,
+        validation: acm.CertificateValidation.fromDns(hostedZone),
+      });
+
+      // Custom domain name attached to the HTTP API
+      const customDomain = new apigateway.DomainName(this, 'ApiCustomDomain', {
+        domainName: apiDomain,
+        certificate,
+      });
+
+      // Map $default stage to the custom domain (no base path = clean URLs)
+      new apigateway.ApiMapping(this, 'ApiMapping', {
+        api: this.httpApi,
+        domainName: customDomain,
+        stage: defaultStage,
+      });
+
+      // Route 53 A-record: api.mindhelpbyus.com → API Gateway regional endpoint
+      new route53.ARecord(this, 'ApiAliasRecord', {
+        zone: hostedZone,
+        recordName: config.domain.apiSubdomain,
+        target: route53.RecordTarget.fromAlias(
+          new route53targets.ApiGatewayv2DomainProperties(
+            customDomain.regionalDomainName,
+            customDomain.regionalHostedZoneId,
+          ),
+        ),
+      });
+
+      // Output the stable custom domain URL — use this in Flutter apps
+      new cdk.CfnOutput(this, 'ApiCustomDomainUrl', {
+        value: `https://${apiDomain}`,
+        description: `Stable API URL — use this in Flutter apps (never changes across deployments)`,
+        exportName: `${environment}-api-custom-domain-url`,
+      });
+    }
 
     // -------------------------------------------------------
     // Outputs
     // -------------------------------------------------------
     new cdk.CfnOutput(this, 'HttpApiUrl', {
-      value: this.httpApi.url!,
+      value: defaultStage.url,
+      description: 'Raw execute-api URL (changes per deployment) — prefer ApiCustomDomainUrl',
       exportName: `${environment}-http-api-url`,
     });
 
@@ -343,6 +419,7 @@ export class ApiStack extends cdk.Stack {
       value: this.httpApi.httpApiId,
       exportName: `${environment}-http-api-id`,
     });
+
   }
 
   // -------------------------------------------------------

@@ -154,14 +154,11 @@ jobs:
             echo "::warning::Could not extract API URL from outputs"
           fi
 
-      - name: Print Cognito User Pool outputs
+      - name: Update Flutter app config (auto-patch Cognito + API URL)
         run: |
-          USER_POOL_ID=$(jq -r '."telehealth-dev-auth".UserPoolId // empty' cdk-outputs.json 2>/dev/null || echo "")
-          APP_CLIENT_ID=$(jq -r '."telehealth-dev-auth".AppClientId // empty' cdk-outputs.json 2>/dev/null || echo "")
-          if [ -n "$USER_POOL_ID" ]; then
-            echo "Cognito User Pool ID: $USER_POOL_ID"
-            echo "App Client ID:        $APP_CLIENT_ID"
-          fi
+          chmod +x scripts/update-app-config.sh
+          ./scripts/update-app-config.sh dev
+        continue-on-error: true  # Don't block deploy if app repos not checked out
 
   # -------------------------------------------------------
   # Deploy to Staging (on version tags)
@@ -224,12 +221,18 @@ jobs:
 
       - name: Post-deploy health check
         run: |
-          API_URL=$(jq -r '."telehealth-staging-api".HttpApiUrl // empty' cdk-outputs.json 2>/dev/null || echo "")
+          API_URL=$(jq -r '."telehealth-staging-api".ApiCustomDomainUrl // ."telehealth-staging-api".HttpApiUrl // empty' cdk-outputs.json 2>/dev/null || echo "")
           if [ -n "$API_URL" ]; then
             echo "API URL: $API_URL"
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}therapists" || echo "000")
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL%/}/therapists" || echo "000")
             echo "Health check status: $STATUS"
           fi
+
+      - name: Update Flutter app config (auto-patch Cognito + API URL)
+        run: |
+          chmod +x scripts/update-app-config.sh
+          ./scripts/update-app-config.sh staging
+        continue-on-error: true
 
   # -------------------------------------------------------
   # Deploy to Prod (manual trigger only + GitHub env approval)
@@ -292,9 +295,15 @@ jobs:
 
       - name: Post-deploy health check
         run: |
-          API_URL=$(jq -r '."telehealth-prod-api".HttpApiUrl // empty' cdk-outputs.json 2>/dev/null || echo "")
+          API_URL=$(jq -r '."telehealth-prod-api".ApiCustomDomainUrl // ."telehealth-prod-api".HttpApiUrl // empty' cdk-outputs.json 2>/dev/null || echo "")
           if [ -n "$API_URL" ]; then
             echo "API URL: $API_URL"
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}therapists" || echo "000")
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL%/}/therapists" || echo "000")
             echo "Health check status: $STATUS"
           fi
+
+      - name: Update Flutter app config (auto-patch Cognito + API URL)
+        run: |
+          chmod +x scripts/update-app-config.sh
+          ./scripts/update-app-config.sh prod
+        continue-on-error: true
