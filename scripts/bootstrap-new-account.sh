@@ -32,7 +32,7 @@ CYAN='\033[0;36m'
 NC='\033[0m'
 
 ENV=${1:-dev}
-REGION=${2:-us-east-1}
+REGION=${2:-ap-south-1}
 
 print_header()  { echo -e "\n${CYAN}━━━ $1 ━━━${NC}"; }
 print_status()  { echo -e "${BLUE}[BOOT]${NC} $1"; }
@@ -109,6 +109,7 @@ print_success "CDK toolkit stack bootstrapped"
 print_header "Step 7/8: Deploy Bootstrap Stack (GitHub OIDC + Route53)"
 print_status "Deploying BootstrapStack to create: GitHub OIDC provider, IAM role, Route53 HostedZone..."
 npm run build
+CDK_DEFAULT_REGION="$REGION" CDK_DEFAULT_ACCOUNT="$ACCOUNT_ID" \
 npx cdk deploy "telehealth-${ENV}-bootstrap" \
   --context "environment=$ENV" \
   --require-approval never \

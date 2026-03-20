@@ -17,7 +17,7 @@ BLUE='\033[0;34m'
 NC='\033[0m'
 
 ENVIRONMENT=${1:-dev}
-REGION=${AWS_REGION:-us-east-1}
+REGION=${AWS_REGION:-ap-south-1}
 
 if [[ ! "$ENVIRONMENT" =~ ^(dev|staging|prod)$ ]]; then
   echo -e "${RED}[ERROR]${NC} Invalid environment: $ENVIRONMENT"

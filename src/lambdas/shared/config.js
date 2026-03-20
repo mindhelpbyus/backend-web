@@ -6,7 +6,7 @@
 // Environment variables with defaults
 const config = {
   // AWS Region
-  region: process.env.AWS_REGION || 'us-east-1',
+  region: process.env.AWS_REGION,
   
   // Environment (dev, staging, prod)
   environment: process.env.ENVIRONMENT || 'dev',

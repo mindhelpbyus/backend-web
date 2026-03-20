@@ -121,7 +121,7 @@ export interface EnvironmentConfig {
 }
 
 const baseConfig: Omit<EnvironmentConfig, 'nodeEnv'> = {
-  region: 'us-east-1',
+  region: 'ap-south-1',
 
   rds: {
     instanceClass: 'db.t3.micro',

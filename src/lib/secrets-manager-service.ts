@@ -14,7 +14,7 @@ export class SecretsManagerService {
 
   constructor() {
     this.client = new SecretsManagerClient({
-      region: process.env.AWS_REGION || 'us-east-1',
+      region: process.env.AWS_REGION,
     });
   }
 

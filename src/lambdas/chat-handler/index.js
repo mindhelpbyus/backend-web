@@ -13,7 +13,7 @@ const docClient = DynamoDBDocumentClient.from(client);
 
 // Environment variables
 const APPSYNC_EVENT_ENDPOINT = process.env.APPSYNC_EVENT_ENDPOINT;
-const AWS_REGION = process.env.AWS_REGION || 'us-east-1';
+const AWS_REGION = process.env.AWS_REGION;
 
 /**
  * Make HTTPS request with signed headers
