@@ -107,7 +107,6 @@ export class ApiStack extends cdk.Stack {
     // Lambda Execution Role
     // -------------------------------------------------------
     this.lambdaRole = new iam.Role(this, 'LambdaExecutionRole', {
-      roleName: `telehealth-lambda-role-${environment}`,
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
       managedPolicies: [
         iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole'),

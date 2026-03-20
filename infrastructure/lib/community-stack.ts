@@ -320,7 +320,6 @@ export class CommunityStack extends cdk.Stack {
 
     // Chat Handler Role
     const chatHandlerRole = new iam.Role(this, 'ChatHandlerRole', {
-      roleName: `${prefix}-chat-handler-role`,
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
       managedPolicies: [
         iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole'),
@@ -345,7 +344,6 @@ export class CommunityStack extends cdk.Stack {
 
     // Notification Handler Role
     const notificationHandlerRole = new iam.Role(this, 'NotificationHandlerRole', {
-      roleName: `${prefix}-notification-handler-role`,
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
       managedPolicies: [
         iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole'),
@@ -383,7 +381,6 @@ export class CommunityStack extends cdk.Stack {
 
     // Token Manager Role
     const tokenManagerRole = new iam.Role(this, 'TokenManagerRole', {
-      roleName: `${prefix}-token-manager-role`,
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
       managedPolicies: [
         iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole'),
@@ -416,7 +413,6 @@ export class CommunityStack extends cdk.Stack {
 
     // Device Token Storage Role
     const deviceTokenStorageRole = new iam.Role(this, 'DeviceTokenStorageRole', {
-      roleName: `${prefix}-device-token-storage-role`,
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
       managedPolicies: [
         iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole'),
@@ -608,7 +604,6 @@ export class CommunityStack extends cdk.Stack {
 
     // ─── AppSync Service Role ─────────────────────────────────────────────────
     const appSyncServiceRole = new iam.Role(this, 'AppSyncServiceRole', {
-      roleName: `${prefix}-appsync-service-role`,
       assumedBy: new iam.ServicePrincipal('appsync.amazonaws.com'),
     });
     appSyncServiceRole.addToPolicy(new iam.PolicyStatement({
@@ -718,7 +713,6 @@ export class CommunityStack extends cdk.Stack {
 
     // Authenticated IAM role — Cognito signed-in users get these AWS permissions
     const authenticatedRole = new iam.Role(this, 'IdentityPoolAuthRole', {
-      roleName: `${prefix}-cognito-authenticated`,
       assumedBy: new iam.FederatedPrincipal(
         'cognito-identity.amazonaws.com',
         {
@@ -756,7 +750,6 @@ export class CommunityStack extends cdk.Stack {
 
     // Unauthenticated role — no guest access
     const unauthRole = new iam.Role(this, 'IdentityPoolUnauthRole', {
-      roleName: `${prefix}-cognito-unauthenticated`,
       assumedBy: new iam.FederatedPrincipal(
         'cognito-identity.amazonaws.com',
         {

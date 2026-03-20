@@ -52,7 +52,6 @@ export class AuthStack extends cdk.Stack {
     );
 
     const postConfirmationRole = new iam.Role(this, 'PostConfirmationRole', {
-      roleName: `${prefix}-cognito-post-confirmation-role`,
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
       managedPolicies: [
         iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole'),
