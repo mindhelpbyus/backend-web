@@ -124,6 +124,10 @@ jobs:
         working-directory: infrastructure
         run: npm ci
 
+      - name: CDK Bootstrap (idempotent — ensures toolkit stack exists in ap-south-1)
+        working-directory: infrastructure
+        run: npx cdk bootstrap --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
+
       - name: CDK Deploy — all stacks
         working-directory: infrastructure
         run: |
@@ -203,6 +207,10 @@ jobs:
         working-directory: infrastructure
         run: npm ci
 
+      - name: CDK Bootstrap (idempotent — ensures toolkit stack exists in ap-south-1)
+        working-directory: infrastructure
+        run: npx cdk bootstrap --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
+
       - name: CDK Deploy — all stacks
         working-directory: infrastructure
         run: |
@@ -276,6 +284,10 @@ jobs:
       - name: Install infrastructure dependencies
         working-directory: infrastructure
         run: npm ci
+
+      - name: CDK Bootstrap (idempotent — ensures toolkit stack exists in ap-south-1)
+        working-directory: infrastructure
+        run: npx cdk bootstrap --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
 
       - name: CDK Deploy — all stacks
         working-directory: infrastructure
