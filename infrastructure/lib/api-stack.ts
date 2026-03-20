@@ -24,6 +24,12 @@ export interface ApiStackProps extends cdk.StackProps {
   prismaLayerStack: PrismaLayerStack;
   /** AuthStack provides the Cognito User Pool for JWT authorizer */
   authStack: AuthStack;
+  /**
+   * Hosted zone created by BootstrapStack — passed directly to avoid
+   * HostedZone.fromLookup() which requires AWS API calls at synth time
+   * and breaks local synth / CI without credentials.
+   */
+  hostedZone?: route53.IHostedZone;
 }
 
 /**
@@ -60,14 +66,42 @@ export class ApiStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props);
 
-    const { environment, config, databaseStack, prismaLayerStack, authStack } = props;
+    const { environment, config, databaseStack, prismaLayerStack, authStack, hostedZone } = props;
 
     // -------------------------------------------------------
-    // Secrets references (read-only — created by setup-secrets.sh)
+    // JWT Secret — CDK-managed so it exists on first deployment
+    // to a new account (no manual setup-secrets.sh step needed).
+    // Uses generateSecretString to auto-create a random value.
     // -------------------------------------------------------
-    const jwtSecret = secretsmanager.Secret.fromSecretNameV2(
-      this, 'JwtSecret', config.secrets.jwtSecretName
-    );
+    const jwtSecret = new secretsmanager.Secret(this, 'JwtSecret', {
+      secretName: config.secrets.jwtSecretName,
+      description: `JWT signing secret for ${environment} environment`,
+      generateSecretString: {
+        excludePunctuation: false,
+        passwordLength: 64,
+      },
+    });
+
+    // -------------------------------------------------------
+    // Third-party API keys secret — CDK creates the secret;
+    // real values must be populated after first deployment via
+    // AWS Console or setup-secrets.sh.
+    //
+    // Fields: razorpayKeyId, razorpayKeySecret, twilioAccountSid,
+    //         twilioAuthToken, sendgridApiKey
+    // -------------------------------------------------------
+    const thirdPartySecret = new secretsmanager.Secret(this, 'ThirdPartyApiKeysSecret', {
+      secretName: `telehealth/${environment}/api-keys/third-party`,
+      description: 'Third-party API keys (Razorpay, Twilio, SendGrid)',
+      generateSecretString: {
+        secretStringTemplate: JSON.stringify({
+          razorpayKeyId: '', razorpayKeySecret: '',
+          twilioAccountSid: '', twilioAuthToken: '',
+          sendgridApiKey: '',
+        }),
+        generateStringKey: '_placeholder',
+      },
+    });
 
     // -------------------------------------------------------
     // Lambda Execution Role
@@ -103,6 +137,7 @@ export class ApiStack extends cdk.Stack {
       resources: [
         databaseStack.dbCredentials.secretArn,
         jwtSecret.secretArn,
+        thirdPartySecret.secretArn,
       ],
     }));
 
@@ -224,7 +259,12 @@ export class ApiStack extends cdk.Stack {
 
     this.appointmentsFunction = this.createLambdaFunction(
       'AppointmentsFunction', 'appointments', environment, config,
-      { ...commonEnvironment, SERVICE_NAME: 'appointments' },
+      {
+        ...commonEnvironment,
+        SERVICE_NAME: 'appointments',
+        RAZORPAY_KEY_ID: `{{resolve:secretsmanager:${thirdPartySecret.secretArn}:SecretString:razorpayKeyId}}`,
+        RAZORPAY_KEY_SECRET: `{{resolve:secretsmanager:${thirdPartySecret.secretArn}:SecretString:razorpayKeySecret}}`,
+      },
       vpcConfig, prismaLayer,
     );
 
@@ -251,9 +291,9 @@ export class ApiStack extends cdk.Stack {
       {
         ...commonEnvironment,
         SERVICE_NAME: 'notifications',
-        SES_REGION: 'ap-south-1',
-        SES_FROM_EMAIL: 'noreply@mindhelpbyus.com',
-        SES_FROM_NAME: 'MindHelp',
+        SES_REGION: config.ses.region,
+        SES_FROM_EMAIL: config.ses.fromEmail,
+        SES_FROM_NAME: config.ses.fromName,
         WHATSAPP_PHONE_NUMBER_ID: '',
         WHATSAPP_ACCESS_TOKEN: ''
       },
@@ -359,13 +399,8 @@ export class ApiStack extends cdk.Stack {
     // Configure in environment.ts:
     //   domain: { hostedZoneDomain: 'mindhelpbyus.com', apiSubdomain: 'api' }
     // -------------------------------------------------------
-    if (config.domain?.hostedZoneDomain && config.domain?.apiSubdomain) {
+    if (config.domain?.hostedZoneDomain && config.domain?.apiSubdomain && hostedZone) {
       const apiDomain = `${config.domain.apiSubdomain}.${config.domain.hostedZoneDomain}`;
-
-      // Look up the existing Route 53 Hosted Zone created by BootstrapStack
-      const hostedZone = route53.HostedZone.fromLookup(this, 'ApiHostedZone', {
-        domainName: config.domain.hostedZoneDomain,
-      });
 
       // ACM certificate — DNS-validated automatically via the Hosted Zone
       const certificate = new acm.Certificate(this, 'ApiCertificate', {

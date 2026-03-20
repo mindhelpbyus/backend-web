@@ -67,10 +67,15 @@ export interface EnvironmentConfig {
 
   // Community services configuration
   community: {
-    appSyncApiId: string;           // Pre-existing AppSync Event API ID
-    endUserMessagingAppId: string;  // AWS End User Messaging (Pinpoint) App ID for push notifications
     attachmentsBucketName: string;  // S3 bucket for chat attachments
     alertEmail?: string;            // Email for community alarm SNS topic (prod only)
+  };
+
+  // SES configuration
+  ses: {
+    region: string;              // SES region (may differ from stack region)
+    fromEmail: string;           // Must be SES-verified identity
+    fromName: string;
   };
 
   // Cognito configuration (NEW — managed fully by AuthStack)
@@ -170,9 +175,13 @@ const baseConfig: Omit<EnvironmentConfig, 'nodeEnv'> = {
   },
 
   community: {
-    appSyncApiId: 'da2-dxq4bhifxvatndzlmeiqrsct5q',
-    endUserMessagingAppId: '',  // Populate per environment below
     attachmentsBucketName: 'telehealth-attachments',
+  },
+
+  ses: {
+    region: 'ap-south-1',
+    fromEmail: 'noreply@mindhelpbyus.com',
+    fromName: 'MindHelp',
   },
 
   // Cognito — shared defaults; override sesFromEmail per environment if needed
@@ -189,27 +198,10 @@ const baseConfig: Omit<EnvironmentConfig, 'nodeEnv'> = {
     hostedZoneDomain: 'mindhelpbyus.com',
     apiSubdomain: 'api',
 
-    /**
-     * Legacy CNAME records for existing endpoints that are not yet managed by CDK.
-     * These create stable Route53 subdomains so the Flutter apps never need to
-     * reference raw AWS-generated hostnames again.
-     *
-     * Update both `amplifyconfiguration.dart` files to use these CNAMEs once DNS propagates:
-     *   EventsAPI endpoint:    appsync.mindhelpbyus.com/graphql
-     *   DeviceTokenAPI endpoint: device-api.mindhelpbyus.com
-     */
-    legacyCnames: [
-      {
-        subdomain: 'appsync',
-        target: 'e5v5xpri5bcnhoh3rtiyujngcq.appsync-api.us-east-1.amazonaws.com',
-        comment: 'AppSync GraphQL API — used by EventsAPI in amplifyconfiguration.dart',
-      },
-      {
-        subdomain: 'device-api',
-        target: 'f6879pv6vf.execute-api.us-east-1.amazonaws.com',
-        comment: 'DeviceTokenAPI REST endpoint — used by DeviceTokenAPI in amplifyconfiguration.dart',
-      },
-    ],
+    // Legacy CNAMEs removed — both services are now CDK-managed:
+    //   • AppSync Events API: created by CommunityStack (endpoint in stack outputs)
+    //   • DeviceTokenAPI: migrated to HTTP API Gateway routes in CommunityStack
+    // The old CNAME targets were account-specific AWS hostnames that break on migration.
   },
 
   // GitHub OIDC — update org/repo to match your repository
@@ -253,7 +245,6 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     community: {
       ...baseConfig.community,
       attachmentsBucketName: 'telehealth-local-attachments',
-      endUserMessagingAppId: 'f38b6ec6c53048a5b927ce32c5612ffc',
     },
     cognito: {
       ...baseConfig.cognito,
@@ -292,8 +283,6 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     },
     community: {
       ...baseConfig.community,
-      appSyncApiId: 'yz6wtkfvyfhn5pcg56gwhwkpsq',
-      endUserMessagingAppId: 'f38b6ec6c53048a5b927ce32c5612ffc',
       attachmentsBucketName: 'telehealth-dev-attachments',
     },
     cognito: {
@@ -351,7 +340,6 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     },
     community: {
       ...baseConfig.community,
-      endUserMessagingAppId: 'REPLACE_WITH_STAGING_APP_ID',
       attachmentsBucketName: 'telehealth-staging-attachments',
     },
     cognito: {
@@ -417,7 +405,6 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     },
     community: {
       ...baseConfig.community,
-      endUserMessagingAppId: 'REPLACE_WITH_PROD_APP_ID',
       attachmentsBucketName: 'telehealth-prod-attachments',
       alertEmail: 'alerts@telehealth.com',
     },

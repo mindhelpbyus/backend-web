@@ -58,6 +58,11 @@ layers/prisma-engine/nodejs/
 infrastructure/**/*.js
 infrastructure/**/*.d.ts
 
+# CDK context cache — contains account-specific AZ lookups.
+# Must be regenerated per account; stale cache breaks VPC creation on migration.
+cdk.context.json
+infrastructure/cdk.context.json
+
 # Bootstrap/deploy outputs (contain account-specific info)
 bootstrap-outputs.json
 cdk-outputs.json

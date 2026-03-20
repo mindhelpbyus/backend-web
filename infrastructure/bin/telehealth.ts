@@ -83,6 +83,9 @@ const apiStack = new ApiStack(app, `${stackPrefix}-api`, {
   databaseStack,
   prismaLayerStack,
   authStack,
+  // Pass the CDK-owned HostedZone directly — avoids fromLookup() which
+  // requires AWS API calls at synth time and breaks local/CI synth.
+  hostedZone: bootstrapStack.hostedZone,
   description: `Telehealth API Stack - ${environment.toUpperCase()} environment`,
 });
 
@@ -122,7 +125,8 @@ const monitoringStack = new MonitoringStack(app, `${stackPrefix}-monitoring`, {
 // Explicit dependency declarations (enforce CloudFormation deployment order)
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Tier 2 depends on Tier 1
+// Tier 2 depends on Tier 1 (and ApiStack depends on BootstrapStack for the HostedZone)
+apiStack.addDependency(bootstrapStack);
 apiStack.addDependency(databaseStack);
 apiStack.addDependency(prismaLayerStack);
 apiStack.addDependency(authStack);

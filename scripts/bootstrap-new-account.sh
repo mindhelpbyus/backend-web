@@ -47,7 +47,7 @@ if [[ ! "$ENV" =~ ^(dev|staging|prod)$ ]]; then
 fi
 
 # ─── Verify AWS identity ──────────────────────────────────────────────────────
-print_header "Step 1/7: Verify AWS Identity"
+print_header "Step 1/8: Verify AWS Identity"
 ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text 2>/dev/null || true)
 if [ -z "$ACCOUNT_ID" ]; then
   print_error "Could not authenticate to AWS. Check your credentials / AWS_PROFILE."
@@ -65,8 +65,14 @@ if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
   exit 0
 fi
 
+# ─── Clear stale CDK context cache ────────────────────────────────────────────
+print_header "Step 2/8: Clear CDK Context Cache"
+print_status "Removing stale cdk.context.json files (contain old account AZ lookups)..."
+rm -f "$PROJECT_ROOT/cdk.context.json" "$PROJECT_ROOT/infrastructure/cdk.context.json"
+print_success "CDK context cache cleared — will regenerate for account $ACCOUNT_ID"
+
 # ─── Install dependencies ─────────────────────────────────────────────────────
-print_header "Step 2/7: Install Dependencies"
+print_header "Step 3/8: Install Dependencies"
 cd "$PROJECT_ROOT"
 print_status "Installing root dependencies..."
 npm ci --silent
@@ -75,7 +81,7 @@ cd infrastructure && npm ci --silent && cd ..
 print_success "Dependencies installed"
 
 # ─── Build Prisma Layer ───────────────────────────────────────────────────────
-print_header "Step 3/7: Build Prisma Engine Lambda Layer"
+print_header "Step 4/8: Build Prisma Engine Lambda Layer"
 print_status "Building Prisma engine for Amazon Linux 2..."
 PRISMA_LAYER_DIR="$PROJECT_ROOT/layers/prisma-engine"
 if [ -f "$PRISMA_LAYER_DIR/nodejs/node_modules/.prisma/client/libquery_engine-rhel-openssl-1.0.x.so.node" ]; then
@@ -86,12 +92,12 @@ else
 fi
 
 # ─── Build Lambda functions ───────────────────────────────────────────────────
-print_header "Step 4/7: Build Lambda Functions"
+print_header "Step 5/8: Build Lambda Functions"
 chmod +x "$SCRIPT_DIR/build-all.sh"
 "$SCRIPT_DIR/build-all.sh"
 
 # ─── CDK Bootstrap ───────────────────────────────────────────────────────────
-print_header "Step 5/7: CDK Bootstrap (Toolkit Stack)"
+print_header "Step 6/8: CDK Bootstrap (Toolkit Stack)"
 print_status "Running cdk bootstrap for account $ACCOUNT_ID / region $REGION..."
 cd "$PROJECT_ROOT/infrastructure"
 npx cdk bootstrap "aws://$ACCOUNT_ID/$REGION" \
@@ -100,7 +106,7 @@ npx cdk bootstrap "aws://$ACCOUNT_ID/$REGION" \
 print_success "CDK toolkit stack bootstrapped"
 
 # ─── Deploy Bootstrap Stack (OIDC + Route53) ─────────────────────────────────
-print_header "Step 6/7: Deploy Bootstrap Stack (GitHub OIDC + Route53)"
+print_header "Step 7/8: Deploy Bootstrap Stack (GitHub OIDC + Route53)"
 print_status "Deploying BootstrapStack to create: GitHub OIDC provider, IAM role, Route53 HostedZone..."
 npm run build
 npx cdk deploy "telehealth-${ENV}-bootstrap" \
@@ -121,7 +127,7 @@ echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━
 echo ""
 
 # ─── Step 7: Post-bootstrap manual actions ────────────────────────────────────
-print_header "Step 7/7: Required Post-Bootstrap Actions"
+print_header "Step 8/8: Required Post-Bootstrap Actions"
 
 if [ -n "$DEPLOYER_ROLE_ARN" ]; then
   echo -e "${YELLOW}Action 1 (GitHub → Settings → Secrets and variables → Actions):${NC}"

@@ -154,19 +154,6 @@ export class CommunityStack extends cdk.Stack {
       },
     });
 
-    new secretsmanager.Secret(this, 'ThirdPartyApiKeysSecret', {
-      secretName: `telehealth/${environment}/api-keys/third-party`,
-      description: 'Third-party API keys (Razorpay, Twilio, SendGrid)',
-      encryptionKey: communityKey,
-      generateSecretString: {
-        secretStringTemplate: JSON.stringify({
-          razorpayKeyId: '', razorpayKeySecret: '',
-          twilioAccountSid: '', twilioAuthToken: '',
-          sendgridApiKey: '',
-        }),
-        generateStringKey: '_placeholder',
-      },
-    });
 
     // ─── DynamoDB Tables ──────────────────────────────────────────────────────
     const tableProps = {
@@ -263,8 +250,10 @@ export class CommunityStack extends cdk.Stack {
     });
 
     // ─── S3 Attachments Bucket ────────────────────────────────────────────────
+    // Append account ID to ensure global uniqueness across AWS accounts
+    const bucketName = `${config.community.attachmentsBucketName}-${this.account}`;
     const attachmentsBucket = new s3.Bucket(this, 'AttachmentsBucket', {
-      bucketName: config.community.attachmentsBucketName,
+      bucketName,
       encryption: s3.BucketEncryption.S3_MANAGED,
       versioned: isProd,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
@@ -284,6 +273,20 @@ export class CommunityStack extends cdk.Stack {
         },
       ],
       removalPolicy: isNonDev ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
+    });
+
+    // ─── Pinpoint App (analytics + push notification targeting) ─────────────
+    // Created early so the CDK-managed app ID can be used in IAM policies below,
+    // replacing the config placeholder values that break on new accounts.
+    const pinpointApp = new pinpointLib.CfnApp(this, 'PinpointApp', {
+      name: `${prefix}-telehealth`,
+    });
+    this.pinpointAppId = pinpointApp.ref;
+
+    new cdk.CfnOutput(this, 'PinpointAppId', {
+      value: this.pinpointAppId,
+      exportName: `${environment}-pinpoint-app-id`,
+      description: 'Pinpoint App ID — update amplifyconfiguration.dart analytics + push notifications appId',
     });
 
     // ─── SQS Dead-Letter Queues ───────────────────────────────────────────────
@@ -335,13 +338,6 @@ export class CommunityStack extends cdk.Stack {
       resources: [`arn:aws:appsync:${this.region}:${this.account}:apis/${this.appSyncApiId}/*`],
     }));
     chatHandlerRole.addToPolicy(new iam.PolicyStatement({
-      actions: ['appsync:EventPublish'],
-      resources: [
-        // Fallback: also allow the legacy/existing API while migration is in progress
-        `arn:aws:appsync:${this.region}:${this.account}:apis/${config.community.appSyncApiId}/*`,
-      ],
-    }));
-    chatHandlerRole.addToPolicy(new iam.PolicyStatement({
       actions: ['sqs:SendMessage'],
       resources: [this.chatHandlerDlq.queueArn],
     }));
@@ -358,8 +354,8 @@ export class CommunityStack extends cdk.Stack {
     notificationHandlerRole.addToPolicy(new iam.PolicyStatement({
       actions: ['mobiletargeting:SendMessages', 'mobiletargeting:GetEndpoint', 'mobiletargeting:UpdateEndpoint', 'mobiletargeting:GetUserEndpoints'],
       resources: [
-        `arn:aws:mobiletargeting:${this.region}:${this.account}:apps/${config.community.endUserMessagingAppId}`,
-        `arn:aws:mobiletargeting:${this.region}:${this.account}:apps/${config.community.endUserMessagingAppId}/*`,
+        `arn:aws:mobiletargeting:${this.region}:${this.account}:apps/${this.pinpointAppId}`,
+        `arn:aws:mobiletargeting:${this.region}:${this.account}:apps/${this.pinpointAppId}/*`,
       ],
     }));
     notificationHandlerRole.addToPolicy(new iam.PolicyStatement({
@@ -403,8 +399,8 @@ export class CommunityStack extends cdk.Stack {
     tokenManagerRole.addToPolicy(new iam.PolicyStatement({
       actions: ['mobiletargeting:UpdateEndpoint', 'mobiletargeting:GetEndpoint', 'mobiletargeting:DeleteEndpoint'],
       resources: [
-        `arn:aws:mobiletargeting:${this.region}:${this.account}:apps/${config.community.endUserMessagingAppId}`,
-        `arn:aws:mobiletargeting:${this.region}:${this.account}:apps/${config.community.endUserMessagingAppId}/*`,
+        `arn:aws:mobiletargeting:${this.region}:${this.account}:apps/${this.pinpointAppId}`,
+        `arn:aws:mobiletargeting:${this.region}:${this.account}:apps/${this.pinpointAppId}/*`,
       ],
     }));
     tokenManagerRole.addToPolicy(new iam.PolicyStatement({
@@ -530,8 +526,8 @@ export class CommunityStack extends cdk.Stack {
         USER_ENDPOINTS_TABLE: userEndpointsTable.tableName,
         DEVICE_TOKENS_TABLE: deviceTokensTable.tableName,
         NOTIFICATION_DELIVERIES_TABLE: notificationDeliveriesTable.tableName,
-        END_USER_MESSAGING_APP_ID: config.community.endUserMessagingAppId,
-        PINPOINT_APP_ID: config.community.endUserMessagingAppId,
+        END_USER_MESSAGING_APP_ID: this.pinpointAppId,
+        PINPOINT_APP_ID: this.pinpointAppId,
         FCM_SECRET_ARN: fcmSecret.secretArn,
         APNS_SECRET_ARN: apnsSecret.secretArn,
       },
@@ -553,8 +549,8 @@ export class CommunityStack extends cdk.Stack {
         ...commonEnv,
         DEVICE_TOKENS_TABLE: deviceTokensTable.tableName,
         USER_ENDPOINTS_TABLE: userEndpointsTable.tableName,
-        END_USER_MESSAGING_APP_ID: config.community.endUserMessagingAppId,
-        PINPOINT_APP_ID: config.community.endUserMessagingAppId,
+        END_USER_MESSAGING_APP_ID: this.pinpointAppId,
+        PINPOINT_APP_ID: this.pinpointAppId,
       },
       deadLetterQueue: this.tokenManagerDlq,
       logRetention,
@@ -574,7 +570,7 @@ export class CommunityStack extends cdk.Stack {
         ...commonEnv,
         DEVICE_TOKENS_TABLE: deviceTokensTable.tableName,
         USER_ENDPOINTS_TABLE: userEndpointsTable.tableName,
-        END_USER_MESSAGING_APP_ID: config.community.endUserMessagingAppId,
+        END_USER_MESSAGING_APP_ID: this.pinpointAppId,
       },
       logRetention,
       tracing: config.lambda.enableXRay ? lambda.Tracing.ACTIVE : lambda.Tracing.DISABLED,
@@ -705,24 +701,6 @@ export class CommunityStack extends cdk.Stack {
       defaultValue: 0,
     });
 
-    // ─── Pinpoint App (analytics + push notification targeting) ─────────────
-    const pinpointApp = new pinpointLib.CfnApp(this, 'PinpointApp', {
-      name: `${prefix}-telehealth`,
-    });
-    this.pinpointAppId = pinpointApp.ref;
-
-    // Wire CDK-managed Pinpoint App ID into Lambda environment (overrides config value)
-    this.notificationHandlerFn.addEnvironment('PINPOINT_APP_ID', this.pinpointAppId);
-    this.notificationHandlerFn.addEnvironment('END_USER_MESSAGING_APP_ID', this.pinpointAppId);
-    this.tokenManagerFn.addEnvironment('PINPOINT_APP_ID', this.pinpointAppId);
-    this.tokenManagerFn.addEnvironment('END_USER_MESSAGING_APP_ID', this.pinpointAppId);
-    this.deviceTokenStorageFn.addEnvironment('END_USER_MESSAGING_APP_ID', this.pinpointAppId);
-
-    new cdk.CfnOutput(this, 'PinpointAppId', {
-      value: this.pinpointAppId,
-      exportName: `${environment}-pinpoint-app-id`,
-      description: 'Pinpoint App ID — update amplifyconfiguration.dart analytics + push notifications appId',
-    });
 
     // ─── Cognito Identity Pool ───────────────────────────────────────────────
     // Issues temporary AWS credentials to authenticated users so Flutter apps

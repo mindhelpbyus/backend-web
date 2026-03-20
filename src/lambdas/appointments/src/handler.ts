@@ -10,8 +10,12 @@ let razorpayInstance: Razorpay | null = null;
 
 function getRazorpayInstance(): Razorpay {
   if (!razorpayInstance) {
-    const keyId = process.env.RAZORPAY_KEY_ID || 'rzp_test_Rj2dYIRyp99oaS';
-    const keySecret = process.env.RAZORPAY_KEY_SECRET || 'NNBbFElOijSCAsqlBySTkMUF';
+    const keyId = process.env.RAZORPAY_KEY_ID;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+
+    if (!keyId || !keySecret) {
+      throw new Error('RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET environment variables are required');
+    }
 
     razorpayInstance = new Razorpay({
       key_id: keyId,
@@ -395,7 +399,10 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         // Verify payment signature if provided
         if (body.razorpay_order_id && body.razorpay_payment_id && body.razorpay_signature) {
           const crypto = require('crypto');
-          const keySecret = process.env.RAZORPAY_KEY_SECRET || 'NNBbFElOijSCAsqlBySTkMUF';
+          const keySecret = process.env.RAZORPAY_KEY_SECRET;
+          if (!keySecret) {
+            throw new Error('RAZORPAY_KEY_SECRET environment variable is required for signature verification');
+          }
 
           const generatedSignature = crypto
             .createHmac('sha256', keySecret)
