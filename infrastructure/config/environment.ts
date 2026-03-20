@@ -72,6 +72,31 @@ export interface EnvironmentConfig {
     attachmentsBucketName: string;  // S3 bucket for chat attachments
     alertEmail?: string;            // Email for community alarm SNS topic (prod only)
   };
+
+  // Cognito configuration (NEW — managed fully by AuthStack)
+  cognito: {
+    mfa: 'off' | 'optional' | 'required';
+    sesFromEmail: string;           // Must be SES-verified identity
+    sesFromName: string;
+    callbackUrls: string[];         // Allowed OAuth callback URLs for the app client
+    logoutUrls: string[];           // Allowed logout URLs
+  };
+
+  // Domain / DNS configuration (NEW — optional, enables Route53 + ACM automation)
+  domain?: {
+    hostedZoneDomain: string;       // e.g. 'mindhelpbyus.com'
+    apiSubdomain?: string;          // e.g. 'api' → api.mindhelpbyus.com
+  };
+
+  // GitHub / CI-CD configuration (NEW — needed by BootstrapStack for OIDC)
+  github: {
+    /**
+     * OIDC subject claim that GitHub Actions will present when assuming the
+     * deployer role.  Set to 'repo:ORG/REPO:*' to allow all branches/tags.
+     * Example: 'repo:mindhelpbyus/backend-initial:*'
+     */
+    repoSubjectClaim: string;
+  };
 }
 
 const baseConfig: Omit<EnvironmentConfig, 'nodeEnv'> = {
@@ -133,6 +158,26 @@ const baseConfig: Omit<EnvironmentConfig, 'nodeEnv'> = {
     endUserMessagingAppId: '',  // Populate per environment below
     attachmentsBucketName: 'telehealth-attachments',
   },
+
+  // Cognito — shared defaults; override sesFromEmail per environment if needed
+  cognito: {
+    mfa: 'off',
+    sesFromEmail: 'noreply@mindhelpbyus.com',
+    sesFromName: 'MindHelp',
+    callbackUrls: ['myapp://callback', 'http://localhost:3000/callback'],
+    logoutUrls: ['myapp://logout', 'http://localhost:3000/logout'],
+  },
+
+  // Domain — set in environment overrides for environments that have DNS
+  domain: {
+    hostedZoneDomain: 'mindhelpbyus.com',
+    apiSubdomain: 'api',
+  },
+
+  // GitHub OIDC — update org/repo to match your repository
+  github: {
+    repoSubjectClaim: 'repo:mindhelpbyus/backend-initial:*',
+  },
 };
 
 const environmentConfigs: Record<string, EnvironmentConfig> = {
@@ -172,6 +217,12 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
       attachmentsBucketName: 'telehealth-local-attachments',
       endUserMessagingAppId: 'f38b6ec6c53048a5b927ce32c5612ffc',
     },
+    cognito: {
+      ...baseConfig.cognito,
+      mfa: 'off',
+      callbackUrls: ['myapp://callback', 'http://localhost:3000/callback'],
+      logoutUrls: ['myapp://logout', 'http://localhost:3000/logout'],
+    },
   },
 
   dev: {
@@ -206,6 +257,16 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
       appSyncApiId: 'yz6wtkfvyfhn5pcg56gwhwkpsq',
       endUserMessagingAppId: 'f38b6ec6c53048a5b927ce32c5612ffc',
       attachmentsBucketName: 'telehealth-dev-attachments',
+    },
+    cognito: {
+      ...baseConfig.cognito,
+      mfa: 'off',
+      callbackUrls: ['myapp://callback', 'https://dev.mindhelpbyus.com/callback'],
+      logoutUrls: ['myapp://logout', 'https://dev.mindhelpbyus.com/logout'],
+    },
+    domain: {
+      hostedZoneDomain: 'mindhelpbyus.com',
+      apiSubdomain: 'api-dev',
     },
   },
 
@@ -255,6 +316,16 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
       endUserMessagingAppId: 'REPLACE_WITH_STAGING_APP_ID',
       attachmentsBucketName: 'telehealth-staging-attachments',
     },
+    cognito: {
+      ...baseConfig.cognito,
+      mfa: 'optional',
+      callbackUrls: ['myapp://callback', 'https://staging.mindhelpbyus.com/callback'],
+      logoutUrls: ['myapp://logout', 'https://staging.mindhelpbyus.com/logout'],
+    },
+    domain: {
+      hostedZoneDomain: 'mindhelpbyus.com',
+      apiSubdomain: 'api-staging',
+    },
   },
 
   prod: {
@@ -299,7 +370,7 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     security: {
       ...baseConfig.security,
       enableWAF: true,
-      corsOrigins: ['https://telehealth.com', 'https://app.telehealth.com'],
+      corsOrigins: ['https://mindhelpbyus.com', 'https://app.mindhelpbyus.com'],
     },
     secrets: {
       ...baseConfig.secrets,
@@ -312,6 +383,21 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
       attachmentsBucketName: 'telehealth-prod-attachments',
       alertEmail: 'alerts@telehealth.com',
     },
+    cognito: {
+      mfa: 'optional',
+      sesFromEmail: 'noreply@mindhelpbyus.com',
+      sesFromName: 'MindHelp',
+      callbackUrls: ['myapp://callback', 'https://app.mindhelpbyus.com/callback'],
+      logoutUrls: ['myapp://logout', 'https://app.mindhelpbyus.com/logout'],
+    },
+    domain: {
+      hostedZoneDomain: 'mindhelpbyus.com',
+      apiSubdomain: 'api',
+    },
+    github: {
+      // Production: lock to main branch only for tighter security
+      repoSubjectClaim: 'repo:mindhelpbyus/backend-initial:ref:refs/heads/main',
+    },
   },
 };
 
@@ -321,6 +407,31 @@ export function getEnvironmentConfig(environment: string): EnvironmentConfig {
     throw new Error(`Unknown environment: ${environment}. Available environments: ${Object.keys(environmentConfigs).join(', ')}`);
   }
   return config;
+}
+
+/**
+ * Validates required config values and throws a descriptive error early
+ * (at synth time) if something is missing — prevents cryptic CloudFormation
+ * failures mid-deployment.
+ */
+export function validateConfig(environment: string, config: EnvironmentConfig): void {
+  const errors: string[] = [];
+
+  if (!config.secrets.databaseSecretName) errors.push('secrets.databaseSecretName is required');
+  if (!config.secrets.jwtSecretName) errors.push('secrets.jwtSecretName is required');
+  if (!config.cognito.sesFromEmail) errors.push('cognito.sesFromEmail is required');
+  if (!config.github.repoSubjectClaim) errors.push('github.repoSubjectClaim is required');
+
+  if (config.cognito.callbackUrls.length === 0) {
+    errors.push('cognito.callbackUrls must have at least one entry');
+  }
+
+  if (errors.length > 0) {
+    throw new Error(
+      `Configuration errors for environment '${environment}':\n` +
+      errors.map(e => `  - ${e}`).join('\n'),
+    );
+  }
 }
 
 export function getTableName(baseName: string, environment: string): string {

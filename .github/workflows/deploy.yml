@@ -14,7 +14,7 @@ on:
         options: [dev, staging, prod]
 
 permissions:
-  id-token: write
+  id-token: write   # Required for OIDC token request
   contents: read
 
 env:
@@ -43,6 +43,27 @@ jobs:
       - name: Build all Lambda functions
         run: ./scripts/build-all.sh
 
+      - name: Build Prisma engine Lambda Layer (Amazon Linux 2)
+        # Uses a prebuilt binary cache key based on Prisma version + schema hash.
+        # On cache miss, runs build-prisma-layer.sh which installs inside Docker.
+        run: |
+          PRISMA_VERSION=$(node -e "const p=require('./package.json'); console.log(p.dependencies?.prisma || p.devDependencies?.prisma || 'unknown')")
+          SCHEMA_HASH=$(sha256sum prisma/schema.prisma | cut -d' ' -f1)
+          echo "PRISMA_CACHE_KEY=prisma-layer-${PRISMA_VERSION}-${SCHEMA_HASH}" >> $GITHUB_ENV
+
+      - name: Cache Prisma engine layer
+        id: prisma-cache
+        uses: actions/cache@v4
+        with:
+          path: layers/prisma-engine
+          key: ${{ env.PRISMA_CACHE_KEY }}
+
+      - name: Build Prisma layer (cache miss)
+        if: steps.prisma-cache.outputs.cache-hit != 'true'
+        run: |
+          chmod +x ./scripts/build-prisma-layer.sh
+          ./scripts/build-prisma-layer.sh
+
       - name: Run tests
         run: npm test || true  # Don't block deploy on test failures initially
 
@@ -51,6 +72,13 @@ jobs:
         with:
           name: lambda-dist
           path: src/lambdas/*/dist/
+          retention-days: 1
+
+      - name: Upload Prisma layer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: prisma-layer
+          path: layers/prisma-engine/
           retention-days: 1
 
   # -------------------------------------------------------
@@ -62,6 +90,8 @@ jobs:
     if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'dev')
     runs-on: ubuntu-latest
     environment: dev
+    env:
+      CDK_ENV: dev
     steps:
       - uses: actions/checkout@v4
 
@@ -77,26 +107,38 @@ jobs:
           name: lambda-dist
           path: src/lambdas/
 
-      - name: Configure AWS credentials
+      - name: Download Prisma layer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: prisma-layer
+          path: layers/prisma-engine/
+
+      - name: Configure AWS credentials (OIDC — no long-lived keys)
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+          role-session-name: GitHubActions-Deploy-Dev
 
       - name: Install infrastructure dependencies
         working-directory: infrastructure
         run: npm ci
 
-      - name: CDK Deploy
+      - name: CDK Deploy — all stacks
         working-directory: infrastructure
         run: |
           npm run build
-          npx cdk deploy telehealth-dev-database telehealth-dev-api telehealth-dev-community \
+          npx cdk deploy \
+            telehealth-dev-bootstrap \
+            telehealth-dev-prisma-layer \
+            telehealth-dev-database \
+            telehealth-dev-auth \
+            telehealth-dev-api \
+            telehealth-dev-community \
+            telehealth-dev-monitoring \
             --context environment=dev \
             --require-approval never \
             --outputs-file ../cdk-outputs.json
-
-
 
       - name: Post-deploy health check
         run: |
@@ -112,6 +154,15 @@ jobs:
             echo "::warning::Could not extract API URL from outputs"
           fi
 
+      - name: Print Cognito User Pool outputs
+        run: |
+          USER_POOL_ID=$(jq -r '."telehealth-dev-auth".UserPoolId // empty' cdk-outputs.json 2>/dev/null || echo "")
+          APP_CLIENT_ID=$(jq -r '."telehealth-dev-auth".AppClientId // empty' cdk-outputs.json 2>/dev/null || echo "")
+          if [ -n "$USER_POOL_ID" ]; then
+            echo "Cognito User Pool ID: $USER_POOL_ID"
+            echo "App Client ID:        $APP_CLIENT_ID"
+          fi
+
   # -------------------------------------------------------
   # Deploy to Staging (on version tags)
   # -------------------------------------------------------
@@ -121,6 +172,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging')
     runs-on: ubuntu-latest
     environment: staging
+    env:
+      CDK_ENV: staging
     steps:
       - uses: actions/checkout@v4
 
@@ -136,21 +189,35 @@ jobs:
           name: lambda-dist
           path: src/lambdas/
 
-      - name: Configure AWS credentials
+      - name: Download Prisma layer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: prisma-layer
+          path: layers/prisma-engine/
+
+      - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+          role-session-name: GitHubActions-Deploy-Staging
 
       - name: Install infrastructure dependencies
         working-directory: infrastructure
         run: npm ci
 
-      - name: CDK Deploy
+      - name: CDK Deploy — all stacks
         working-directory: infrastructure
         run: |
           npm run build
-          npx cdk deploy telehealth-staging-database telehealth-staging-api telehealth-staging-community \
+          npx cdk deploy \
+            telehealth-staging-bootstrap \
+            telehealth-staging-prisma-layer \
+            telehealth-staging-database \
+            telehealth-staging-auth \
+            telehealth-staging-api \
+            telehealth-staging-community \
+            telehealth-staging-monitoring \
             --context environment=staging \
             --require-approval never \
             --outputs-file ../cdk-outputs.json
@@ -165,14 +232,16 @@ jobs:
           fi
 
   # -------------------------------------------------------
-  # Deploy to Prod (manual trigger only)
+  # Deploy to Prod (manual trigger only + GitHub env approval)
   # -------------------------------------------------------
   deploy-prod:
     name: Deploy to Production
     needs: build
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'prod'
     runs-on: ubuntu-latest
-    environment: production  # Requires manual approval in GitHub settings
+    environment: production  # Requires manual approval gate in GitHub settings
+    env:
+      CDK_ENV: prod
     steps:
       - uses: actions/checkout@v4
 
@@ -188,21 +257,35 @@ jobs:
           name: lambda-dist
           path: src/lambdas/
 
-      - name: Configure AWS credentials
+      - name: Download Prisma layer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: prisma-layer
+          path: layers/prisma-engine/
+
+      - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+          role-session-name: GitHubActions-Deploy-Prod
 
       - name: Install infrastructure dependencies
         working-directory: infrastructure
         run: npm ci
 
-      - name: CDK Deploy
+      - name: CDK Deploy — all stacks
         working-directory: infrastructure
         run: |
           npm run build
-          npx cdk deploy telehealth-prod-database telehealth-prod-api telehealth-prod-community \
+          npx cdk deploy \
+            telehealth-prod-bootstrap \
+            telehealth-prod-prisma-layer \
+            telehealth-prod-database \
+            telehealth-prod-auth \
+            telehealth-prod-api \
+            telehealth-prod-community \
+            telehealth-prod-monitoring \
             --context environment=prod \
             --require-approval never \
             --outputs-file ../cdk-outputs.json

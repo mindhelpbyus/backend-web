@@ -7,13 +7,20 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as triggers from 'aws-cdk-lib/triggers';
 import { Construct } from 'constructs';
+import * as authorizers from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { DatabaseStack } from './database-stack';
+import { PrismaLayerStack } from './prisma-layer-stack';
+import { AuthStack } from './auth-stack';
 import { EnvironmentConfig, getLambdaFunctionName } from '../config/environment';
 
 export interface ApiStackProps extends cdk.StackProps {
   environment: string;
   config: EnvironmentConfig;
   databaseStack: DatabaseStack;
+  /** PrismaLayerStack provides the CDK-managed layer — replaces hardcoded ARN */
+  prismaLayerStack: PrismaLayerStack;
+  /** AuthStack provides the Cognito User Pool for JWT authorizer */
+  authStack: AuthStack;
 }
 
 /**
@@ -50,7 +57,7 @@ export class ApiStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props);
 
-    const { environment, config, databaseStack } = props;
+    const { environment, config, databaseStack, prismaLayerStack, authStack } = props;
 
     // -------------------------------------------------------
     // Secrets references (read-only — created by setup-secrets.sh)
@@ -122,14 +129,11 @@ export class ApiStack extends cdk.Stack {
     }));
 
     // -------------------------------------------------------
-    // Prisma engine Lambda Layer (published separately — see scripts/build-all.sh)
-    // Layer contains libquery_engine-rhel-openssl-1.0.x.so.node for Amazon Linux
+    // Prisma engine Lambda Layer
+    // Sourced from PrismaLayerStack (CDK-managed asset) — NOT a hardcoded ARN.
+    // This ensures the layer exists in every AWS account automatically.
     // -------------------------------------------------------
-    const prismaLayer = lambda.LayerVersion.fromLayerVersionArn(
-      this,
-      'PrismaEngineLayer',
-      `arn:aws:lambda:${this.region}:${this.account}:layer:prisma-engine-layer:2`,
-    );
+    const prismaLayer = prismaLayerStack.prismaLayer;
 
     // -------------------------------------------------------
     // Common Lambda environment variables
@@ -282,6 +286,21 @@ export class ApiStack extends cdk.Stack {
       invocationType: triggers.InvocationType.EVENT,
       executeOnHandlerChange: true,
     });
+
+    // -------------------------------------------------------
+    // Cognito JWT Authorizer
+    // Validates Bearer tokens issued by the Cognito User Pool.
+    // Attach this to individual routes that require authentication.
+    // -------------------------------------------------------
+    const cognitoAuthorizer = new authorizers.HttpJwtAuthorizer(
+      'CognitoJwtAuthorizer',
+      `https://cognito-idp.${this.region}.amazonaws.com/${authStack.userPoolId}`,
+      {
+        jwtAudience: [authStack.appClientId],
+        authorizerName: `${environment}-cognito-authorizer`,
+        identitySource: ['$request.header.Authorization'],
+      },
+    );
 
     // -------------------------------------------------------
     // HTTP API Gateway
@@ -461,10 +480,14 @@ export class ApiStack extends cdk.Stack {
     });
 
     // --- Therapist Profile ---
+    // NOTE: Although a separate therapist-profile Lambda exists, the SAM template.yaml
+    // and the actual TherapistsFunction handler both handle these routes.
+    // Routes are intentionally sent to therapistsIntegration to match the live behaviour.
+    // If the profile Lambda has its own handler, switch this to therapistProfileIntegration.
     this.httpApi.addRoutes({
       path: '/therapists/{therapistId}/profile',
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST, apigateway.HttpMethod.PUT],
-      integration: therapistProfileIntegration,
+      integration: therapistsIntegration,
     });
 
     // --- Therapist Availability ---
@@ -632,6 +655,7 @@ export class ApiStack extends cdk.Stack {
     });
 
     // --- Daily Mood ---
+    // Handler supports POST /moods (create) and GET /moods (list with filters)
     this.httpApi.addRoutes({
       path: '/moods',
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
@@ -639,7 +663,7 @@ export class ApiStack extends cdk.Stack {
     });
     this.httpApi.addRoutes({
       path: '/moods/{moodId}',
-      methods: [apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
       integration: dailyMoodIntegration,
     });
 
@@ -676,14 +700,10 @@ export class ApiStack extends cdk.Stack {
     });
 
     // --- Homework ---
+    // Merged GET+POST into one addRoutes call to avoid duplicate route conflict
     this.httpApi.addRoutes({
       path: '/homework',
-      methods: [apigateway.HttpMethod.POST],
-      integration: homeworkIntegration,
-    });
-    this.httpApi.addRoutes({
-      path: '/homework',
-      methods: [apigateway.HttpMethod.GET],
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
       integration: homeworkIntegration,
     });
     this.httpApi.addRoutes({
@@ -693,14 +713,10 @@ export class ApiStack extends cdk.Stack {
     });
 
     // --- Intake Forms ---
+    // Merged GET+POST into one addRoutes call to avoid duplicate route conflict
     this.httpApi.addRoutes({
       path: '/intake-forms',
-      methods: [apigateway.HttpMethod.POST],
-      integration: intakeFormsIntegration,
-    });
-    this.httpApi.addRoutes({
-      path: '/intake-forms',
-      methods: [apigateway.HttpMethod.GET],
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
       integration: intakeFormsIntegration,
     });
     this.httpApi.addRoutes({

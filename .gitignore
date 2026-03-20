@@ -49,6 +49,15 @@ node_modules
 node_modules
 node_modules
 
+
+# Prisma Lambda Layer — binary is built by CI; don't commit it
+layers/prisma-engine/nodejs/
+# Keep the directory README tracked so CDK can find the path
+!layers/prisma-engine/README.md
+
 infrastructure/**/*.js
 infrastructure/**/*.d.ts
 
+# Bootstrap/deploy outputs (contain account-specific info)
+bootstrap-outputs.json
+cdk-outputs.json

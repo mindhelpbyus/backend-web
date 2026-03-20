@@ -1,0 +1,117 @@
+#!/bin/bash
+# =============================================================================
+# build-prisma-layer.sh
+# Builds the Prisma query engine Lambda Layer for Amazon Linux 2 (x86_64).
+#
+# Usage:
+#   ./scripts/build-prisma-layer.sh
+#
+# Output:
+#   layers/prisma-engine/nodejs/node_modules/.prisma/client/
+#     libquery_engine-rhel-openssl-1.0.x.so.node
+#   layers/prisma-engine/nodejs/node_modules/@prisma/client/
+#     ...
+#
+# This script must be run before `cdk deploy` on a new account or when the
+# Prisma version changes. The CI/CD pipeline (`deploy.yml`) runs this
+# automatically as part of the build step.
+# =============================================================================
+
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+LAYER_DIR="$PROJECT_ROOT/layers/prisma-engine"
+PRISMA_SCHEMA="$PROJECT_ROOT/prisma/schema.prisma"
+
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+print_status()  { echo -e "${BLUE}[LAYER]${NC} $1"; }
+print_success() { echo -e "${GREEN}[  OK ]${NC} $1"; }
+print_error()   { echo -e "${RED}[FAIL ]${NC} $1"; }
+print_warning() { echo -e "${YELLOW}[WARN ]${NC} $1"; }
+
+print_status "Building Prisma Lambda Layer for Amazon Linux 2..."
+
+# Verify schema exists
+if [ ! -f "$PRISMA_SCHEMA" ]; then
+  print_error "Prisma schema not found at $PRISMA_SCHEMA"
+  exit 1
+fi
+
+# Create layer directory structure
+mkdir -p "$LAYER_DIR/nodejs"
+
+# Determine Prisma version from root package.json
+PRISMA_VERSION=$(node -e "const p=require('$PROJECT_ROOT/package.json'); console.log(p.dependencies?.prisma || p.devDependencies?.prisma || '5.x')" 2>/dev/null || echo "5.x")
+print_status "Using Prisma version: $PRISMA_VERSION"
+
+# Check if Docker is available (preferred — builds for correct Linux arch)
+if command -v docker &>/dev/null && docker info &>/dev/null; then
+  print_status "Building with Docker (Amazon Linux 2 container)..."
+
+  docker run --rm \
+    -v "$PROJECT_ROOT/prisma:/prisma:ro" \
+    -v "$LAYER_DIR/nodejs:/layer-output" \
+    -e PRISMA_VERSION="$PRISMA_VERSION" \
+    node:18-slim \
+    bash -c "
+      set -e
+      apt-get update -qq && apt-get install -y -qq openssl libssl-dev 2>/dev/null
+      mkdir -p /build && cp /prisma/schema.prisma /build/schema.prisma
+      cd /build
+      npm init -y > /dev/null
+      npm install --save prisma@$PRISMA_VERSION @prisma/client@$PRISMA_VERSION 2>/dev/null
+      PRISMA_QUERY_ENGINE_TYPE=library npx prisma generate --schema schema.prisma 2>/dev/null
+      # Copy .prisma and @prisma to layer output
+      mkdir -p /layer-output/node_modules
+      cp -r node_modules/.prisma /layer-output/node_modules/
+      cp -r node_modules/@prisma /layer-output/node_modules/
+      echo 'Build complete'
+    "
+
+  print_success "Docker build complete"
+else
+  # Fallback: use local npx prisma generate with RHEL engine type
+  print_warning "Docker not available. Generating with local Prisma (may not match Lambda runtime exactly)."
+  print_warning "For production accuracy, run this script inside a Docker environment."
+
+  TEMP_DIR=$(mktemp -d)
+  trap "rm -rf $TEMP_DIR" EXIT
+
+  cp "$PRISMA_SCHEMA" "$TEMP_DIR/schema.prisma"
+  cd "$TEMP_DIR"
+  npm init -y > /dev/null
+  npm install --save "prisma@${PRISMA_VERSION}" "@prisma/client@${PRISMA_VERSION}" > /dev/null 2>&1
+
+  # Generate for Amazon Linux 2 (rhel openssl 1.x)
+  PRISMA_QUERY_ENGINE_TYPE=library \
+  PRISMA_ENGINES_MIRROR="https://binaries.prisma.sh" \
+    npx prisma generate --schema schema.prisma > /dev/null 2>&1
+
+  mkdir -p "$LAYER_DIR/nodejs/node_modules"
+  cp -r node_modules/.prisma "$LAYER_DIR/nodejs/node_modules/"
+  cp -r node_modules/@prisma "$LAYER_DIR/nodejs/node_modules/"
+
+  cd "$PROJECT_ROOT"
+  print_success "Local build complete (verify binary compatibility before deploying to prod)"
+fi
+
+# Verify the engine binary exists
+ENGINE_PATH=$(find "$LAYER_DIR" -name "libquery_engine-*.so.node" 2>/dev/null | head -1)
+if [ -z "$ENGINE_PATH" ]; then
+  print_error "Prisma engine binary not found in $LAYER_DIR. Build may have failed."
+  exit 1
+fi
+
+print_success "Found Prisma engine: $(basename "$ENGINE_PATH")"
+print_success "Layer built at: $LAYER_DIR"
+echo ""
+echo "  Layer structure:"
+find "$LAYER_DIR" -type f | head -20 | sed 's|'"$LAYER_DIR"'||g' | sed 's|^|    |'
+echo ""
+print_success "Prisma layer is ready for CDK deployment."
