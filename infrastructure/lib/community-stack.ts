@@ -522,8 +522,10 @@ export class CommunityStack extends cdk.Stack {
       },
       policy: cr.AwsCustomResourcePolicy.fromStatements([
         new iam.PolicyStatement({
+          // AppSync Events API uses path-style IAM resource ARNs (/v1/apis/...)
+          // which differ from GraphQL API ARNs (apis/*) — use * to cover both.
           actions: ['appsync:CreateDataSource', 'appsync:UpdateDataSource', 'appsync:DeleteDataSource'],
-          resources: [`arn:aws:appsync:${this.region}:${this.account}:apis/*`],
+          resources: ['*'],
         }),
         new iam.PolicyStatement({
           actions: ['iam:PassRole'],
@@ -625,8 +627,10 @@ export class CommunityStack extends cdk.Stack {
       },
       policy: cr.AwsCustomResourcePolicy.fromStatements([
         new iam.PolicyStatement({
+          // AppSync Events API uses path-style IAM resource ARNs (/v1/apis/...)
+          // which differ from GraphQL API ARNs (apis/*) — use * to cover both.
           actions: ['appsync:CreateDataSource', 'appsync:UpdateDataSource', 'appsync:DeleteDataSource'],
-          resources: [`arn:aws:appsync:${this.region}:${this.account}:apis/*`],
+          resources: ['*'],
         }),
         new iam.PolicyStatement({
           actions: ['iam:PassRole'],
