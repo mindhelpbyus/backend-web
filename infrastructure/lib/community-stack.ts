@@ -99,8 +99,9 @@ export class CommunityStack extends cdk.Stack {
       },
     });
 
-    // Ref of AWS::AppSync::Api resolves to the ApiId
-    this.appSyncApiId = appSyncApi.ref;
+    // AWS::AppSync::Api primary identifier is ApiArn, so Ref returns the ARN.
+    // Use GetAtt('ApiId') to get the short API ID required by ChannelNamespace and DataSource.
+    this.appSyncApiId = appSyncApi.getAtt('ApiId').toString();
     // Dns.Http is the full HTTPS endpoint (e.g. https://xxxxx.appsync-api.region.amazonaws.com)
     this.appSyncEndpoint = appSyncApi.getAtt('Dns.Http').toString();
     // Lambda needs the /event subpath for publishing

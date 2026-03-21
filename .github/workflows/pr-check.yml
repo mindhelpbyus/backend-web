@@ -39,6 +39,12 @@ jobs:
           npm run build
           npx cdk synth --context environment=dev --quiet
 
+      - name: Lint CloudFormation templates (cfn-lint)
+        working-directory: infrastructure
+        run: |
+          pip install cfn-lint --quiet
+          cfn-lint cdk.out/*.template.json --region ap-south-1
+
       - name: CDK Diff (informational)
         working-directory: infrastructure
         run: |
