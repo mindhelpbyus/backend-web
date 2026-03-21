@@ -35,7 +35,9 @@ interface CommunityDescriptor {
 export interface MonitoringStackProps extends cdk.StackProps {
   environment: string;
   config: EnvironmentConfig;
-  httpApiId: string;
+  // httpApiId intentionally omitted — it creates an Fn::ImportValue cross-stack reference
+  // that EarlyValidation::ResourceExistenceCheck audits and fails on first-time deploys.
+  // API Gateway metrics can be viewed directly in the CloudWatch console.
   community: CommunityDescriptor;
 }
 
@@ -50,7 +52,7 @@ export class MonitoringStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: MonitoringStackProps) {
     super(scope, id, props);
 
-    const { environment, config, httpApiId, community } = props;
+    const { environment, config, community } = props;
 
     // ── SNS Topics ─────────────────────────────────────────────────────────────
     // SNS topics are safe — they contain no resource-existence references.
@@ -101,7 +103,7 @@ export class MonitoringStack extends cdk.Stack {
     // ── Dashboard ──────────────────────────────────────────────────────────────
     // cloudwatch.Metric / GraphWidget / Dashboard ARE NOT audited by EarlyValidation.
     // They are safe to use with any string dimension values.
-    this.createDashboard(lambdaDescriptors, communityLambdaDescs, httpApiId, environment, community);
+    this.createDashboard(lambdaDescriptors, communityLambdaDescs, environment, community);
   }
 
   // ── Metric helpers ───────────────────────────────────────────────────────────
@@ -131,7 +133,6 @@ export class MonitoringStack extends cdk.Stack {
   private createDashboard(
     descriptors: LambdaDescriptor[],
     communityDescs: LambdaDescriptor[],
-    httpApiId: string,
     environment: string,
     community: CommunityDescriptor,
   ): void {
@@ -139,23 +140,9 @@ export class MonitoringStack extends cdk.Stack {
       dashboardName: `telehealth-${environment}`,
     });
 
-    const dims = { ApiId: httpApiId };
-
-    const apiMetricsWidget = new cloudwatch.GraphWidget({
-      title: 'API Gateway - Requests & Latency',
-      width: 12,
-      left: [new cloudwatch.Metric({ namespace: 'AWS/ApiGatewayV2', metricName: 'Count', dimensionsMap: dims, statistic: 'Sum', label: 'Request Count' })],
-      right: [new cloudwatch.Metric({ namespace: 'AWS/ApiGatewayV2', metricName: 'IntegrationLatency', dimensionsMap: dims, statistic: 'Average', label: 'Avg Latency (ms)' })],
-    });
-
-    const errorRateWidget = new cloudwatch.GraphWidget({
-      title: 'API Gateway - Error Rates',
-      width: 12,
-      left: [
-        new cloudwatch.Metric({ namespace: 'AWS/ApiGatewayV2', metricName: '4XXError', dimensionsMap: dims, statistic: 'Sum', label: '4XX Errors' }),
-        new cloudwatch.Metric({ namespace: 'AWS/ApiGatewayV2', metricName: '5XXError', dimensionsMap: dims, statistic: 'Sum', label: '5XX Errors' }),
-      ],
-    });
+    // NOTE: API Gateway widgets omitted — they require httpApiId which is an
+    // Fn::ImportValue cross-stack reference that triggers EarlyValidation::ResourceExistenceCheck.
+    // View API Gateway metrics directly in the CloudWatch console or AWS console.
 
     const coreNames = ['Clients', 'Therapists', 'Appointments', 'ClinicalNotes'];
     const coreDescs = descriptors.filter(d => coreNames.includes(d.name));
@@ -224,7 +211,6 @@ export class MonitoringStack extends cdk.Stack {
     });
 
     dashboard.addWidgets(
-      apiMetricsWidget, errorRateWidget,
       coreLambdaWidget, coreLambdaErrorsWidget,
       searchLambdaWidget,
       communityInvocationsWidget, communityErrorsWidget,

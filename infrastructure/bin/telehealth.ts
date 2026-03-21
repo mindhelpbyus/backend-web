@@ -109,7 +109,6 @@ const monitoringStack = new MonitoringStack(app, `${stackPrefix}-monitoring`, {
   env,
   environment,
   config,
-  httpApiId: apiStack.httpApi.httpApiId,
   community: {
     chatHandlerName: communityStack.chatHandlerFnName,
     notificationHandlerName: communityStack.notificationHandlerFnName,
