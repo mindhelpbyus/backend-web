@@ -38,6 +38,10 @@ export class CommunityStack extends cdk.Stack {
   public readonly chatHandlerDlq: sqs.Queue;
   public readonly notificationHandlerDlq: sqs.Queue;
   public readonly tokenManagerDlq: sqs.Queue;
+  /** Explicit SQS queue names — used by MonitoringStack CloudWatch metric dimensions */
+  public readonly chatHandlerDlqName: string;
+  public readonly notificationHandlerDlqName: string;
+  public readonly tokenManagerDlqName: string;
   /** AppSync Events API ID — used by chat-handler Lambda and output to apps */
   public readonly appSyncApiId: string;
   /** AppSync Events API HTTPS endpoint — for amplifyconfiguration.dart */
@@ -294,17 +298,25 @@ export class CommunityStack extends cdk.Stack {
     });
 
     // ─── SQS Dead-Letter Queues ───────────────────────────────────────────────
+    // Explicit queueName so MonitoringStack CloudWatch metric dimensions can
+    // reference a predictable name and pass AWS::EarlyValidation::ResourceExistenceCheck.
+    this.chatHandlerDlqName = `telehealth-${environment}-chat-handler-dlq`;
     this.chatHandlerDlq = new sqs.Queue(this, 'ChatHandlerDlq', {
+      queueName: this.chatHandlerDlqName,
       encryptionMasterKey: communityKey,
       retentionPeriod: cdk.Duration.days(14),
     });
 
+    this.notificationHandlerDlqName = `telehealth-${environment}-notification-handler-dlq`;
     this.notificationHandlerDlq = new sqs.Queue(this, 'NotificationHandlerDlq', {
+      queueName: this.notificationHandlerDlqName,
       encryptionMasterKey: communityKey,
       retentionPeriod: cdk.Duration.days(14),
     });
 
+    this.tokenManagerDlqName = `telehealth-${environment}-token-manager-dlq`;
     this.tokenManagerDlq = new sqs.Queue(this, 'TokenManagerDlq', {
+      queueName: this.tokenManagerDlqName,
       encryptionMasterKey: communityKey,
       retentionPeriod: cdk.Duration.days(14),
     });

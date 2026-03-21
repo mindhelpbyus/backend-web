@@ -114,9 +114,9 @@ const monitoringStack = new MonitoringStack(app, `${stackPrefix}-monitoring`, {
     chatHandlerName: communityStack.chatHandlerFn.functionName,
     notificationHandlerName: communityStack.notificationHandlerFn.functionName,
     tokenManagerName: communityStack.tokenManagerFn.functionName,
-    chatDlqUrl: communityStack.chatHandlerDlq.queueUrl,
-    notificationDlqUrl: communityStack.notificationHandlerDlq.queueUrl,
-    tokenManagerDlqUrl: communityStack.tokenManagerDlq.queueUrl,
+    chatDlqName: communityStack.chatHandlerDlqName,
+    notificationDlqName: communityStack.notificationHandlerDlqName,
+    tokenManagerDlqName: communityStack.tokenManagerDlqName,
   },
   description: `Telehealth Monitoring Stack - ${environment.toUpperCase()} environment`,
 });

@@ -18,9 +18,10 @@ interface CommunityDescriptor {
   chatHandlerName: string;
   notificationHandlerName: string;
   tokenManagerName: string;
-  chatDlqUrl: string;
-  notificationDlqUrl: string;
-  tokenManagerDlqUrl: string;
+  /** Explicit SQS queue names — must match CommunityStack's queueName props */
+  chatDlqName: string;
+  notificationDlqName: string;
+  tokenManagerDlqName: string;
 }
 
 export interface MonitoringStackProps extends cdk.StackProps {
@@ -174,9 +175,9 @@ export class MonitoringStack extends cdk.Stack {
 
   private createDlqAlarms(community: CommunityDescriptor, environment: string): cloudwatch.Alarm[] {
     const dlqs = [
-      { name: 'ChatHandlerDlq', queueName: `telehealth-${environment}-chat-handler-dlq` },
-      { name: 'NotificationHandlerDlq', queueName: `telehealth-${environment}-notification-handler-dlq` },
-      { name: 'TokenManagerDlq', queueName: `telehealth-${environment}-token-manager-dlq` },
+      { name: 'ChatHandlerDlq', queueName: community.chatDlqName },
+      { name: 'NotificationHandlerDlq', queueName: community.notificationDlqName },
+      { name: 'TokenManagerDlq', queueName: community.tokenManagerDlqName },
     ];
 
     return dlqs.map(({ name, queueName }) => {
@@ -322,9 +323,9 @@ export class MonitoringStack extends cdk.Stack {
       title: 'Dead-Letter Queue Depths',
       width: 12,
       left: [
-        this.sqsMetric(`telehealth-${environment}-chat-handler-dlq`, 'ApproximateNumberOfMessagesVisible').with({ label: 'Chat Handler DLQ' }),
-        this.sqsMetric(`telehealth-${environment}-notification-handler-dlq`, 'ApproximateNumberOfMessagesVisible').with({ label: 'Notification Handler DLQ' }),
-        this.sqsMetric(`telehealth-${environment}-token-manager-dlq`, 'ApproximateNumberOfMessagesVisible').with({ label: 'Token Manager DLQ' }),
+        this.sqsMetric(community.chatDlqName, 'ApproximateNumberOfMessagesVisible').with({ label: 'Chat Handler DLQ' }),
+        this.sqsMetric(community.notificationDlqName, 'ApproximateNumberOfMessagesVisible').with({ label: 'Notification Handler DLQ' }),
+        this.sqsMetric(community.tokenManagerDlqName, 'ApproximateNumberOfMessagesVisible').with({ label: 'Token Manager DLQ' }),
       ],
     });
 
