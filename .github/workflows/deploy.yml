@@ -119,6 +119,7 @@ jobs:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: GitHubActions-Deploy-Dev
+          role-duration-seconds: 7200
 
       - name: Install infrastructure dependencies
         working-directory: infrastructure
@@ -202,6 +203,7 @@ jobs:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: GitHubActions-Deploy-Staging
+          role-duration-seconds: 7200
 
       - name: Install infrastructure dependencies
         working-directory: infrastructure
@@ -280,6 +282,7 @@ jobs:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: GitHubActions-Deploy-Prod
+          role-duration-seconds: 7200
 
       - name: Install infrastructure dependencies
         working-directory: infrastructure

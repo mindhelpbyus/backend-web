@@ -34,7 +34,7 @@ Join your session here:
 • Find a quiet, private space
 • Have a glass of water handy
 
-Need to reschedule? Log in to your MindHelp account or email support@mindhelpbyus.com
+Need to reschedule? Log in to your Bedrock Health account or email support@bedrockhealthsolutions.com
 
 Take care,
 The MindHelp Team`,
@@ -119,9 +119,9 @@ The MindHelp Team`,
         </div>
         <p class="text">
           Need to reschedule? Log into your
-          <a href="https://mindhelpbyus.com" style="color:#7e22ce;">MindHelp account</a>
+          <a href="https://bedrockhealthsolutions.com" style="color:#7e22ce;">Bedrock Health account</a>
           or email us at
-          <a href="mailto:support@mindhelpbyus.com" style="color:#7e22ce;">support@mindhelpbyus.com</a>.
+          <a href="mailto:support@bedrockhealthsolutions.com" style="color:#7e22ce;">support@bedrockhealthsolutions.com</a>.
         </p>
       </div>
       <div class="footer">

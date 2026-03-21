@@ -21,7 +21,7 @@ function buildNotificationService(): NotificationService {
 
     // ── Email Channel ──────────────────────────
     const sesRegion = process.env.SES_REGION ?? 'ap-south-1';
-    const sesFromEmail = process.env.SES_FROM_EMAIL ?? 'noreply@mindhelpbyus.com';
+    const sesFromEmail = process.env.SES_FROM_EMAIL ?? 'noreply@bedrockhealthsolutions.com';
     const sesFromName = process.env.SES_FROM_NAME ?? 'MindHelp';
 
     service.registerChannel(

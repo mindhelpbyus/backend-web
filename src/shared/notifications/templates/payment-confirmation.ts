@@ -33,7 +33,7 @@ Total Paid     : {{currency}} {{amount}}
 
 Your appointment is confirmed. Please join the session on time.
 
-Need help? Contact us at support@mindhelpbyus.com
+Need help? Contact us at support@bedrockhealthsolutions.com
 
 Warm regards,
 The MindHelp Team`,
@@ -111,7 +111,7 @@ The MindHelp Team`,
         <p class="text">
           Hi {{firstName}}, your appointment is confirmed and payment has been successfully processed.
           Please join your session on time. If you need to reschedule, contact us at
-          <a href="mailto:support@mindhelpbyus.com" style="color:#1565c0;">support@mindhelpbyus.com</a>.
+          <a href="mailto:support@bedrockhealthsolutions.com" style="color:#1565c0;">support@bedrockhealthsolutions.com</a>.
         </p>
       </div>
       <div class="footer">

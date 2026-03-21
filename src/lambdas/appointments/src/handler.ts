@@ -485,7 +485,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
               console.log('📧 [Payment Confirmation] NotificationService initialized');
               
               const sesRegion = process.env.SES_REGION ?? 'ap-south-1';
-              const sesFromEmail = process.env.SES_FROM_EMAIL ?? 'mindhelpbyus@gmail.com';
+              const sesFromEmail = process.env.SES_FROM_EMAIL ?? 'noreply@bedrockhealthsolutions.com';
               console.log('📧 [Payment Confirmation] SES Config - Region:', sesRegion, 'From Email:', sesFromEmail);
               
               notifSvc.registerChannel(new EmailChannel({

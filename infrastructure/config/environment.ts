@@ -89,8 +89,8 @@ export interface EnvironmentConfig {
 
   // Domain / DNS configuration (NEW — optional, enables Route53 + ACM automation)
   domain?: {
-    hostedZoneDomain: string;       // e.g. 'mindhelpbyus.com'
-    apiSubdomain?: string;          // e.g. 'api' → api.mindhelpbyus.com
+    hostedZoneDomain: string;       // e.g. 'bedrockhealthsolutions.com'
+    apiSubdomain?: string;          // e.g. 'api' → api.bedrockhealthsolutions.com
 
     /**
      * Legacy CNAME records — keeps existing app endpoints working during and after migration.
@@ -100,7 +100,7 @@ export interface EnvironmentConfig {
      *
      * Example:
      *   { subdomain: 'appsync', target: 'e5v5xpri5bcnhoh3rtiyujngcq.appsync-api.us-east-1.amazonaws.com' }
-     *   → appsync.mindhelpbyus.com CNAME e5v5xpri5bcnhoh3rtiyujngcq.appsync-api.us-east-1.amazonaws.com
+     *   → appsync.bedrockhealthsolutions.com CNAME e5v5xpri5bcnhoh3rtiyujngcq.appsync-api.us-east-1.amazonaws.com
      */
     legacyCnames?: Array<{
       subdomain: string;    // e.g. 'appsync', 'device-token-api'
@@ -180,14 +180,14 @@ const baseConfig: Omit<EnvironmentConfig, 'nodeEnv'> = {
 
   ses: {
     region: 'ap-south-1',
-    fromEmail: 'noreply@mindhelpbyus.com',
+    fromEmail: 'noreply@bedrockhealthsolutions.com',
     fromName: 'MindHelp',
   },
 
   // Cognito — shared defaults; override sesFromEmail per environment if needed
   cognito: {
     mfa: 'off',
-    sesFromEmail: 'noreply@mindhelpbyus.com',
+    sesFromEmail: 'noreply@bedrockhealthsolutions.com',
     sesFromName: 'MindHelp',
     callbackUrls: ['myapp://callback', 'http://localhost:3000/callback'],
     logoutUrls: ['myapp://logout', 'http://localhost:3000/logout'],
@@ -195,7 +195,7 @@ const baseConfig: Omit<EnvironmentConfig, 'nodeEnv'> = {
 
   // Domain — set in environment overrides for environments that have DNS
   domain: {
-    hostedZoneDomain: 'mindhelpbyus.com',
+    hostedZoneDomain: 'bedrockhealthsolutions.com',
     apiSubdomain: 'api',
 
     // Legacy CNAMEs removed — both services are now CDK-managed:
@@ -288,11 +288,11 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     cognito: {
       ...baseConfig.cognito,
       mfa: 'off',
-      callbackUrls: ['myapp://callback', 'https://dev.mindhelpbyus.com/callback'],
-      logoutUrls: ['myapp://logout', 'https://dev.mindhelpbyus.com/logout'],
+      callbackUrls: ['myapp://callback', 'https://dev.bedrockhealthsolutions.com/callback'],
+      logoutUrls: ['myapp://logout', 'https://dev.bedrockhealthsolutions.com/logout'],
     },
     domain: {
-      hostedZoneDomain: 'mindhelpbyus.com',
+      hostedZoneDomain: 'bedrockhealthsolutions.com',
       apiSubdomain: 'api-dev',
     },
   },
@@ -345,11 +345,11 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     cognito: {
       ...baseConfig.cognito,
       mfa: 'optional',
-      callbackUrls: ['myapp://callback', 'https://staging.mindhelpbyus.com/callback'],
-      logoutUrls: ['myapp://logout', 'https://staging.mindhelpbyus.com/logout'],
+      callbackUrls: ['myapp://callback', 'https://staging.bedrockhealthsolutions.com/callback'],
+      logoutUrls: ['myapp://logout', 'https://staging.bedrockhealthsolutions.com/logout'],
     },
     domain: {
-      hostedZoneDomain: 'mindhelpbyus.com',
+      hostedZoneDomain: 'bedrockhealthsolutions.com',
       apiSubdomain: 'api-staging',
     },
   },
@@ -396,7 +396,7 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     security: {
       ...baseConfig.security,
       enableWAF: true,
-      corsOrigins: ['https://mindhelpbyus.com', 'https://app.mindhelpbyus.com'],
+      corsOrigins: ['https://bedrockhealthsolutions.com', 'https://app.bedrockhealthsolutions.com'],
     },
     secrets: {
       ...baseConfig.secrets,
@@ -410,13 +410,13 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     },
     cognito: {
       mfa: 'optional',
-      sesFromEmail: 'noreply@mindhelpbyus.com',
+      sesFromEmail: 'noreply@bedrockhealthsolutions.com',
       sesFromName: 'MindHelp',
-      callbackUrls: ['myapp://callback', 'https://app.mindhelpbyus.com/callback'],
-      logoutUrls: ['myapp://logout', 'https://app.mindhelpbyus.com/logout'],
+      callbackUrls: ['myapp://callback', 'https://app.bedrockhealthsolutions.com/callback'],
+      logoutUrls: ['myapp://logout', 'https://app.bedrockhealthsolutions.com/logout'],
     },
     domain: {
-      hostedZoneDomain: 'mindhelpbyus.com',
+      hostedZoneDomain: 'bedrockhealthsolutions.com',
       apiSubdomain: 'api',
     },
     github: {
