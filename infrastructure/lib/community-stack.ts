@@ -12,6 +12,7 @@ import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as pinpointLib from 'aws-cdk-lib/aws-pinpoint';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as backup from 'aws-cdk-lib/aws-backup';
+import * as cr from 'aws-cdk-lib/custom-resources';
 import { Construct } from 'constructs';
 import { EnvironmentConfig } from '../config/environment';
 
@@ -475,7 +476,9 @@ export class CommunityStack extends cdk.Stack {
       tracing: config.lambda.enableXRay ? lambda.Tracing.ACTIVE : lambda.Tracing.DISABLED,
     });
 
-    // AppSync service role — allows AppSync to invoke the chat-handler Lambda
+    // ─── AppSync Events API data source for chat-handler Lambda ──────────────
+    // AWS::AppSync::DataSource (CloudFormation) only supports GraphQL APIs.
+    // For the Events API, we must call appsync:CreateDataSource via a Custom Resource.
     const appSyncLambdaRole = new iam.Role(this, 'AppSyncLambdaRole', {
       assumedBy: new iam.ServicePrincipal('appsync.amazonaws.com'),
     });
@@ -484,32 +487,59 @@ export class CommunityStack extends cdk.Stack {
       resources: [this.chatHandlerFn.functionArn],
     }));
 
-    // AppSync data source backed by the chat-handler Lambda
-    new cdk.CfnResource(this, 'ChatLambdaDataSource', {
-      type: 'AWS::AppSync::DataSource',
-      properties: {
-        ApiId: this.appSyncApiId,
-        Name: 'ChatHandlerDataSource',
-        Type: 'AWS_LAMBDA',
-        LambdaConfig: { LambdaFunctionArn: this.chatHandlerFn.functionArn },
-        ServiceRoleArn: appSyncLambdaRole.roleArn,
+    const chatDataSource = new cr.AwsCustomResource(this, 'ChatLambdaDataSource', {
+      onCreate: {
+        service: 'AppSync',
+        action: 'createDataSource',
+        parameters: {
+          apiId: this.appSyncApiId,
+          name: 'ChatHandlerDataSource',
+          type: 'AWS_LAMBDA',
+          lambdaConfig: { lambdaFunctionArn: this.chatHandlerFn.functionArn },
+          serviceRoleArn: appSyncLambdaRole.roleArn,
+        },
+        physicalResourceId: cr.PhysicalResourceId.of('ChatHandlerDataSource'),
       },
+      onUpdate: {
+        service: 'AppSync',
+        action: 'updateDataSource',
+        parameters: {
+          apiId: this.appSyncApiId,
+          name: 'ChatHandlerDataSource',
+          type: 'AWS_LAMBDA',
+          lambdaConfig: { lambdaFunctionArn: this.chatHandlerFn.functionArn },
+          serviceRoleArn: appSyncLambdaRole.roleArn,
+        },
+        physicalResourceId: cr.PhysicalResourceId.of('ChatHandlerDataSource'),
+      },
+      onDelete: {
+        service: 'AppSync',
+        action: 'deleteDataSource',
+        parameters: {
+          apiId: this.appSyncApiId,
+          name: 'ChatHandlerDataSource',
+        },
+      },
+      policy: cr.AwsCustomResourcePolicy.fromStatements([
+        new iam.PolicyStatement({
+          actions: ['appsync:CreateDataSource', 'appsync:UpdateDataSource', 'appsync:DeleteDataSource'],
+          resources: [`arn:aws:appsync:${this.region}:${this.account}:apis/*`],
+        }),
+        new iam.PolicyStatement({
+          actions: ['iam:PassRole'],
+          resources: [appSyncLambdaRole.roleArn],
+        }),
+      ]),
     });
 
-    // Wire chat-handler Lambda as the AppSync Events API handler.
-    // CfnChannelNamespace is not in this CDK version — use raw CfnResource
-    // which maps 1:1 to AWS::AppSync::ChannelNamespace CloudFormation resource.
-    new cdk.CfnResource(this, 'ChatChannelNamespace', {
+    // Chat channel — Flutter clients publish (Cognito); Lambda handles and stores to DynamoDB.
+    const chatChannelNamespace = new cdk.CfnResource(this, 'ChatChannelNamespace', {
       type: 'AWS::AppSync::ChannelNamespace',
       properties: {
         ApiId: this.appSyncApiId,
         Name: 'chat',
-        // IAM → Lambda publishers; Cognito → Flutter app subscribers
-        PublishAuthModes: [{ AuthType: 'AWS_IAM' }],
+        PublishAuthModes: [{ AuthType: 'AMAZON_COGNITO_USER_POOLS' }],
         SubscribeAuthModes: [{ AuthType: 'AMAZON_COGNITO_USER_POOLS' }],
-        // HandlerConfigs is an object with OnPublish/OnSubscribe keys (not an array).
-        // Behavior must be 'DIRECT' or 'CODE'; Integration.DataSourceName references
-        // the named AWS::AppSync::DataSource above.
         HandlerConfigs: {
           OnPublish: {
             Behavior: 'DIRECT',
@@ -521,19 +551,10 @@ export class CommunityStack extends cdk.Stack {
         },
       },
     });
+    // DataSourceName is a plain string — no implicit CFn dependency — enforce order explicitly.
+    chatChannelNamespace.node.addDependency(chatDataSource);
 
-    // Notifications channel — no handler; pub/sub only
-    new cdk.CfnResource(this, 'NotificationsChannelNamespace', {
-      type: 'AWS::AppSync::ChannelNamespace',
-      properties: {
-        ApiId: this.appSyncApiId,
-        Name: 'notifications',
-        PublishAuthModes: [{ AuthType: 'AWS_IAM' }],
-        SubscribeAuthModes: [{ AuthType: 'AMAZON_COGNITO_USER_POOLS' }],
-      },
-    });
-
-    // Grant AppSync permission to invoke the chat-handler Lambda
+    // Allow AppSync to invoke the chat-handler Lambda (resource-based policy)
     this.chatHandlerFn.addPermission('AppSyncInvoke', {
       principal: new iam.ServicePrincipal('appsync.amazonaws.com'),
       sourceArn: `arn:aws:appsync:${this.region}:${this.account}:apis/${this.appSyncApiId}/*`,
@@ -561,6 +582,84 @@ export class CommunityStack extends cdk.Stack {
       deadLetterQueue: this.notificationHandlerDlq,
       logRetention,
       tracing: config.lambda.enableXRay ? lambda.Tracing.ACTIVE : lambda.Tracing.DISABLED,
+    });
+
+    // ─── AppSync Events API data source for notification-handler Lambda ───────
+    appSyncLambdaRole.addToPolicy(new iam.PolicyStatement({
+      actions: ['lambda:InvokeFunction'],
+      resources: [this.notificationHandlerFn.functionArn],
+    }));
+
+    const notificationDataSource = new cr.AwsCustomResource(this, 'NotificationLambdaDataSource', {
+      onCreate: {
+        service: 'AppSync',
+        action: 'createDataSource',
+        parameters: {
+          apiId: this.appSyncApiId,
+          name: 'NotificationHandlerDataSource',
+          type: 'AWS_LAMBDA',
+          lambdaConfig: { lambdaFunctionArn: this.notificationHandlerFn.functionArn },
+          serviceRoleArn: appSyncLambdaRole.roleArn,
+        },
+        physicalResourceId: cr.PhysicalResourceId.of('NotificationHandlerDataSource'),
+      },
+      onUpdate: {
+        service: 'AppSync',
+        action: 'updateDataSource',
+        parameters: {
+          apiId: this.appSyncApiId,
+          name: 'NotificationHandlerDataSource',
+          type: 'AWS_LAMBDA',
+          lambdaConfig: { lambdaFunctionArn: this.notificationHandlerFn.functionArn },
+          serviceRoleArn: appSyncLambdaRole.roleArn,
+        },
+        physicalResourceId: cr.PhysicalResourceId.of('NotificationHandlerDataSource'),
+      },
+      onDelete: {
+        service: 'AppSync',
+        action: 'deleteDataSource',
+        parameters: {
+          apiId: this.appSyncApiId,
+          name: 'NotificationHandlerDataSource',
+        },
+      },
+      policy: cr.AwsCustomResourcePolicy.fromStatements([
+        new iam.PolicyStatement({
+          actions: ['appsync:CreateDataSource', 'appsync:UpdateDataSource', 'appsync:DeleteDataSource'],
+          resources: [`arn:aws:appsync:${this.region}:${this.account}:apis/*`],
+        }),
+        new iam.PolicyStatement({
+          actions: ['iam:PassRole'],
+          resources: [appSyncLambdaRole.roleArn],
+        }),
+      ]),
+    });
+
+    // Notifications channel — backend publishes (IAM); notification-handler sends push notifications.
+    const notificationsChannelNamespace = new cdk.CfnResource(this, 'NotificationsChannelNamespace', {
+      type: 'AWS::AppSync::ChannelNamespace',
+      properties: {
+        ApiId: this.appSyncApiId,
+        Name: 'notifications',
+        PublishAuthModes: [{ AuthType: 'AWS_IAM' }],
+        SubscribeAuthModes: [{ AuthType: 'AMAZON_COGNITO_USER_POOLS' }],
+        HandlerConfigs: {
+          OnPublish: {
+            Behavior: 'DIRECT',
+            Integration: {
+              DataSourceName: 'NotificationHandlerDataSource',
+              LambdaConfig: { InvokeType: 'REQUEST_RESPONSE' },
+            },
+          },
+        },
+      },
+    });
+    notificationsChannelNamespace.node.addDependency(notificationDataSource);
+
+    // Allow AppSync to invoke the notification-handler Lambda (resource-based policy)
+    this.notificationHandlerFn.addPermission('AppSyncInvoke', {
+      principal: new iam.ServicePrincipal('appsync.amazonaws.com'),
+      sourceArn: `arn:aws:appsync:${this.region}:${this.account}:apis/${this.appSyncApiId}/*`,
     });
 
     // token-manager (Node.js 20.x, event-driven via AppSync)
@@ -632,19 +731,6 @@ export class CommunityStack extends cdk.Stack {
         target: `integrations/${cfnIntegration.ref}`,
       });
     });
-
-    // ─── AppSync Service Role ─────────────────────────────────────────────────
-    const appSyncServiceRole = new iam.Role(this, 'AppSyncServiceRole', {
-      assumedBy: new iam.ServicePrincipal('appsync.amazonaws.com'),
-    });
-    appSyncServiceRole.addToPolicy(new iam.PolicyStatement({
-      actions: ['lambda:InvokeFunction'],
-      resources: [this.chatHandlerFn.functionArn],
-    }));
-    appSyncServiceRole.addToPolicy(new iam.PolicyStatement({
-      actions: ['logs:CreateLogGroup', 'logs:CreateLogStream', 'logs:PutLogEvents'],
-      resources: ['*'],
-    }));
 
     // ─── AWS Backup (prod only) ───────────────────────────────────────────────
     if (isProd) {
