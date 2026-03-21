@@ -383,9 +383,6 @@ export class ApiStack extends cdk.Stack {
       stageName: '$default',
       autoDeploy: true,
     });
-    // Preserve logical ID from original deployment (was created under TelehealthHttpApi construct path).
-    // Prevents CloudFormation from treating this as delete+create, which would conflict with existing stage.
-    (defaultStage.node.defaultChild as cdk.CfnResource).overrideLogicalId('TelehealthHttpApiDefaultStage26926CE7');
 
     // -------------------------------------------------------
     // Custom Domain (optional — only when config.domain is set)
