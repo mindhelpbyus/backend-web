@@ -176,6 +176,32 @@ jobs:
         working-directory: infrastructure
         run: npx cdk bootstrap --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
 
+      - name: Cleanup stuck stacks (ROLLBACK_COMPLETE / ROLLBACK_FAILED)
+        working-directory: infrastructure
+        run: |
+          for STACK in \
+            telehealth-dev-bootstrap \
+            telehealth-dev-prisma-layer \
+            telehealth-dev-database \
+            telehealth-dev-auth \
+            telehealth-dev-api \
+            telehealth-dev-community \
+            telehealth-dev-monitoring; do
+            STATUS=$(aws cloudformation describe-stacks \
+              --stack-name "$STACK" \
+              --query 'Stacks[0].StackStatus' \
+              --output text 2>/dev/null || echo "DOES_NOT_EXIST")
+            if [[ "$STATUS" == "ROLLBACK_COMPLETE" || "$STATUS" == "ROLLBACK_FAILED" || "$STATUS" == "CREATE_FAILED" ]]; then
+              echo "::warning::Stack $STACK is in $STATUS — deleting before redeploy"
+              aws cloudformation delete-stack --stack-name "$STACK"
+              aws cloudformation wait stack-delete-complete --stack-name "$STACK"
+              echo "Deleted $STACK — sleeping 30s for S3 async cleanup to settle"
+              sleep 30
+            else
+              echo "Stack $STACK status: $STATUS (OK)"
+            fi
+          done
+
       - name: CDK Deploy — all stacks
         working-directory: infrastructure
         run: |
@@ -260,6 +286,32 @@ jobs:
         working-directory: infrastructure
         run: npx cdk bootstrap --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
 
+      - name: Cleanup stuck stacks (ROLLBACK_COMPLETE / ROLLBACK_FAILED)
+        working-directory: infrastructure
+        run: |
+          for STACK in \
+            telehealth-staging-bootstrap \
+            telehealth-staging-prisma-layer \
+            telehealth-staging-database \
+            telehealth-staging-auth \
+            telehealth-staging-api \
+            telehealth-staging-community \
+            telehealth-staging-monitoring; do
+            STATUS=$(aws cloudformation describe-stacks \
+              --stack-name "$STACK" \
+              --query 'Stacks[0].StackStatus' \
+              --output text 2>/dev/null || echo "DOES_NOT_EXIST")
+            if [[ "$STATUS" == "ROLLBACK_COMPLETE" || "$STATUS" == "ROLLBACK_FAILED" || "$STATUS" == "CREATE_FAILED" ]]; then
+              echo "::warning::Stack $STACK is in $STATUS — deleting before redeploy"
+              aws cloudformation delete-stack --stack-name "$STACK"
+              aws cloudformation wait stack-delete-complete --stack-name "$STACK"
+              echo "Deleted $STACK — sleeping 30s for S3 async cleanup to settle"
+              sleep 30
+            else
+              echo "Stack $STACK status: $STATUS (OK)"
+            fi
+          done
+
       - name: CDK Deploy — all stacks
         working-directory: infrastructure
         run: |
@@ -338,6 +390,32 @@ jobs:
       - name: CDK Bootstrap (idempotent — ensures toolkit stack exists in ap-south-1)
         working-directory: infrastructure
         run: npx cdk bootstrap --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
+
+      - name: Cleanup stuck stacks (ROLLBACK_COMPLETE / ROLLBACK_FAILED)
+        working-directory: infrastructure
+        run: |
+          for STACK in \
+            telehealth-prod-bootstrap \
+            telehealth-prod-prisma-layer \
+            telehealth-prod-database \
+            telehealth-prod-auth \
+            telehealth-prod-api \
+            telehealth-prod-community \
+            telehealth-prod-monitoring; do
+            STATUS=$(aws cloudformation describe-stacks \
+              --stack-name "$STACK" \
+              --query 'Stacks[0].StackStatus' \
+              --output text 2>/dev/null || echo "DOES_NOT_EXIST")
+            if [[ "$STATUS" == "ROLLBACK_COMPLETE" || "$STATUS" == "ROLLBACK_FAILED" || "$STATUS" == "CREATE_FAILED" ]]; then
+              echo "::warning::Stack $STACK is in $STATUS — deleting before redeploy"
+              aws cloudformation delete-stack --stack-name "$STACK"
+              aws cloudformation wait stack-delete-complete --stack-name "$STACK"
+              echo "Deleted $STACK — sleeping 30s for S3 async cleanup to settle"
+              sleep 30
+            else
+              echo "Stack $STACK status: $STATUS (OK)"
+            fi
+          done
 
       - name: CDK Deploy — all stacks
         working-directory: infrastructure

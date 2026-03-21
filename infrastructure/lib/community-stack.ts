@@ -131,7 +131,6 @@ export class CommunityStack extends cdk.Stack {
 
     // ─── Secrets Manager ─────────────────────────────────────────────────────
     const fcmSecret = new secretsmanager.Secret(this, 'FcmServerKeySecret', {
-      secretName: `telehealth/${environment}/push-notifications/fcm-server-key`,
       description: 'FCM server key for Android push notifications',
       encryptionKey: communityKey,
       generateSecretString: {
@@ -141,7 +140,6 @@ export class CommunityStack extends cdk.Stack {
     });
 
     const apnsSecret = new secretsmanager.Secret(this, 'ApnsCredentialsSecret', {
-      secretName: `telehealth/${environment}/push-notifications/apns-credentials`,
       description: 'APNs credentials for iOS push notifications',
       encryptionKey: communityKey,
       generateSecretString: {
@@ -151,7 +149,6 @@ export class CommunityStack extends cdk.Stack {
     });
 
     new secretsmanager.Secret(this, 'ZoomSdkCredentialsSecret', {
-      secretName: `telehealth/${environment}/video-calls/zoom-sdk-credentials`,
       description: 'Zoom SDK credentials for video calls',
       encryptionKey: communityKey,
       generateSecretString: {
@@ -171,7 +168,6 @@ export class CommunityStack extends cdk.Stack {
     };
 
     const chatMessagesTable = new dynamodb.Table(this, 'ChatMessagesTable', {
-      tableName: `${prefix}-chat-messages`,
       partitionKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'messageId', type: dynamodb.AttributeType.STRING },
       timeToLiveAttribute: 'ttl',
@@ -192,7 +188,6 @@ export class CommunityStack extends cdk.Stack {
     });
 
     const conversationsTable = new dynamodb.Table(this, 'ConversationsTable', {
-      tableName: `${prefix}-conversations`,
       partitionKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
       stream: dynamodb.StreamViewType.NEW_AND_OLD_IMAGES,
       ...tableProps,
@@ -205,7 +200,6 @@ export class CommunityStack extends cdk.Stack {
     });
 
     const deviceTokensTable = new dynamodb.Table(this, 'DeviceTokensTable', {
-      tableName: `${prefix}-device-tokens`,
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'deviceId', type: dynamodb.AttributeType.STRING },
       timeToLiveAttribute: 'ttl',
@@ -224,7 +218,6 @@ export class CommunityStack extends cdk.Stack {
     });
 
     const userEndpointsTable = new dynamodb.Table(this, 'UserEndpointsTable', {
-      tableName: `${prefix}-user-endpoints`,
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'endpointId', type: dynamodb.AttributeType.STRING },
       timeToLiveAttribute: 'ttl',
@@ -243,7 +236,6 @@ export class CommunityStack extends cdk.Stack {
     });
 
     const notificationDeliveriesTable = new dynamodb.Table(this, 'NotificationDeliveriesTable', {
-      tableName: `${prefix}-notification-deliveries`,
       partitionKey: { name: 'notificationId', type: dynamodb.AttributeType.STRING },
       timeToLiveAttribute: 'ttl',
       ...tableProps,
@@ -256,10 +248,13 @@ export class CommunityStack extends cdk.Stack {
     });
 
     // ─── S3 Attachments Bucket ────────────────────────────────────────────────
-    // Append account ID to ensure global uniqueness across AWS accounts
-    const bucketName = `${config.community.attachmentsBucketName}-${this.account}`;
+    // CDK auto-generates the bucket name (no bucketName prop) to avoid 409
+    // conflicts when stacks are deleted and recreated. However, CDK derives the
+    // name deterministically from the stack name + logical ID, so it will be the
+    // same on every attempt. autoDeleteObjects ensures CloudFormation can fully
+    // empty-and-delete the bucket synchronously during ROLLBACK before the next
+    // CREATE attempt, eliminating the S3 async-deletion race condition.
     const attachmentsBucket = new s3.Bucket(this, 'AttachmentsBucket', {
-      bucketName,
       encryption: s3.BucketEncryption.S3_MANAGED,
       versioned: isProd,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
@@ -279,6 +274,9 @@ export class CommunityStack extends cdk.Stack {
         },
       ],
       removalPolicy: isNonDev ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
+      // Non-prod: empty the bucket before deletion so CloudFormation can delete
+      // it synchronously during rollback, preventing the 409 race on re-create.
+      autoDeleteObjects: !isNonDev,
     });
 
     // ─── Pinpoint App (analytics + push notification targeting) ─────────────
@@ -297,26 +295,22 @@ export class CommunityStack extends cdk.Stack {
 
     // ─── SQS Dead-Letter Queues ───────────────────────────────────────────────
     this.chatHandlerDlq = new sqs.Queue(this, 'ChatHandlerDlq', {
-      queueName: `${prefix}-chat-handler-dlq`,
       encryptionMasterKey: communityKey,
       retentionPeriod: cdk.Duration.days(14),
     });
 
     this.notificationHandlerDlq = new sqs.Queue(this, 'NotificationHandlerDlq', {
-      queueName: `${prefix}-notification-handler-dlq`,
       encryptionMasterKey: communityKey,
       retentionPeriod: cdk.Duration.days(14),
     });
 
     this.tokenManagerDlq = new sqs.Queue(this, 'TokenManagerDlq', {
-      queueName: `${prefix}-token-manager-dlq`,
       encryptionMasterKey: communityKey,
       retentionPeriod: cdk.Duration.days(14),
     });
 
     // ─── SNS Push Notification Events Topic ───────────────────────────────────
     new sns.Topic(this, 'PushNotificationEventsTopic', {
-      topicName: `${prefix}-push-notification-events`,
       masterKey: communityKey,
       displayName: `Telehealth Push Notification Events - ${environment.toUpperCase()}`,
     });
