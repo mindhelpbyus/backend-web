@@ -111,9 +111,9 @@ const monitoringStack = new MonitoringStack(app, `${stackPrefix}-monitoring`, {
   config,
   httpApiId: apiStack.httpApi.httpApiId,
   community: {
-    chatHandlerName: communityStack.chatHandlerFn.functionName,
-    notificationHandlerName: communityStack.notificationHandlerFn.functionName,
-    tokenManagerName: communityStack.tokenManagerFn.functionName,
+    chatHandlerName: communityStack.chatHandlerFnName,
+    notificationHandlerName: communityStack.notificationHandlerFnName,
+    tokenManagerName: communityStack.tokenManagerFnName,
     chatDlqName: communityStack.chatHandlerDlqName,
     notificationDlqName: communityStack.notificationHandlerDlqName,
     tokenManagerDlqName: communityStack.tokenManagerDlqName,

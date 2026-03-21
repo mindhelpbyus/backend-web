@@ -50,6 +50,16 @@ export class CommunityStack extends cdk.Stack {
   public readonly pinpointAppId: string;
   /** Cognito Identity Pool ID — amplifyconfiguration.dart CredentialsProvider.PoolId */
   public readonly identityPoolId: string;
+  /**
+   * Plain-string Lambda function names — NOT CDK tokens.
+   * Passing communityStack.chatHandlerFn.functionName into another stack creates
+   * an Fn::ImportValue cross-stack reference, which causes
+   * AWS::EarlyValidation::ResourceExistenceCheck to fail when the community stack
+   * is freshly recreated (stale export). Use these string properties instead.
+   */
+  public readonly chatHandlerFnName: string;
+  public readonly notificationHandlerFnName: string;
+  public readonly tokenManagerFnName: string;
 
   constructor(scope: Construct, id: string, props: CommunityStackProps) {
     super(scope, id, props);
@@ -58,6 +68,13 @@ export class CommunityStack extends cdk.Stack {
     const isProd = environment === 'prod';
     const isNonDev = environment === 'staging' || isProd;
     const prefix = `telehealth-${environment}`;
+
+    // Plain-string function names — assigned before any CDK construct is created
+    // so they never become CFn tokens. This prevents Fn::ImportValue cross-stack
+    // references in MonitoringStack, which would trigger EarlyValidation failures.
+    this.chatHandlerFnName = `${prefix}-chat-handler`;
+    this.notificationHandlerFnName = `${prefix}-notification-handler`;
+    this.tokenManagerFnName = `${prefix}-token-manager`;
 
     // ─────────────────────────────────────────────────────────────────────────
     // AppSync Events API (real-time pub/sub for chat + notifications)
