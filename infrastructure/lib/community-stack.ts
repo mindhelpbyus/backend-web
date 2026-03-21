@@ -8,7 +8,6 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
-import * as appsync from 'aws-cdk-lib/aws-appsync';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as pinpointLib from 'aws-cdk-lib/aws-pinpoint';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
@@ -58,9 +57,8 @@ export class CommunityStack extends cdk.Stack {
     // ─────────────────────────────────────────────────────────────────────────
     // AppSync Events API (real-time pub/sub for chat + notifications)
     // ─────────────────────────────────────────────────────────────────────────
-    // AppSync Events API uses CfnGraphQLApi with apiType: 'MERGED' for Events.
-    // The Events API is different from the classic GraphQL API:
-    //   • No schema/resolvers — it is a pure pub/sub channel bus
+    // AppSync Events API (pure pub/sub — no GraphQL schema/resolvers).
+    // Uses AWS::AppSync::Api with apiType: EVENTS (distinct from GraphQL APIs).
     //   • Clients subscribe to named channels (e.g. 'chat/conv-123')
     //   • Lambdas publish events via SigV4-signed POST to the /event endpoint
     //
@@ -68,39 +66,45 @@ export class CommunityStack extends cdk.Stack {
     //   • AMAZON_COGNITO_USER_POOLS → clients (Flutter apps) subscribe
     //   • AWS_IAM                   → Lambda (chat-handler) publishes
     // ─────────────────────────────────────────────────────────────────────────
-    const appSyncApi = new appsync.CfnGraphQLApi(this, 'AppSyncEventsApi', {
-      name: `${prefix}-events-api`,
-      apiType: 'MERGED',                  // MERGED = Events API mode
-      mergedApiExecutionRoleArn: undefined, // not needed for Events-only
-      // Primary auth: Cognito (Flutter app subscribers)
-      authenticationType: 'AMAZON_COGNITO_USER_POOLS',
-      userPoolConfig: {
-        userPoolId,
-        awsRegion: this.region,
-        defaultAction: 'ALLOW',
-      },
-      // Secondary auth: IAM (Lambda publishers)
-      additionalAuthenticationProviders: [
-        { authenticationType: 'AWS_IAM' },
+    const appSyncLoggingRole = new iam.Role(this, 'AppSyncLoggingRole', {
+      assumedBy: new iam.ServicePrincipal('appsync.amazonaws.com'),
+      managedPolicies: [
+        iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSAppSyncPushToCloudWatchLogs'),
       ],
-      // Log all requests in non-prod; errors-only in prod
-      logConfig: {
-        cloudWatchLogsRoleArn: new iam.Role(this, 'AppSyncLoggingRole', {
-          assumedBy: new iam.ServicePrincipal('appsync.amazonaws.com'),
-          managedPolicies: [
-            iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSAppSyncPushToCloudWatchLogs'),
+    });
+
+    const appSyncApi = new cdk.CfnResource(this, 'AppSyncEventsApi', {
+      type: 'AWS::AppSync::Api',
+      properties: {
+        Name: `${prefix}-events-api`,
+        EventConfig: {
+          AuthProviders: [
+            {
+              AuthType: 'AMAZON_COGNITO_USER_POOLS',
+              CognitoConfig: {
+                UserPoolId: userPoolId,
+                AwsRegion: this.region,
+              },
+            },
+            { AuthType: 'AWS_IAM' },
           ],
-        }).roleArn,
-        fieldLogLevel: isProd ? 'ERROR' : 'ALL',
-        excludeVerboseContent: isProd,
+          ConnectionAuthModes: [{ AuthType: 'AMAZON_COGNITO_USER_POOLS' }],
+          DefaultPublishAuthModes: [{ AuthType: 'AWS_IAM' }],
+          DefaultSubscribeAuthModes: [{ AuthType: 'AMAZON_COGNITO_USER_POOLS' }],
+          LogConfig: {
+            CloudWatchLogsRoleArn: appSyncLoggingRole.roleArn,
+            LogLevel: isProd ? 'ERROR' : 'ALL',
+          },
+        },
       },
     });
 
-    this.appSyncApiId = appSyncApi.attrApiId;
-    // HTTPS endpoint for Flutter app amplifyconfiguration.dart EventsAPI
-    this.appSyncEndpoint = `https://${appSyncApi.attrGraphQlUrl.replace('/graphql', '')}.appsync-api.${this.region}.amazonaws.com`;
+    // Ref of AWS::AppSync::Api resolves to the ApiId
+    this.appSyncApiId = appSyncApi.ref;
+    // Dns.Http is the full HTTPS endpoint (e.g. https://xxxxx.appsync-api.region.amazonaws.com)
+    this.appSyncEndpoint = appSyncApi.getAtt('Dns.Http').toString();
     // Lambda needs the /event subpath for publishing
-    const appSyncEventEndpoint = `https://${appSyncApi.attrApiId}.appsync-api.${this.region}.amazonaws.com/event`;
+    const appSyncEventEndpoint = `${this.appSyncEndpoint}/event`;
 
     // ─── Stack Outputs for AppSync ───────────────────────────────────────────
     new cdk.CfnOutput(this, 'AppSyncApiId', {
@@ -110,7 +114,7 @@ export class CommunityStack extends cdk.Stack {
     });
 
     new cdk.CfnOutput(this, 'AppSyncEndpoint', {
-      value: `https://${appSyncApi.attrApiId}.appsync-api.${this.region}.amazonaws.com/graphql`,
+      value: this.appSyncEndpoint,
       exportName: `${environment}-appsync-endpoint`,
       description: 'AppSync Events API endpoint — update amplifyconfiguration.dart EventsAPI endpoint',
     });
@@ -470,6 +474,27 @@ export class CommunityStack extends cdk.Stack {
       tracing: config.lambda.enableXRay ? lambda.Tracing.ACTIVE : lambda.Tracing.DISABLED,
     });
 
+    // AppSync service role — allows AppSync to invoke the chat-handler Lambda
+    const appSyncLambdaRole = new iam.Role(this, 'AppSyncLambdaRole', {
+      assumedBy: new iam.ServicePrincipal('appsync.amazonaws.com'),
+    });
+    appSyncLambdaRole.addToPolicy(new iam.PolicyStatement({
+      actions: ['lambda:InvokeFunction'],
+      resources: [this.chatHandlerFn.functionArn],
+    }));
+
+    // AppSync data source backed by the chat-handler Lambda
+    new cdk.CfnResource(this, 'ChatLambdaDataSource', {
+      type: 'AWS::AppSync::DataSource',
+      properties: {
+        ApiId: this.appSyncApiId,
+        Name: 'ChatHandlerDataSource',
+        Type: 'AWS_LAMBDA',
+        LambdaConfig: { LambdaFunctionArn: this.chatHandlerFn.functionArn },
+        ServiceRoleArn: appSyncLambdaRole.roleArn,
+      },
+    });
+
     // Wire chat-handler Lambda as the AppSync Events API handler.
     // CfnChannelNamespace is not in this CDK version — use raw CfnResource
     // which maps 1:1 to AWS::AppSync::ChannelNamespace CloudFormation resource.
@@ -481,13 +506,18 @@ export class CommunityStack extends cdk.Stack {
         // IAM → Lambda publishers; Cognito → Flutter app subscribers
         PublishAuthModes: [{ AuthType: 'AWS_IAM' }],
         SubscribeAuthModes: [{ AuthType: 'AMAZON_COGNITO_USER_POOLS' }],
-        HandlerConfigs: [{
-          Behavior: 'HANDLE_DATA_FROM_CLIENTS',
-          Integration: {
-            DataSourceType: 'LAMBDA',
-            LambdaConfig: { LambdaFunctionArn: this.chatHandlerFn.functionArn },
+        // HandlerConfigs is an object with OnPublish/OnSubscribe keys (not an array).
+        // Behavior must be 'DIRECT' or 'CODE'; Integration.DataSourceName references
+        // the named AWS::AppSync::DataSource above.
+        HandlerConfigs: {
+          OnPublish: {
+            Behavior: 'DIRECT',
+            Integration: {
+              DataSourceName: 'ChatHandlerDataSource',
+              LambdaConfig: { InvokeType: 'REQUEST_RESPONSE' },
+            },
           },
-        }],
+        },
       },
     });
 
