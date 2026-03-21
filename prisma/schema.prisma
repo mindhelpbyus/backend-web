@@ -96,6 +96,8 @@ model TherapistProfile {
   sessionLengthsOffered Int[]     @default([]) // Array of session lengths in minutes
   acceptedInsurances    String[]  @default([]) // JSON array of insurance providers
   sessionFees           Float? // Session fees in currency units
+  introFee              Float? // Introductory session fee
+  regularFee            Float? // Regular session fee
   bio                   String?
   yearsOfExperience     Int?
   location              String? // City, state or full address

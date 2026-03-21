@@ -285,8 +285,45 @@ const handlerImpl = async (event) => {
                     const therapistUpdateData = {};
                     if (body.specialties)
                         therapistUpdateData.clinicalSpecialties = body.specialties;
-                    if (body.bio)
+                    if (body.bio !== undefined)
                         therapistUpdateData.bio = body.bio;
+                    if (body.languages !== undefined) {
+                        // Accept comma-separated string or array
+                        const langs = Array.isArray(body.languages)
+                            ? body.languages
+                            : body.languages.split(',').map(l => l.trim()).filter(Boolean);
+                        therapistUpdateData.languagesSpoken = langs;
+                    }
+                    if (body.sessionRate !== undefined)
+                        therapistUpdateData.sessionFees = parseFloat(body.sessionRate) || null;
+                    if (body.introFee !== undefined)
+                        therapistUpdateData.introFee = parseFloat(body.introFee) || null;
+                    if (body.regularFee !== undefined)
+                        therapistUpdateData.regularFee = parseFloat(body.regularFee) || null;
+                    if (body.licenseNumber !== undefined)
+                        therapistUpdateData.licenseNumber = body.licenseNumber;
+                    if (body.specialization !== undefined)
+                        therapistUpdateData.title = body.specialization;
+                    if (body.location !== undefined)
+                        therapistUpdateData.location = body.location;
+                    // Update user-level fields (name, photo) on User table
+                    const userUpdateData = {};
+                    if (body.firstName !== undefined)
+                        userUpdateData.firstName = body.firstName;
+                    if (body.lastName !== undefined)
+                        userUpdateData.lastName = body.lastName;
+                    if (body.profileImageUrl !== undefined)
+                        userUpdateData.profilePhoto = body.profileImageUrl;
+                    if (body.phoneNumber !== undefined)
+                        userUpdateData.phone = body.phoneNumber;
+                    if (body.gender !== undefined)
+                        userUpdateData.gender = body.gender;
+                    if (Object.keys(userUpdateData).length > 0) {
+                        await prisma.user.update({
+                            where: { id: parseInt(therapistId) },
+                            data: userUpdateData,
+                        });
+                    }
                     const updated = await therapistProfileService.updateProfile(parseInt(therapistId), therapistUpdateData);
                     logger.logBusinessLogic('therapist_profile_update', true, {
                         fieldsUpdated: Object.keys(body),
