@@ -139,13 +139,17 @@ export class AuthStack extends cdk.Stack {
         ? cognito.AdvancedSecurityMode.ENFORCED
         : cognito.AdvancedSecurityMode.OFF,
 
-      // Email configuration — SES sends from the configured identity
-      email: cognito.UserPoolEmail.withSES({
-        sesRegion: this.region,
-        fromEmail: config.cognito.sesFromEmail,
-        fromName: config.cognito.sesFromName,
-        replyTo: config.cognito.sesFromEmail,
-      }),
+      // Email configuration
+      // Dev: Cognito built-in email (no SES verification needed, 50 emails/day limit)
+      // Staging/Prod: SES with verified domain identity
+      email: isNonDev
+        ? cognito.UserPoolEmail.withSES({
+            sesRegion: this.region,
+            fromEmail: config.cognito.sesFromEmail,
+            fromName: config.cognito.sesFromName,
+            replyTo: config.cognito.sesFromEmail,
+          })
+        : cognito.UserPoolEmail.withCognito(),
 
       // Lambda triggers
       lambdaTriggers: {
