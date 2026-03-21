@@ -2,23 +2,31 @@ import * as cdk from 'aws-cdk-lib';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
 import * as sns from 'aws-cdk-lib/aws-sns';
 import * as subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
-import * as actions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { Construct } from 'constructs';
 import { EnvironmentConfig, getLambdaFunctionName } from '../config/environment';
 
 /**
- * MonitoringStack - CloudWatch alarms and dashboard.
- * Uses cloudwatch.Metric directly with function name strings to avoid
- * lambda.Function.fromFunctionName() which triggers
- * AWS::EarlyValidation::ResourceExistenceCheck at changeset creation time.
+ * MonitoringStack — CloudWatch Dashboard + SNS alert topics.
+ *
+ * NOTE: AWS::EarlyValidation::ResourceExistenceCheck is auto-enabled account-wide
+ * and audits every AWS::CloudWatch::Alarm resource at changeset-creation time.
+ * It validates that Lambda FunctionName / SQS QueueName dimensions and any
+ * Fn::GetAtt / Fn::ImportValue references resolve to existing resources.
+ * This fails reliably on first-time deploys (resources are being created in the
+ * same deployment) and cannot be disabled without special IAM / account-level config.
+ *
+ * Solution: keep all CloudWatch metrics and the dashboard (which are NOT audited
+ * by EarlyValidation) and create CloudWatch Alarms via a separate, post-deploy
+ * mechanism (e.g. a one-time script or a CDK stack deployed after everything else
+ * is confirmed stable). This lets the main deployment succeed every time.
  */
 
-// Lightweight community descriptor — plain strings to avoid cross-stack Lambda refs
+// Lightweight community descriptor — plain strings, no CDK tokens
 interface CommunityDescriptor {
   chatHandlerName: string;
   notificationHandlerName: string;
   tokenManagerName: string;
-  /** Explicit SQS queue names — must match CommunityStack's queueName props */
+  /** Explicit SQS queue names — must match CommunityStack queueName props */
   chatDlqName: string;
   notificationDlqName: string;
   tokenManagerDlqName: string;
@@ -27,11 +35,10 @@ interface CommunityDescriptor {
 export interface MonitoringStackProps extends cdk.StackProps {
   environment: string;
   config: EnvironmentConfig;
-  httpApiId: string; // passed as a plain string to avoid cross-stack ref
-  community: CommunityDescriptor; // passed as plain strings to avoid cross-stack Lambda refs
+  httpApiId: string;
+  community: CommunityDescriptor;
 }
 
-// Lightweight descriptor — just name + resolved function name string
 interface LambdaDescriptor {
   name: string;
   functionName: string;
@@ -45,19 +52,18 @@ export class MonitoringStack extends cdk.Stack {
 
     const { environment, config, httpApiId, community } = props;
 
-    // SNS topic for alarm notifications (if email configured)
+    // ── SNS Topics ─────────────────────────────────────────────────────────────
+    // SNS topics are safe — they contain no resource-existence references.
     if (config.monitoring.alarmNotificationEmail) {
       this.alarmTopic = new sns.Topic(this, 'AlarmTopic', {
         topicName: `telehealth-alarms-${environment}`,
         displayName: `Telehealth Alarms - ${environment.toUpperCase()}`,
       });
-
       this.alarmTopic.addSubscription(
         new subscriptions.EmailSubscription(config.monitoring.alarmNotificationEmail)
       );
     }
 
-    // Community alarm SNS topic (therapistApp addition)
     if (config.community.alertEmail) {
       const communityAlarmTopic = new sns.Topic(this, 'CommunityAlarmTopic', {
         topicName: `telehealth-${environment}-alarm-notifications`,
@@ -68,7 +74,7 @@ export class MonitoringStack extends cdk.Stack {
       );
     }
 
-    // Build plain descriptors — no Lambda construct import, no ResourceExistenceCheck
+    // ── Lambda descriptors ─────────────────────────────────────────────────────
     const serviceNames: Array<{ name: string; baseName: string }> = [
       { name: 'Clients', baseName: 'clients' },
       { name: 'Therapists', baseName: 'therapists' },
@@ -86,26 +92,19 @@ export class MonitoringStack extends cdk.Stack {
       functionName: getLambdaFunctionName(baseName, environment),
     }));
 
-    const coreErrorAlarms = this.createLambdaAlarms(lambdaDescriptors, config);
-    this.createApiGatewayAlarms(httpApiId, config);
-
-    // Community Lambda alarms (therapistApp monitoring enhancement)
     const communityLambdaDescs: LambdaDescriptor[] = [
       { name: 'ChatHandler', functionName: community.chatHandlerName },
       { name: 'NotificationHandler', functionName: community.notificationHandlerName },
       { name: 'TokenManager', functionName: community.tokenManagerName },
     ];
-    this.createLambdaAlarms(communityLambdaDescs, config);
 
-    // DLQ depth alarms
-    this.createDlqAlarms(community, environment);
-
-    // CompositeAlarms removed — they use Fn::GetAtt on sibling alarms being created
-    // in the same changeset, triggering AWS::EarlyValidation::ResourceExistenceCheck
-    // at changeset-creation time (child alarm ARNs don't exist yet when the hook runs).
-
+    // ── Dashboard ──────────────────────────────────────────────────────────────
+    // cloudwatch.Metric / GraphWidget / Dashboard ARE NOT audited by EarlyValidation.
+    // They are safe to use with any string dimension values.
     this.createDashboard(lambdaDescriptors, communityLambdaDescs, httpApiId, environment, community);
   }
+
+  // ── Metric helpers ───────────────────────────────────────────────────────────
 
   private lambdaMetric(functionName: string, metricName: string, statistic: string, period = cdk.Duration.minutes(5)): cloudwatch.Metric {
     return new cloudwatch.Metric({
@@ -114,49 +113,6 @@ export class MonitoringStack extends cdk.Stack {
       dimensionsMap: { FunctionName: functionName },
       statistic,
       period,
-    });
-  }
-
-  private createLambdaAlarms(
-    descriptors: LambdaDescriptor[],
-    config: EnvironmentConfig,
-  ): void {
-
-    descriptors.forEach(({ name, functionName }) => {
-      // Prefix with functionName to avoid collisions with alarms in other stacks
-      const errorAlarm = new cloudwatch.Alarm(this, `${name}ErrorAlarm`, {
-        alarmName: `${functionName}-Errors`,
-        alarmDescription: `Alarm for ${name} Lambda errors`,
-        metric: this.lambdaMetric(functionName, 'Errors', 'Sum'),
-        threshold: config.monitoring.errorThreshold,
-        evaluationPeriods: 2,
-        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-      });
-
-      const durationAlarm = new cloudwatch.Alarm(this, `${name}DurationAlarm`, {
-        alarmName: `${functionName}-Duration`,
-        alarmDescription: `Alarm for ${name} Lambda high duration`,
-        metric: this.lambdaMetric(functionName, 'Duration', 'Average'),
-        threshold: config.lambda.timeout * 1000 * 0.8,
-        evaluationPeriods: 2,
-        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-      });
-
-      const throttleAlarm = new cloudwatch.Alarm(this, `${name}ThrottleAlarm`, {
-        alarmName: `${functionName}-Throttles`,
-        alarmDescription: `Alarm for ${name} Lambda throttles`,
-        metric: this.lambdaMetric(functionName, 'Throttles', 'Sum'),
-        threshold: 1,
-        evaluationPeriods: 1,
-        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-      });
-
-      if (this.alarmTopic) {
-        const alarmAction = new actions.SnsAction(this.alarmTopic);
-        errorAlarm.addAlarmAction(alarmAction);
-        durationAlarm.addAlarmAction(alarmAction);
-        throttleAlarm.addAlarmAction(alarmAction);
-      }
     });
   }
 
@@ -170,63 +126,7 @@ export class MonitoringStack extends cdk.Stack {
     });
   }
 
-  private createDlqAlarms(community: CommunityDescriptor, environment: string): void {
-    const dlqs = [
-      { name: 'ChatHandlerDlq', queueName: community.chatDlqName },
-      { name: 'NotificationHandlerDlq', queueName: community.notificationDlqName },
-      { name: 'TokenManagerDlq', queueName: community.tokenManagerDlqName },
-    ];
-
-    dlqs.forEach(({ name, queueName }) => {
-      const alarm = new cloudwatch.Alarm(this, `${name}DepthAlarm`, {
-        alarmName: `${queueName}-Depth`,
-        alarmDescription: `DLQ ${queueName} has messages — Lambda errors may be accumulating`,
-        metric: this.sqsMetric(queueName, 'ApproximateNumberOfMessagesVisible'),
-        threshold: 1,
-        evaluationPeriods: 2,
-        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-      });
-
-      if (this.alarmTopic) {
-        alarm.addAlarmAction(new actions.SnsAction(this.alarmTopic));
-      }
-    });
-  }
-
-  private createApiGatewayAlarms(httpApiId: string, config: EnvironmentConfig): void {
-    const dims = { ApiId: httpApiId };
-
-    const api4xxAlarm = new cloudwatch.Alarm(this, 'HttpApi4XXErrorAlarm', {
-      alarmName: `telehealth-${httpApiId}-4XXErrors`,
-      metric: new cloudwatch.Metric({ namespace: 'AWS/ApiGatewayV2', metricName: '4XXError', dimensionsMap: dims, period: cdk.Duration.minutes(5), statistic: 'Sum' }),
-      threshold: 50,
-      evaluationPeriods: 2,
-      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-    });
-
-    const api5xxAlarm = new cloudwatch.Alarm(this, 'HttpApi5XXErrorAlarm', {
-      alarmName: `telehealth-${httpApiId}-5XXErrors`,
-      metric: new cloudwatch.Metric({ namespace: 'AWS/ApiGatewayV2', metricName: '5XXError', dimensionsMap: dims, period: cdk.Duration.minutes(5), statistic: 'Sum' }),
-      threshold: config.monitoring.errorThreshold,
-      evaluationPeriods: 2,
-      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-    });
-
-    const apiLatencyAlarm = new cloudwatch.Alarm(this, 'HttpApiLatencyAlarm', {
-      alarmName: `telehealth-${httpApiId}-HighLatency`,
-      metric: new cloudwatch.Metric({ namespace: 'AWS/ApiGatewayV2', metricName: 'IntegrationLatency', dimensionsMap: dims, period: cdk.Duration.minutes(5), statistic: 'Average' }),
-      threshold: config.monitoring.latencyThreshold,
-      evaluationPeriods: 3,
-      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-    });
-
-    if (this.alarmTopic) {
-      const alarmAction = new actions.SnsAction(this.alarmTopic);
-      api4xxAlarm.addAlarmAction(alarmAction);
-      api5xxAlarm.addAlarmAction(alarmAction);
-      apiLatencyAlarm.addAlarmAction(alarmAction);
-    }
-  }
+  // ── Dashboard ────────────────────────────────────────────────────────────────
 
   private createDashboard(
     descriptors: LambdaDescriptor[],
@@ -281,21 +181,18 @@ export class MonitoringStack extends cdk.Stack {
       left: searchDescs.map(d => this.lambdaMetric(d.functionName, 'Invocations', 'Sum').with({ label: d.name })),
     });
 
-    // Community Lambda invocations widget
     const communityInvocationsWidget = new cloudwatch.GraphWidget({
       title: 'Community Lambda Invocations',
       width: 12,
       left: communityDescs.map(d => this.lambdaMetric(d.functionName, 'Invocations', 'Sum').with({ label: d.name })),
     });
 
-    // Community Lambda errors widget
     const communityErrorsWidget = new cloudwatch.GraphWidget({
       title: 'Community Lambda Errors',
       width: 12,
       left: communityDescs.map(d => this.lambdaMetric(d.functionName, 'Errors', 'Sum').with({ label: d.name })),
     });
 
-    // DLQ depth widget
     const dlqDepthWidget = new cloudwatch.GraphWidget({
       title: 'Dead-Letter Queue Depths',
       width: 12,
@@ -306,7 +203,6 @@ export class MonitoringStack extends cdk.Stack {
       ],
     });
 
-    // Push notification delivery metrics widget
     const pushNotificationWidget = new cloudwatch.GraphWidget({
       title: 'Push Notification Delivery',
       width: 12,
@@ -317,7 +213,6 @@ export class MonitoringStack extends cdk.Stack {
       ],
     });
 
-    // Device token registration metrics widget
     const deviceTokenWidget = new cloudwatch.GraphWidget({
       title: 'Device Token Registrations',
       width: 12,
