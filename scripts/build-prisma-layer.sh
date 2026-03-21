@@ -58,10 +58,11 @@ if command -v docker &>/dev/null && docker info &>/dev/null; then
     -v "$PROJECT_ROOT/prisma:/prisma:ro" \
     -v "$LAYER_DIR/nodejs:/layer-output" \
     -e PRISMA_VERSION="$PRISMA_VERSION" \
-    node:18-slim \
+    public.ecr.aws/sam/build-nodejs18.x \
     bash -c "
       set -e
-      apt-get update -qq && apt-get install -y -qq openssl libssl-dev 2>/dev/null
+      # AL2 uses yum not apt-get
+      yum install -y openssl-devel 2>/dev/null || true
       mkdir -p /build && cp /prisma/schema.prisma /build/schema.prisma
       cd /build
       npm init -y > /dev/null
@@ -71,7 +72,11 @@ if command -v docker &>/dev/null && docker info &>/dev/null; then
       mkdir -p /layer-output/node_modules
       cp -r node_modules/.prisma /layer-output/node_modules/
       cp -r node_modules/@prisma /layer-output/node_modules/
-      echo 'Build complete'
+      
+      # Verify the AL2 binary exists (for debugging)
+      echo 'Generated Prisma client. Binary contents:'
+      ls -l /layer-output/node_modules/.prisma/client/
+      echo 'Build complete v2'
     "
 
   print_success "Docker build complete"
