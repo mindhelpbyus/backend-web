@@ -101,13 +101,7 @@ export class MonitoringStack extends cdk.Stack {
     ];
 
     // ── Dashboard ──────────────────────────────────────────────────────────────
-    // TEMPORARILY COMMENTED OUT: To prove if Dashboard is what triggers EarlyValidation
-    // this.createDashboard(lambdaDescriptors, communityLambdaDescs, environment, community);
-
-    // Dummy resource to ensure the stack is not empty and deploys successfully
-    new sns.Topic(this, 'DummyTopicForEmptyStack', {
-      topicName: `telehealth-${environment}-dummy-topic`,
-    });
+    this.createDashboard(lambdaDescriptors, communityLambdaDescs, environment, community);
   }
 
   // ── Metric helpers ───────────────────────────────────────────────────────────
@@ -194,6 +188,8 @@ export class MonitoringStack extends cdk.Stack {
       ],
     });
 
+    /*
+    // Custom namespaces (PushNotifications) likely crash AWS::EarlyValidation::ResourceExistenceCheck
     const pushNotificationWidget = new cloudwatch.GraphWidget({
       title: 'Push Notification Delivery',
       width: 12,
@@ -213,13 +209,16 @@ export class MonitoringStack extends cdk.Stack {
         new cloudwatch.Metric({ namespace: 'PushNotifications', metricName: 'TokenRegistrations', statistic: 'Sum', label: 'Registered (TokenManager)' }),
       ],
     });
+    */
+
 
     dashboard.addWidgets(
       coreLambdaWidget, coreLambdaErrorsWidget,
       searchLambdaWidget,
       communityInvocationsWidget, communityErrorsWidget,
-      dlqDepthWidget, pushNotificationWidget,
-      deviceTokenWidget,
+      dlqDepthWidget
+      // pushNotificationWidget,
+      // deviceTokenWidget,
     );
 
     new cdk.CfnOutput(this, 'DashboardUrl', {
