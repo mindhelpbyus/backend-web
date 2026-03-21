@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "TherapistProfile" ADD COLUMN "introFee" DOUBLE PRECISION,
+ADD COLUMN "regularFee" DOUBLE PRECISION;
