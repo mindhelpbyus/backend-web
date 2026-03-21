@@ -101,9 +101,13 @@ export class MonitoringStack extends cdk.Stack {
     ];
 
     // ── Dashboard ──────────────────────────────────────────────────────────────
-    // cloudwatch.Metric / GraphWidget / Dashboard ARE NOT audited by EarlyValidation.
-    // They are safe to use with any string dimension values.
-    this.createDashboard(lambdaDescriptors, communityLambdaDescs, environment, community);
+    // TEMPORARILY COMMENTED OUT: To prove if Dashboard is what triggers EarlyValidation
+    // this.createDashboard(lambdaDescriptors, communityLambdaDescs, environment, community);
+
+    // Dummy resource to ensure the stack is not empty and deploys successfully
+    new sns.Topic(this, 'DummyTopicForEmptyStack', {
+      topicName: `telehealth-${environment}-dummy-topic`,
+    });
   }
 
   // ── Metric helpers ───────────────────────────────────────────────────────────
