@@ -199,6 +199,12 @@ jobs:
           delete_stack_with_retry() {
             local STACK="$1"
             echo "::warning::Deleting stuck stack $STACK"
+            # Cancel any stuck changeset first (REVIEW_IN_PROGRESS is caused by a
+            # FAILED changeset that was never cleaned up)
+            aws cloudformation delete-change-set \
+              --stack-name "$STACK" \
+              --change-set-name cdk-deploy-change-set 2>/dev/null || true
+            sleep 5
             aws cloudformation delete-stack --stack-name "$STACK" || true
             for attempt in 1 2 3; do
               echo "  Waiting for $STACK deletion (attempt $attempt/3)..."
@@ -206,7 +212,6 @@ jobs:
                 echo "  $STACK deleted."
                 return 0
               fi
-              # wait failed — check if DELETE_FAILED (VPC Lambda ENIs detach slowly)
               local STATE
               STATE=$(aws cloudformation describe-stacks --stack-name "$STACK" \
                 --query 'Stacks[0].StackStatus' --output text 2>/dev/null || echo "GONE")
@@ -234,7 +239,7 @@ jobs:
               --query 'Stacks[0].StackStatus' \
               --output text 2>/dev/null || echo "DOES_NOT_EXIST")
             if [[ "$STATUS" == "ROLLBACK_COMPLETE" || "$STATUS" == "ROLLBACK_FAILED" || \
-                  "$STATUS" == "CREATE_FAILED" || \
+                  "$STATUS" == "CREATE_FAILED" || "$STATUS" == "REVIEW_IN_PROGRESS" || \
                   "$STATUS" == "UPDATE_ROLLBACK_FAILED" || "$STATUS" == "DELETE_FAILED" ]]; then
               delete_stack_with_retry "$STACK"
               echo "Sleeping 30s for S3/ENI async cleanup to settle"
@@ -376,7 +381,7 @@ jobs:
               --query 'Stacks[0].StackStatus' \
               --output text 2>/dev/null || echo "DOES_NOT_EXIST")
             if [[ "$STATUS" == "ROLLBACK_COMPLETE" || "$STATUS" == "ROLLBACK_FAILED" || \
-                  "$STATUS" == "CREATE_FAILED" || \
+                  "$STATUS" == "CREATE_FAILED" || "$STATUS" == "REVIEW_IN_PROGRESS" || \
                   "$STATUS" == "UPDATE_ROLLBACK_FAILED" || "$STATUS" == "DELETE_FAILED" ]]; then
               delete_stack_with_retry "$STACK"
               echo "Sleeping 30s for S3/ENI async cleanup to settle"
@@ -513,7 +518,7 @@ jobs:
               --query 'Stacks[0].StackStatus' \
               --output text 2>/dev/null || echo "DOES_NOT_EXIST")
             if [[ "$STATUS" == "ROLLBACK_COMPLETE" || "$STATUS" == "ROLLBACK_FAILED" || \
-                  "$STATUS" == "CREATE_FAILED" || \
+                  "$STATUS" == "CREATE_FAILED" || "$STATUS" == "REVIEW_IN_PROGRESS" || \
                   "$STATUS" == "UPDATE_ROLLBACK_FAILED" || "$STATUS" == "DELETE_FAILED" ]]; then
               delete_stack_with_retry "$STACK"
               echo "Sleeping 30s for S3/ENI async cleanup to settle"
