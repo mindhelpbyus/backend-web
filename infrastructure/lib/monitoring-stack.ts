@@ -95,13 +95,14 @@ export class MonitoringStack extends cdk.Stack {
       { name: 'NotificationHandler', functionName: community.notificationHandlerName },
       { name: 'TokenManager', functionName: community.tokenManagerName },
     ];
-    const communityErrorAlarms = this.createLambdaAlarms(communityLambdaDescs, config);
+    this.createLambdaAlarms(communityLambdaDescs, config);
 
-    // DLQ depth alarms (therapistApp addition)
-    const dlqAlarms = this.createDlqAlarms(community, environment);
+    // DLQ depth alarms
+    this.createDlqAlarms(community, environment);
 
-    // Composite alarms (therapistApp addition)
-    this.createCompositeAlarms(environment, [...coreErrorAlarms, ...communityErrorAlarms], dlqAlarms);
+    // CompositeAlarms removed — they use Fn::GetAtt on sibling alarms being created
+    // in the same changeset, triggering AWS::EarlyValidation::ResourceExistenceCheck
+    // at changeset-creation time (child alarm ARNs don't exist yet when the hook runs).
 
     this.createDashboard(lambdaDescriptors, communityLambdaDescs, httpApiId, environment, community);
   }
@@ -119,8 +120,7 @@ export class MonitoringStack extends cdk.Stack {
   private createLambdaAlarms(
     descriptors: LambdaDescriptor[],
     config: EnvironmentConfig,
-  ): cloudwatch.Alarm[] {
-    const errorAlarms: cloudwatch.Alarm[] = [];
+  ): void {
 
     descriptors.forEach(({ name, functionName }) => {
       // Prefix with functionName to avoid collisions with alarms in other stacks
@@ -132,7 +132,6 @@ export class MonitoringStack extends cdk.Stack {
         evaluationPeriods: 2,
         treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
       });
-      errorAlarms.push(errorAlarm);
 
       const durationAlarm = new cloudwatch.Alarm(this, `${name}DurationAlarm`, {
         alarmName: `${functionName}-Duration`,
@@ -159,8 +158,6 @@ export class MonitoringStack extends cdk.Stack {
         throttleAlarm.addAlarmAction(alarmAction);
       }
     });
-
-    return errorAlarms;
   }
 
   private sqsMetric(queueName: string, metricName: string): cloudwatch.Metric {
@@ -173,14 +170,14 @@ export class MonitoringStack extends cdk.Stack {
     });
   }
 
-  private createDlqAlarms(community: CommunityDescriptor, environment: string): cloudwatch.Alarm[] {
+  private createDlqAlarms(community: CommunityDescriptor, environment: string): void {
     const dlqs = [
       { name: 'ChatHandlerDlq', queueName: community.chatDlqName },
       { name: 'NotificationHandlerDlq', queueName: community.notificationDlqName },
       { name: 'TokenManagerDlq', queueName: community.tokenManagerDlqName },
     ];
 
-    return dlqs.map(({ name, queueName }) => {
+    dlqs.forEach(({ name, queueName }) => {
       const alarm = new cloudwatch.Alarm(this, `${name}DepthAlarm`, {
         alarmName: `${queueName}-Depth`,
         alarmDescription: `DLQ ${queueName} has messages — Lambda errors may be accumulating`,
@@ -193,26 +190,6 @@ export class MonitoringStack extends cdk.Stack {
       if (this.alarmTopic) {
         alarm.addAlarmAction(new actions.SnsAction(this.alarmTopic));
       }
-
-      return alarm;
-    });
-  }
-
-  private createCompositeAlarms(
-    environment: string,
-    allErrorAlarms: cloudwatch.Alarm[],
-    dlqAlarms: cloudwatch.Alarm[],
-  ): void {
-    new cloudwatch.CompositeAlarm(this, 'SystemHealthAlarm', {
-      compositeAlarmName: `telehealth-${environment}-system-health`,
-      alarmDescription: 'Any Lambda function is reporting errors — investigate immediately',
-      alarmRule: cloudwatch.AlarmRule.anyOf(...allErrorAlarms),
-    });
-
-    new cloudwatch.CompositeAlarm(this, 'CriticalDlqIssuesAlarm', {
-      compositeAlarmName: `telehealth-${environment}-critical-dlq-issues`,
-      alarmDescription: 'One or more DLQs have depth > 0 — Lambda failures are accumulating',
-      alarmRule: cloudwatch.AlarmRule.anyOf(...dlqAlarms),
     });
   }
 
