@@ -24,12 +24,9 @@ export interface ApiStackProps extends cdk.StackProps {
   prismaLayerStack: PrismaLayerStack;
   /** AuthStack provides the Cognito User Pool for JWT authorizer */
   authStack: AuthStack;
-  /**
-   * Hosted zone created by BootstrapStack — passed directly to avoid
-   * HostedZone.fromLookup() which requires AWS API calls at synth time
-   * and breaks local synth / CI without credentials.
-   */
-  hostedZone?: route53.IHostedZone;
+  // Note: hostedZone is resolved internally from config.domain.hostedZoneId via
+  // HostedZone.fromHostedZoneAttributes() — no cross-stack prop needed, which
+  // prevents Fn::ImportValue CFN export locks during concurrent stack updates.
 }
 
 /**
@@ -66,7 +63,7 @@ export class ApiStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props);
 
-    const { environment, config, databaseStack, prismaLayerStack, authStack, hostedZone } = props;
+    const { environment, config, databaseStack, prismaLayerStack, authStack } = props;
 
     // -------------------------------------------------------
     // JWT Secret — CDK-managed so it exists on first deployment
@@ -385,24 +382,22 @@ export class ApiStack extends cdk.Stack {
     });
 
     // -------------------------------------------------------
+    // -------------------------------------------------------
     // Custom Domain (optional — only when config.domain is set)
     //
     // When enabled, the API is reachable at a stable URL such as:
-    //   https://api.mindhelpbyus.com   (prod)
-    //   https://api-dev.mindhelpbyus.com  (dev)
+    //   https://api-dev.bedrockhealthsolutions.com  (dev)
+    //   https://api-staging.bedrockhealthsolutions.com  (staging)
+    //   https://api.bedrockhealthsolutions.com  (prod)
     //
-    // This URL never changes across account migrations — making it
-    // -------------------------------------------------------
-    // Custom domain name — gives a stable URL api-dev.bedrockhealthsolutions.com
-    // the permanent URL to hardcode in the Flutter apps instead of
-    // the raw execute-api URL which changes with every new deployment.
+    // This URL never changes across account migrations — use it in Flutter apps
+    // instead of the raw execute-api URL which changes with every new deployment.
     //
     // Configure in environment.ts:
-    //   domain: { hostedZoneDomain: 'bedrockhealthsolutions.com', hostedZoneId: 'Z039175523J8ZGGOYVZ11', apiSubdomain: 'api-dev' }
+    //   domain: { hostedZoneDomain: 'bedrockhealthsolutions.com', hostedZoneId: 'Z...', apiSubdomain: 'api-dev' }
     // -------------------------------------------------------
-    // Resolve hosted zone: prefer passed-in prop, fall back to importing by ID from config
+    // Resolve hosted zone from config — no cross-stack prop to avoid Fn::ImportValue locks
     const resolvedHostedZone: route53.IHostedZone | undefined =
-      hostedZone ??
       (config.domain?.hostedZoneId && config.domain?.hostedZoneDomain
         ? route53.HostedZone.fromHostedZoneAttributes(this, 'ImportedHostedZone', {
             hostedZoneId: config.domain.hostedZoneId,

@@ -163,8 +163,13 @@ async function publishMessageNotification(
 exports.handler = async (event) => {
   console.log('Received event:', JSON.stringify(event, null, 2));
   
-  // AppSync Events API onPublish: we must return { events: [...] } to forward to subscribers
-  // Returning { statusCode, body } causes a 502 DependencyFailedException
+  // AppSync Events API onPublish contract:
+  //   Input:  { events: [{ payload: { type, conversationId, payload } }] }
+  //   Output: { events: [...] }  ← MUST return this shape to forward to subscribers
+  //
+  // Returning { statusCode, body } (HTTP-style) causes a 502 DependencyFailedException.
+  // Always return { events } on both success and error paths — even on failure, returning
+  // the original events ensures AppSync still delivers them to subscribers.
   const originalEvents = event.events || [];
   
   try {

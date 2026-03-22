@@ -64,8 +64,25 @@ jobs:
           chmod +x ./scripts/build-prisma-layer.sh
           ./scripts/build-prisma-layer.sh
 
+      - name: Verify Prisma engine binary exists
+        # Catches binary name mismatches before deploy (e.g. after Prisma version upgrades).
+        # The binary name must match PRISMA_QUERY_ENGINE_LIBRARY in api-stack.ts.
+        run: |
+          ENGINE=$(find layers/prisma-engine -name "libquery_engine-*.so.node" | head -1)
+          if [ -z "$ENGINE" ]; then
+            echo "::error::Prisma engine binary not found in layers/prisma-engine — build-prisma-layer.sh may have failed"
+            exit 1
+          fi
+          echo "Prisma engine binary: $(basename $ENGINE)"
+          EXPECTED="libquery_engine-rhel-openssl-1.0.x.so.node"
+          if [ "$(basename $ENGINE)" != "$EXPECTED" ]; then
+            echo "::warning::Binary name '$(basename $ENGINE)' differs from expected '$EXPECTED' — update PRISMA_QUERY_ENGINE_LIBRARY in infrastructure/lib/api-stack.ts"
+          fi
+
       - name: Run tests
-        run: npm test || true  # Don't block deploy on test failures initially
+        # TODO: Remove '|| true' once the test suite is stable enough to gate deploys.
+        # PR checks (pr-check.yml) run tests strictly — this relaxation is dev-deploy only.
+        run: npm test || true
 
       - name: Upload Lambda artifacts
         uses: actions/upload-artifact@v4

@@ -352,6 +352,7 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     },
     domain: {
       hostedZoneDomain: 'bedrockhealthsolutions.com',
+      hostedZoneId: 'Z039175523J8ZGGOYVZ11',
       apiSubdomain: 'api-staging',
     },
   },
@@ -419,6 +420,7 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     },
     domain: {
       hostedZoneDomain: 'bedrockhealthsolutions.com',
+      hostedZoneId: 'Z039175523J8ZGGOYVZ11',
       apiSubdomain: 'api',
     },
     github: {
@@ -451,6 +453,15 @@ export function validateConfig(environment: string, config: EnvironmentConfig): 
 
   if (config.cognito.callbackUrls.length === 0) {
     errors.push('cognito.callbackUrls must have at least one entry');
+  }
+
+  // Domain config: if a domain is declared with an apiSubdomain, a hostedZoneId is required
+  // so the ApiStack can resolve the hosted zone without a cross-stack Fn::ImportValue export.
+  if (config.domain?.apiSubdomain && !config.domain?.hostedZoneId) {
+    errors.push(
+      `domain.hostedZoneId is required when domain.apiSubdomain ('${config.domain.apiSubdomain}') is set. ` +
+      `Find the zone ID in the Route53 console for '${config.domain.hostedZoneDomain}' and add it to environment.ts.`
+    );
   }
 
   if (errors.length > 0) {

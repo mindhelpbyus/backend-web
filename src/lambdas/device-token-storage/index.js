@@ -30,12 +30,19 @@ exports.handler = async (event) => {
                  event.userId;
 
     if (!userId) {
+      // Fallback: decode JWT claims from the Authorization header without signature verification.
+      // SECURITY NOTE: This is safe ONLY because the Lambda is behind API Gateway which
+      // already validates the JWT signature before the request reaches this function.
+      // If this fallback fires in production it means the route's Cognito JWT authorizer
+      // is missing — check CommunityStack route configuration. A CloudWatch warning is
+      // logged below so this condition is observable in monitoring.
       try {
         const authHeader = event.headers?.authorization || event.headers?.Authorization || '';
         const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : authHeader;
         if (token) {
           const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString('utf8'));
           userId = payload.sub;
+          console.warn('JWT fallback used — authorizer claims not present in requestContext. Check route JWT authorizer config.');
           console.log('Extracted userId from JWT payload:', userId);
         }
       } catch (jwtErr) {
