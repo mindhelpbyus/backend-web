@@ -284,7 +284,9 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           type: body.type || 'video',
           status: body.status || 'initiated',
           consultingReason: body.consultingReason || null,
-          notes: body.notes || null
+          notes: body.notes || null,
+          sessionCategory: body.sessionCategory || 'regular',
+          aiConsentGiven: body.aiConsentGiven === true,
         },
         include: {
           client: {
@@ -751,6 +753,9 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       if (body.type) updateData.type = body.type;
       if (body.consultingReason !== undefined) updateData.consultingReason = body.consultingReason;
       if (body.notes !== undefined) updateData.notes = body.notes;
+      if (body.actualDuration !== undefined) updateData.actualDuration = parseInt(body.actualDuration, 10);
+      if (body.sessionCategory !== undefined) updateData.sessionCategory = body.sessionCategory;
+      if (body.aiConsentGiven !== undefined) updateData.aiConsentGiven = body.aiConsentGiven === true;
 
       const appointment = await prisma.appointment.update({
         where: { id: appointmentId },

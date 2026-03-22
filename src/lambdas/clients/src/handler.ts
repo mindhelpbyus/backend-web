@@ -168,7 +168,19 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           firstName: true,
           lastName: true,
           role: true,
-          cognitoId: true
+          cognitoId: true,
+          gender: true,
+          dateOfBirth: true,
+          profilePhoto: true,
+          // phone intentionally excluded — never sent to therapist
+          clientProfile: {
+            select: {
+              emergencyContact: true,
+              preferredSessionLength: true,
+              preferredTherapyType: true,
+              favoriteTherapistId: true
+            }
+          }
         }
       });
 
@@ -186,47 +198,13 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         };
       }
 
-      return {
-        statusCode: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*'
+      // Check if therapist has a confirmed/completed booking with this client
+      const confirmedBooking = await prisma.appointment.findFirst({
+        where: {
+          clientId,
+          status: { in: ['confirmed', 'completed'] }
         },
-        body: JSON.stringify({
-          success: true,
-          data: user
-        })
-      };
-    }
-
-    if (clientMatch && method === 'PUT') {
-      const clientId = parseInt(clientMatch[1], 10);
-      const body = event.body ? JSON.parse(event.body) : {};
-
-      console.log('Updating client profile:', clientId);
-
-      const updateData: Record<string, unknown> = {};
-      if (body.firstName !== undefined) updateData.firstName = body.firstName;
-      if (body.lastName !== undefined) updateData.lastName = body.lastName;
-      if (body.email !== undefined) updateData.email = body.email;
-      if (body.gender !== undefined) updateData.gender = body.gender;
-      if (body.dateOfBirth !== undefined) updateData.dateOfBirth = body.dateOfBirth ? new Date(body.dateOfBirth) : null;
-      if (body.profilePhoto !== undefined) updateData.profilePhoto = body.profilePhoto;
-
-      const updated = await prisma.user.update({
-        where: { id: clientId },
-        data: updateData,
-        select: {
-          id: true,
-          email: true,
-          firstName: true,
-          lastName: true,
-          role: true,
-          cognitoId: true,
-          gender: true,
-          dateOfBirth: true,
-          profilePhoto: true
-        }
+        select: { id: true }
       });
 
       return {
@@ -237,7 +215,99 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         },
         body: JSON.stringify({
           success: true,
+          data: {
+            ...user,
+            hasConfirmedBooking: !!confirmedBooking
+          }
+        })
+      };
+    }
+
+    if (clientMatch && method === 'PUT') {
+      const clientId = parseInt(clientMatch[1], 10);
+      const body = event.body ? JSON.parse(event.body) : {};
+
+      console.log('Updating client profile:', clientId);
+
+      // --- User table fields ---
+      const userUpdate: Record<string, unknown> = {};
+      if (body.firstName !== undefined) userUpdate.firstName = body.firstName;
+      if (body.lastName !== undefined) userUpdate.lastName = body.lastName;
+      if (body.email !== undefined) userUpdate.email = body.email;
+      if (body.gender !== undefined) userUpdate.gender = body.gender;
+      if (body.dateOfBirth !== undefined) userUpdate.dateOfBirth = body.dateOfBirth ? new Date(body.dateOfBirth) : null;
+      if (body.profilePhoto !== undefined) userUpdate.profilePhoto = body.profilePhoto;
+      if (body.phone !== undefined) userUpdate.phone = body.phone;
+
+      const updated = await prisma.user.update({
+        where: { id: clientId },
+        data: userUpdate,
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          role: true,
+          cognitoId: true,
+          gender: true,
+          dateOfBirth: true,
+          profilePhoto: true
+          // phone intentionally excluded — never returned
+        }
+      });
+
+      // --- ClientProfile fields ---
+      const profileUpdate: Record<string, unknown> = {};
+      if (body.emergencyContact !== undefined) profileUpdate.emergencyContact = body.emergencyContact;
+      if (body.preferredLanguages !== undefined) profileUpdate.preferredLanguages = body.preferredLanguages;
+      if (body.preferredSessionLength !== undefined) profileUpdate.preferredSessionLength = body.preferredSessionLength;
+      if (body.preferredTherapyType !== undefined) profileUpdate.preferredTherapyType = body.preferredTherapyType;
+
+      // Only touch ClientProfile if there are fields to update
+      if (Object.keys(profileUpdate).length > 0) {
+        await prisma.clientProfile.upsert({
+          where: { userId: clientId },
+          update: profileUpdate,
+          create: { userId: clientId, ...profileUpdate }
+        });
+      }
+
+      return {
+        statusCode: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*'
+        },
+        body: JSON.stringify({
+          success: true,
           data: updated
+        })
+      };
+    }
+
+    // PUT /clients/{clientId}/favorite - Set or clear favorite therapist
+    const favoriteMatch = path.match(/^\/clients\/(\d+)\/favorite$/);
+    if (favoriteMatch && method === 'PUT') {
+      const clientId = parseInt(favoriteMatch[1], 10);
+      const body = event.body ? JSON.parse(event.body) : {};
+
+      console.log('Setting favorite therapist for client:', clientId, 'therapistId:', body.therapistId);
+
+      const profile = await prisma.clientProfile.upsert({
+        where: { userId: clientId },
+        update: { favoriteTherapistId: body.therapistId ?? null },
+        create: { userId: clientId, favoriteTherapistId: body.therapistId ?? null }
+      });
+
+      return {
+        statusCode: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*'
+        },
+        body: JSON.stringify({
+          success: true,
+          data: { favoriteTherapistId: profile.favoriteTherapistId }
         })
       };
     }
@@ -391,7 +461,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       body: JSON.stringify({
         success: false,
         error: 'Route not found',
-        message: 'Supported routes: GET /clients/by-cognito-id/{cognitoId}, POST /clients, GET /clients/{clientId}, GET /clients/{clientId}/therapist, GET /therapist/{therapistId}/clients',
+        message: 'Supported routes: GET /clients/by-cognito-id/{cognitoId}, POST /clients, GET /clients/{clientId}, PUT /clients/{clientId}, PUT /clients/{clientId}/favorite, GET /clients/{clientId}/therapist, GET /therapist/{therapistId}/clients',
         path: path,
         method: method
       })

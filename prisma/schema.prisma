@@ -50,6 +50,7 @@ model User {
   role           String // 'therapist', 'client', 'admin'
   gender         String? // 'male', 'female', 'non-binary', 'prefer_not_to_say', etc.
   dateOfBirth    DateTime? // Date of birth
+  phone                 String?   // Phone number (platform use only, never exposed to therapist)
   profilePhoto          String?   // Profile photo URL - common for both therapist and client
   profilePhotoThumbnail String?   // Thumbnail URL for profile photo
   isActive              Boolean   @default(true)
@@ -129,6 +130,7 @@ model ClientProfile {
   insuranceGroupNumber   String?
   preferredSessionLength Int? // in minutes
   preferredTherapyType   String? // e.g., 'individual', 'couples', 'family'
+  favoriteTherapistId    Int?    // Client's favorite therapist
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 
@@ -138,6 +140,7 @@ model ClientProfile {
 
   @@index([assignedTherapistId])
   @@index([safetyRiskLevel])
+  @@index([favoriteTherapistId])
 }
 
 // Appointment model
@@ -157,6 +160,9 @@ model Appointment {
   totalFees            Float? // Total fees (sessionFees + gst + serviceCharge)
   paymentTransactionId String? // Razorpay payment transaction ID (set after successful payment)
   refundTransactionId  String? // Razorpay refund transaction ID (set after successful refund in cancellation)
+  sessionCategory      String    @default("regular") // 'intro' or 'regular'
+  aiConsentGiven       Boolean   @default(false)     // Client consented to AI session notes
+  actualDuration       Int?                          // Actual session duration in minutes
   notes                String?
   videoRoomUrl         String?
   videoRoomId          String?

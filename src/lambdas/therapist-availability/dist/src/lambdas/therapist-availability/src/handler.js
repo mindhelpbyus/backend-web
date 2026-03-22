@@ -128,6 +128,98 @@ const handlerImpl = async (event) => {
                 return (0, error_handling_1.withCorsHeaders)(response);
             }
         }
+        // GET /therapists/availability/{therapistId}/slots — available time slots for a date
+        const slotsMatch = path.match(/^\/therapists\/availability\/([^\/]+)\/slots$/);
+        if (slotsMatch && method === 'GET') {
+            const therapistId = decodeURIComponent(slotsMatch[1]);
+            const therapistContext = { ...logContext, therapistId };
+            const monitor = new logging_1.EnhancedPerformanceMonitor(logger, 'get_available_slots', therapistContext);
+            try {
+                // Parse query params: date (YYYY-MM-DD), optional slotDuration
+                const queryParams = event.queryStringParameters || {};
+                const dateStr = queryParams.date;
+                if (!dateStr) {
+                    monitor.end(false);
+                    const response = errorHandler.handleValidationError(['date query parameter is required (YYYY-MM-DD)'], event.requestContext.requestId, therapistContext);
+                    return (0, error_handling_1.withCorsHeaders)(response);
+                }
+                const requestedDate = new Date(dateStr + 'T00:00:00');
+                const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+                const dayOfWeek = dayNames[requestedDate.getDay()];
+                // Get therapist profile with weekly schedule
+                const therapist = await prisma.user.findUnique({
+                    where: { id: parseInt(therapistId) },
+                    include: { therapistProfile: true }
+                });
+                if (!therapist || !therapist.therapistProfile) {
+                    monitor.end(false);
+                    const response = errorHandler.handleNotFoundError('Therapist', therapistId, event.requestContext.requestId, therapistContext);
+                    return (0, error_handling_1.withCorsHeaders)(response);
+                }
+                const weeklySchedule = therapist.therapistProfile.weeklySchedule || {};
+                const daySchedule = weeklySchedule[dayOfWeek];
+                // If therapist doesn't work this day, return empty
+                if (!daySchedule || !daySchedule.isWorking) {
+                    monitor.end(true, { slotsCount: 0 });
+                    const response = errorHandler.formatSuccessResponse({ slots: [], date: dateStr, dayOfWeek }, event.requestContext.requestId);
+                    return (0, error_handling_1.withCorsHeaders)(response);
+                }
+                // Generate raw time slots from work hours
+                const slotDuration = parseInt(queryParams.slotDuration || '60', 10);
+                const breakDuration = parseInt(queryParams.breakDuration || '0', 10);
+                const time_slot_generator_1 = require("./time-slot-generator");
+                const rawSlots = time_slot_generator_1.TimeSlotGenerator.generateTimeSlots(
+                    daySchedule.startTime || '09:00',
+                    daySchedule.endTime || '17:00',
+                    { slotDurationMinutes: slotDuration, breakDurationMinutes: breakDuration }
+                );
+                // Get existing appointments for this therapist on this date to exclude booked slots
+                const dayStart = new Date(dateStr + 'T00:00:00.000Z');
+                const dayEnd = new Date(dateStr + 'T23:59:59.999Z');
+                const existingAppointments = await prisma.appointment.findMany({
+                    where: {
+                        therapistId: parseInt(therapistId),
+                        startTime: { gte: dayStart, lte: dayEnd },
+                        status: { in: ['scheduled', 'confirmed', 'initiated'] }
+                    },
+                    select: { startTime: true, endTime: true }
+                });
+                // Build set of booked time ranges (in HH:MM format)
+                const bookedRanges = existingAppointments.map(a => ({
+                    start: `${String(a.startTime.getUTCHours()).padStart(2, '0')}:${String(a.startTime.getUTCMinutes()).padStart(2, '0')}`,
+                    end: `${String(a.endTime.getUTCHours()).padStart(2, '0')}:${String(a.endTime.getUTCMinutes()).padStart(2, '0')}`
+                }));
+                // Filter out booked slots
+                const availableSlots = rawSlots.filter(slot => {
+                    return !bookedRanges.some(booked =>
+                        slot.startTime < booked.end && slot.endTime > booked.start
+                    );
+                }).map(slot => ({
+                    startTime: slot.startTime,
+                    endTime: slot.endTime,
+                    isAvailable: true
+                }));
+                logger.logBusinessEvent('available_slots_generated', true, {
+                    therapistId, date: dateStr, dayOfWeek,
+                    totalSlots: rawSlots.length,
+                    bookedSlots: existingAppointments.length,
+                    availableSlots: availableSlots.length
+                }, therapistContext);
+                monitor.end(true, { slotsCount: availableSlots.length });
+                const response = errorHandler.formatSuccessResponse({
+                    slots: availableSlots,
+                    date: dateStr,
+                    dayOfWeek,
+                    totalSlots: rawSlots.length,
+                    bookedCount: existingAppointments.length
+                }, event.requestContext.requestId);
+                return (0, error_handling_1.withCorsHeaders)(response);
+            } catch (error) {
+                monitor.endWithError(error);
+                const response = errorHandler.handleDatabaseError('query', event.requestContext.requestId, error, therapistContext);
+                return (0, error_handling_1.withCorsHeaders)(response);
+            }
+        }
         // Handle /therapists/availability/{therapistId} routes
         const availabilityForTherapistMatch = path.match(/^\/therapists\/availability\/([^\/]+)$/);
         if (availabilityForTherapistMatch) {
