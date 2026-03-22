@@ -1,8 +1,8 @@
 import * as cdk from 'aws-cdk-lib';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
-import * as cr from 'aws-cdk-lib/custom-resources';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import * as ssm from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
 import * as path from 'path';
 import { EnvironmentConfig } from '../config/environment';
@@ -82,12 +82,22 @@ export class PrismaLayerStack extends cdk.Stack {
     });
 
     // -------------------------------------------------------
-    // Stack Output
+    // Stack Output & SSM Parameter
     // -------------------------------------------------------
+    // We store the Layer ARN in an SSM parameter rather than relying solely
+    // on a CDK export. This prevents CloudFormation 'Export cannot be updated'
+    // lock errors when a new engine layer version is published but the API stack
+    // still holds the old export.
+    new ssm.StringParameter(this, 'PrismaLayerArnParam', {
+      parameterName: `/telehealth/${environment}/prisma-layer-arn`,
+      stringValue: this.prismaLayer.layerVersionArn,
+      description: `Prisma Layer ARN for ${environment}`,
+    });
+
     new cdk.CfnOutput(this, 'PrismaLayerArn', {
       value: this.prismaLayer.layerVersionArn,
       exportName: `${environment}-prisma-layer-arn`,
-      description: 'Prisma query engine layer ARN (account-local — do not hardcode)',
+      description: 'Prisma query engine layer ARN',
     });
   }
 }

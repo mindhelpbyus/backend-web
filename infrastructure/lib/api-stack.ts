@@ -9,6 +9,7 @@ import * as triggers from 'aws-cdk-lib/triggers';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as route53targets from 'aws-cdk-lib/aws-route53-targets';
+import * as ssm from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
 import * as authorizers from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { DatabaseStack } from './database-stack';
@@ -167,10 +168,10 @@ export class ApiStack extends cdk.Stack {
 
     // -------------------------------------------------------
     // Prisma engine Lambda Layer
-    // Sourced from PrismaLayerStack (CDK-managed asset) — NOT a hardcoded ARN.
-    // This ensures the layer exists in every AWS account automatically.
+    // Read from SSM Parameter to avoid CloudFormation 'Export cannot be updated' locks.
     // -------------------------------------------------------
-    const prismaLayer = prismaLayerStack.prismaLayer;
+    const layerArn = ssm.StringParameter.valueForStringParameter(this, `/telehealth/${environment}/prisma-layer-arn`);
+    const prismaLayer = lambda.LayerVersion.fromLayerVersionArn(this, 'ImportedPrismaLayer', layerArn);
 
     // -------------------------------------------------------
     // Common Lambda environment variables
