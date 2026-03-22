@@ -84,10 +84,6 @@ export class PrismaLayerStack extends cdk.Stack {
     // -------------------------------------------------------
     // Stack Output
     // -------------------------------------------------------
-    new cdk.CfnOutput(this, 'PrismaLayerArn', {
-      value: this.prismaLayer.layerVersionArn,
-      exportName: `${environment}-prisma-layer-arn`,
-      description: 'Prisma query engine layer ARN (account-local — do not hardcode)',
-    });
+    this.exportValue(this.prismaLayer.layerVersionArn);
   }
 }
