@@ -126,7 +126,8 @@ const monitoringStack = new MonitoringStack(app, `${stackPrefix}-monitoring`, {
 
 // Tier 2 depends on Tier 1
 apiStack.addDependency(databaseStack);
-apiStack.addDependency(prismaLayerStack);
+// TEMPORARY: Removed to break CFN Export lock
+// apiStack.addDependency(prismaLayerStack);
 apiStack.addDependency(authStack);
 authStack.addDependency(prismaLayerStack); // auth Lambda shares runtime
 
