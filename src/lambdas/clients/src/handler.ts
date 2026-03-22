@@ -155,6 +155,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
     }
 
     // GET /clients/{clientId} - Get client by ID
+    // PUT /clients/{clientId} - Update client profile
     const clientMatch = path.match(/^\/clients\/(\d+)$/);
     if (clientMatch && method === 'GET') {
       const clientId = parseInt(clientMatch[1], 10);
@@ -194,6 +195,49 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         body: JSON.stringify({
           success: true,
           data: user
+        })
+      };
+    }
+
+    if (clientMatch && method === 'PUT') {
+      const clientId = parseInt(clientMatch[1], 10);
+      const body = event.body ? JSON.parse(event.body) : {};
+
+      console.log('Updating client profile:', clientId);
+
+      const updateData: Record<string, unknown> = {};
+      if (body.firstName !== undefined) updateData.firstName = body.firstName;
+      if (body.lastName !== undefined) updateData.lastName = body.lastName;
+      if (body.email !== undefined) updateData.email = body.email;
+      if (body.gender !== undefined) updateData.gender = body.gender;
+      if (body.dateOfBirth !== undefined) updateData.dateOfBirth = body.dateOfBirth ? new Date(body.dateOfBirth) : null;
+      if (body.profilePhoto !== undefined) updateData.profilePhoto = body.profilePhoto;
+
+      const updated = await prisma.user.update({
+        where: { id: clientId },
+        data: updateData,
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          role: true,
+          cognitoId: true,
+          gender: true,
+          dateOfBirth: true,
+          profilePhoto: true
+        }
+      });
+
+      return {
+        statusCode: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*'
+        },
+        body: JSON.stringify({
+          success: true,
+          data: updated
         })
       };
     }

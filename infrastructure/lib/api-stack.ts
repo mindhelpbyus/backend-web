@@ -392,19 +392,31 @@ export class ApiStack extends cdk.Stack {
     //   https://api-dev.mindhelpbyus.com  (dev)
     //
     // This URL never changes across account migrations — making it
+    // -------------------------------------------------------
+    // Custom domain name — gives a stable URL api-dev.bedrockhealthsolutions.com
     // the permanent URL to hardcode in the Flutter apps instead of
     // the raw execute-api URL which changes with every new deployment.
     //
     // Configure in environment.ts:
-    //   domain: { hostedZoneDomain: 'mindhelpbyus.com', apiSubdomain: 'api' }
+    //   domain: { hostedZoneDomain: 'bedrockhealthsolutions.com', hostedZoneId: 'Z039175523J8ZGGOYVZ11', apiSubdomain: 'api-dev' }
     // -------------------------------------------------------
-    if (config.domain?.hostedZoneDomain && config.domain?.apiSubdomain && hostedZone) {
+    // Resolve hosted zone: prefer passed-in prop, fall back to importing by ID from config
+    const resolvedHostedZone: route53.IHostedZone | undefined =
+      hostedZone ??
+      (config.domain?.hostedZoneId && config.domain?.hostedZoneDomain
+        ? route53.HostedZone.fromHostedZoneAttributes(this, 'ImportedHostedZone', {
+            hostedZoneId: config.domain.hostedZoneId,
+            zoneName: config.domain.hostedZoneDomain,
+          })
+        : undefined);
+
+    if (config.domain?.hostedZoneDomain && config.domain?.apiSubdomain && resolvedHostedZone) {
       const apiDomain = `${config.domain.apiSubdomain}.${config.domain.hostedZoneDomain}`;
 
       // ACM certificate — DNS-validated automatically via the Hosted Zone
       const certificate = new acm.Certificate(this, 'ApiCertificate', {
         domainName: apiDomain,
-        validation: acm.CertificateValidation.fromDns(hostedZone),
+        validation: acm.CertificateValidation.fromDns(resolvedHostedZone),
       });
 
       // Custom domain name attached to the HTTP API
@@ -420,9 +432,9 @@ export class ApiStack extends cdk.Stack {
         stage: defaultStage,
       });
 
-      // Route 53 A-record: api.mindhelpbyus.com → API Gateway regional endpoint
+      // Route 53 A-record: api-dev.bedrockhealthsolutions.com → API Gateway regional endpoint
       new route53.ARecord(this, 'ApiAliasRecord', {
-        zone: hostedZone,
+        zone: resolvedHostedZone,
         recordName: config.domain.apiSubdomain,
         target: route53.RecordTarget.fromAlias(
           new route53targets.ApiGatewayv2DomainProperties(

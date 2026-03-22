@@ -152,8 +152,8 @@ export class AuthStack extends cdk.Stack {
         : cognito.UserPoolEmail.withCognito(),
 
       // Lambda triggers
+      // postConfirmation trigger removed so Cognito does not fire the broken Lambda
       lambdaTriggers: {
-        postConfirmation: postConfirmationFn,
       },
 
       // Deletion protection

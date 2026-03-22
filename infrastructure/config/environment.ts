@@ -90,7 +90,8 @@ export interface EnvironmentConfig {
   // Domain / DNS configuration (NEW — optional, enables Route53 + ACM automation)
   domain?: {
     hostedZoneDomain: string;       // e.g. 'bedrockhealthsolutions.com'
-    apiSubdomain?: string;          // e.g. 'api' → api.bedrockhealthsolutions.com
+    hostedZoneId?: string;          // e.g. 'Z039175523J8ZGGOYVZ11' — avoids cross-stack export
+    apiSubdomain?: string;          // e.g. 'api-dev' → api-dev.bedrockhealthsolutions.com
 
     /**
      * Legacy CNAME records — keeps existing app endpoints working during and after migration.
@@ -293,6 +294,7 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     },
     domain: {
       hostedZoneDomain: 'bedrockhealthsolutions.com',
+      hostedZoneId: 'Z039175523J8ZGGOYVZ11',
       apiSubdomain: 'api-dev',
     },
   },

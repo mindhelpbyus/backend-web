@@ -23,9 +23,25 @@ exports.handler = async (event) => {
   
   try {
     // Extract userId from Cognito identity
-    const userId = event.requestContext?.authorizer?.claims?.sub || 
-                   event.identity?.claims?.sub ||
-                   event.userId;
+    // Fallback: manually decode JWT from Authorization header if no API Gateway authorizer is set
+    let userId = event.requestContext?.authorizer?.claims?.sub || 
+                 event.requestContext?.authorizer?.jwt?.claims?.sub ||
+                 event.identity?.claims?.sub ||
+                 event.userId;
+
+    if (!userId) {
+      try {
+        const authHeader = event.headers?.authorization || event.headers?.Authorization || '';
+        const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : authHeader;
+        if (token) {
+          const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString('utf8'));
+          userId = payload.sub;
+          console.log('Extracted userId from JWT payload:', userId);
+        }
+      } catch (jwtErr) {
+        console.warn('Failed to decode JWT from Authorization header:', jwtErr.message);
+      }
+    }
     
     if (!userId) {
       console.error('User identity not found');

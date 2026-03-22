@@ -163,10 +163,12 @@ async function publishMessageNotification(
 exports.handler = async (event) => {
   console.log('Received event:', JSON.stringify(event, null, 2));
   
+  // AppSync Events API onPublish: we must return { events: [...] } to forward to subscribers
+  // Returning { statusCode, body } causes a 502 DependencyFailedException
+  const originalEvents = event.events || [];
+  
   try {
-    // AppSync Event API sends events in this format:
-    // { events: [{ payload: { type, conversationId, payload } }] }
-    const events = event.events || [];
+    const events = originalEvents;
     
     for (const eventWrapper of events) {
       // Extract the actual event payload
@@ -264,15 +266,12 @@ exports.handler = async (event) => {
       }
     }
     
-    return {
-      statusCode: 200,
-      body: JSON.stringify({ message: 'Events processed successfully' }),
-    };
+    // Return events array to allow AppSync to forward them to subscribers
+    return { events: originalEvents };
+    
   } catch (error) {
     console.error('❌ Error processing events:', error);
-    return {
-      statusCode: 500,
-      body: JSON.stringify({ error: error.message }),
-    };
+    // Even on error, return the events so AppSync doesn't 502
+    return { events: originalEvents };
   }
 };
