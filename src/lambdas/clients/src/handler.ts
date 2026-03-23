@@ -172,7 +172,8 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           gender: true,
           dateOfBirth: true,
           profilePhoto: true,
-          // phone intentionally excluded — never sent to therapist
+          phone: true,
+          createdAt: true,
           clientProfile: {
             select: {
               emergencyContact: true,
@@ -241,21 +242,9 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       if (body.profilePhoto !== undefined) userUpdate.profilePhoto = body.profilePhoto;
       if (body.phone !== undefined) userUpdate.phone = body.phone;
 
-      const updated = await prisma.user.update({
+      await prisma.user.update({
         where: { id: clientId },
         data: userUpdate,
-        select: {
-          id: true,
-          email: true,
-          firstName: true,
-          lastName: true,
-          role: true,
-          cognitoId: true,
-          gender: true,
-          dateOfBirth: true,
-          profilePhoto: true
-          // phone intentionally excluded — never returned
-        }
       });
 
       // --- ClientProfile fields ---
@@ -274,6 +263,34 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           create: { userId: clientId, ...profileUpdate }
         });
       }
+
+      // Re-fetch the full user with clientProfile so the response matches GET
+      const updated = await prisma.user.findUnique({
+        where: { id: clientId },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          role: true,
+          cognitoId: true,
+          gender: true,
+          dateOfBirth: true,
+          profilePhoto: true,
+          phone: true,
+          createdAt: true,
+          clientProfile: {
+            select: {
+              emergencyContact: true,
+              preferredSessionLength: true,
+              preferredTherapyType: true,
+              favoriteTherapistId: true,
+              location: true,
+              preferredLanguages: true
+            }
+          }
+        }
+      });
 
       return {
         statusCode: 200,
