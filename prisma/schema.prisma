@@ -131,6 +131,8 @@ model ClientProfile {
   preferredSessionLength Int? // in minutes
   preferredTherapyType   String? // e.g., 'individual', 'couples', 'family'
   favoriteTherapistId    Int?    // Client's favorite therapist
+  location               String?  // City, state (e.g., "Chennai, Tamil Nadu")
+  preferredLanguages     String[] @default([]) // Languages the client speaks
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 

@@ -178,7 +178,9 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
               emergencyContact: true,
               preferredSessionLength: true,
               preferredTherapyType: true,
-              favoriteTherapistId: true
+              favoriteTherapistId: true,
+              location: true,
+              preferredLanguages: true
             }
           }
         }
@@ -262,6 +264,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       if (body.preferredLanguages !== undefined) profileUpdate.preferredLanguages = body.preferredLanguages;
       if (body.preferredSessionLength !== undefined) profileUpdate.preferredSessionLength = body.preferredSessionLength;
       if (body.preferredTherapyType !== undefined) profileUpdate.preferredTherapyType = body.preferredTherapyType;
+      if (body.location !== undefined) profileUpdate.location = body.location;
 
       // Only touch ClientProfile if there are fields to update
       if (Object.keys(profileUpdate).length > 0) {
