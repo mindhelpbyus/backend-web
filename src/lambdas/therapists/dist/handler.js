@@ -12013,6 +12013,15 @@ class TherapistService {
             return therapist;
         }
         catch (error) {
+            // P2002 = unique constraint — email already exists. Return existing record.
+            if (error && typeof error === 'object' && error.code === 'P2002') {
+                logger.warn('Therapist already exists, returning existing record', { email: data.email });
+                const existing = await this.prisma.user.findUnique({
+                    where: { email: data.email },
+                    include: { therapistProfile: true },
+                });
+                if (existing) return existing;
+            }
             logger.error('Error creating therapist', {
                 email: data.email,
                 error: error instanceof Error ? error.message : String(error),

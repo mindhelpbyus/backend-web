@@ -7,6 +7,7 @@
  */
 
 import { PrismaClient } from '@prisma/client';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { createLogger } from '../shared/logger';
 
 const logger = createLogger('TherapistService');
@@ -116,6 +117,25 @@ export class TherapistService {
 
       return therapist;
     } catch (error) {
+      // P2002 = unique constraint violation — email already exists.
+      // Return the existing record so the caller gets a valid therapist ID
+      // instead of propagating a 500.
+      if (
+        error instanceof PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        logger.warn('Therapist already exists, returning existing record', {
+          email: data.email,
+        });
+
+        const existing = await this.prisma.user.findUnique({
+          where: { email: data.email },
+          include: { therapistProfile: true },
+        });
+
+        if (existing) return existing;
+      }
+
       logger.error('Error creating therapist', {
         email: data.email,
         error: error instanceof Error ? error.message : String(error),

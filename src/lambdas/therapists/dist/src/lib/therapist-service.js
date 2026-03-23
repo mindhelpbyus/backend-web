@@ -63,15 +63,28 @@ class TherapistService {
                 email: therapist.email,
             });
             return therapist;
-        }
-        catch (error) {
-            logger.error('Error creating therapist', {
-                email: data.email,
-                error: error instanceof Error ? error.message : String(error),
-            });
-            throw error;
-        }
     }
+    catch (error) {
+      // P2002 = unique constraint violation — email already exists.
+      // Return the existing record so the caller gets a valid therapist ID
+      // instead of propagating a 500.
+      if (error && typeof error === 'object' && error.code === 'P2002') {
+        logger.warn('Therapist already exists, returning existing record', {
+          email: data.email,
+        });
+        const existing = await this.prisma.user.findUnique({
+          where: { email: data.email },
+          include: { therapistProfile: true },
+        });
+        if (existing) return existing;
+      }
+      logger.error('Error creating therapist', {
+        email: data.email,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
+  }
     /**
      * Get therapist by ID
      *
