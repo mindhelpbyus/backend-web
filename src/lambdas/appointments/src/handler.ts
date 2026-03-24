@@ -274,6 +274,27 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         therapistInternalId = therapistUser.id;
       }
 
+      // Check for overlapping appointments (prevent double-booking)
+      const conflict = await prisma.appointment.findFirst({
+        where: {
+          therapistId: therapistInternalId,
+          status: { in: ['scheduled', 'confirmed', 'initiated'] },
+          startTime: { lt: new Date(body.endTime) },
+          endTime: { gt: new Date(body.startTime) },
+        }
+      });
+      if (conflict) {
+        return {
+          statusCode: 409,
+          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+          body: JSON.stringify({
+            success: false,
+            error: 'Time slot conflict',
+            message: 'This time slot overlaps with an existing appointment'
+          })
+        };
+      }
+
       // Create the appointment
       const appointment = await prisma.appointment.create({
         data: {
