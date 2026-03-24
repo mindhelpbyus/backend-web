@@ -176,10 +176,11 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           createdAt: true,
           clientProfile: {
             select: {
-              emergencyContact: true,
+              emergencyContactName: true,
+              emergencyContactPhone: true,
               preferredSessionLength: true,
               preferredTherapyType: true,
-              favoriteTherapistId: true,
+              favoriteTherapistIds: true,
               location: true,
               preferredLanguages: true
             }
@@ -249,7 +250,8 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
 
       // --- ClientProfile fields ---
       const profileUpdate: Record<string, unknown> = {};
-      if (body.emergencyContact !== undefined) profileUpdate.emergencyContact = body.emergencyContact;
+      if (body.emergencyContactName !== undefined) profileUpdate.emergencyContactName = body.emergencyContactName;
+      if (body.emergencyContactPhone !== undefined) profileUpdate.emergencyContactPhone = body.emergencyContactPhone;
       if (body.preferredLanguages !== undefined) profileUpdate.preferredLanguages = body.preferredLanguages;
       if (body.preferredSessionLength !== undefined) profileUpdate.preferredSessionLength = body.preferredSessionLength;
       if (body.preferredTherapyType !== undefined) profileUpdate.preferredTherapyType = body.preferredTherapyType;
@@ -281,10 +283,11 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           createdAt: true,
           clientProfile: {
             select: {
-              emergencyContact: true,
+              emergencyContactName: true,
+              emergencyContactPhone: true,
               preferredSessionLength: true,
               preferredTherapyType: true,
-              favoriteTherapistId: true,
+              favoriteTherapistIds: true,
               location: true,
               preferredLanguages: true
             }
@@ -305,7 +308,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       };
     }
 
-    // PUT /clients/{clientId}/favorite - Set or clear favorite therapist
+    // PUT /clients/{clientId}/favorite - Add to or clear favorite therapists list
     const favoriteMatch = path.match(/^\/clients\/(\d+)\/favorite$/);
     if (favoriteMatch && method === 'PUT') {
       const clientId = parseInt(favoriteMatch[1], 10);
@@ -313,22 +316,38 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
 
       console.log('Setting favorite therapist for client:', clientId, 'therapistId:', body.therapistId);
 
+      if (body.therapistId === null || body.therapistId === undefined) {
+        // Clear all favourites
+        await prisma.clientProfile.upsert({
+          where: { userId: clientId },
+          update: { favoriteTherapistIds: [] },
+          create: { userId: clientId, favoriteTherapistIds: [] },
+        });
+        return {
+          statusCode: 200,
+          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+          body: JSON.stringify({ success: true, data: { favoriteTherapistIds: [] } })
+        };
+      }
+
+      const therapistId = parseInt(body.therapistId, 10);
+      const existing = await prisma.clientProfile.findUnique({
+        where: { userId: clientId },
+        select: { favoriteTherapistIds: true },
+      });
+      const current = existing?.favoriteTherapistIds ?? [];
+      const updated = current.includes(therapistId) ? current : [...current, therapistId];
+
       const profile = await prisma.clientProfile.upsert({
         where: { userId: clientId },
-        update: { favoriteTherapistId: body.therapistId ?? null },
-        create: { userId: clientId, favoriteTherapistId: body.therapistId ?? null }
+        update: { favoriteTherapistIds: updated },
+        create: { userId: clientId, favoriteTherapistIds: [therapistId] },
       });
 
       return {
         statusCode: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*'
-        },
-        body: JSON.stringify({
-          success: true,
-          data: { favoriteTherapistId: profile.favoriteTherapistId }
-        })
+        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+        body: JSON.stringify({ success: true, data: { favoriteTherapistIds: profile.favoriteTherapistIds } })
       };
     }
 

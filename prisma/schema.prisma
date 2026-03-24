@@ -126,13 +126,14 @@ model ClientProfile {
   treatmentPlan          Json? // JSON object for treatment plan
   safetyRiskLevel        String? // 'low', 'medium', 'high'
   safetyRiskAssessment   Json? // JSON object for safety assessment
-  emergencyContact       Json? // JSON object with name, phone, relationship
+  emergencyContactName   String? // Emergency contact name (replaces emergencyContact Json?)
+  emergencyContactPhone  String? // Emergency contact phone (replaces emergencyContact Json?)
   insuranceProvider      String?
   insurancePolicyNumber  String?
   insuranceGroupNumber   String?
   preferredSessionLength Int? // in minutes
   preferredTherapyType   String? // e.g., 'individual', 'couples', 'family'
-  favoriteTherapistId    Int?    // Client's favorite therapist
+  favoriteTherapistIds   Int[]    @default([])  // Client's favourite therapists
   location               String?  // City, state (e.g., "Chennai, Tamil Nadu")
   preferredLanguages     String[] @default([]) // Languages the client speaks
   createdAt              DateTime @default(now())
@@ -144,7 +145,6 @@ model ClientProfile {
 
   @@index([assignedTherapistId])
   @@index([safetyRiskLevel])
-  @@index([favoriteTherapistId])
 }
 
 // Appointment model
