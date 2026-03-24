@@ -199,19 +199,32 @@ const handlerImpl = async (event) => {
                 // Look up user by cognitoId first, then fall back to email
                 let user = null;
                 if (cognitoSub) {
-                    user = await prisma.user.findUnique({ where: { cognitoId: cognitoSub } });
+                    user = await prisma.user.findUnique({
+                        where: { cognitoId: cognitoSub },
+                        include: { therapistProfile: true }
+                    });
                 }
                 if (!user && email) {
-                    user = await prisma.user.findUnique({ where: { email } });
+                    user = await prisma.user.findUnique({
+                        where: { email },
+                        include: { therapistProfile: true }
+                    });
                     // Backfill cognitoId if missing
                     if (user && cognitoSub && !user.cognitoId) {
-                        user = await prisma.user.update({ where: { id: user.id }, data: { cognitoId: cognitoSub } });
+                        user = await prisma.user.update({
+                            where: { id: user.id },
+                            data: { cognitoId: cognitoSub },
+                            include: { therapistProfile: true }
+                        });
                     }
                 }
                 if (!user) {
                     return jsonResponse(404, JSON.stringify({ error: 'Therapist not found' }));
                 }
-                return jsonResponse(200, JSON.stringify({ id: user.id, email: user.email, role: user.role, cognitoId: user.cognitoId }));
+                // Return full profile data converted to snake_case, wrapped in standard success envelope
+                const meResponse = toSnakeCase(user);
+                const successResponse = errorHandler.formatSuccessResponse(meResponse, requestId);
+                return jsonResponse(successResponse.statusCode, successResponse.body);
             }
             catch (err) {
                 logger.error('Error in /therapists/me', { error: err instanceof Error ? err.message : String(err) });
