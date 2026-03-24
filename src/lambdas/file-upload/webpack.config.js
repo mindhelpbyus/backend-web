@@ -11,6 +11,7 @@ module.exports = {
         test: /\.ts$/,
         use: {
           loader: 'ts-loader',
+          transpileOnly: true,
           options: {
             configFile: path.resolve(__dirname, 'tsconfig.json'),
             onlyCompileBundledFiles: true,
