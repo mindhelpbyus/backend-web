@@ -67,6 +67,12 @@ build_lambda() {
   local name="$1"
   local dir="$LAMBDAS_DIR/$name"
 
+  # If no source directory exists, the Lambda is pre-built — skip rebuild
+  if [ ! -d "$dir/src" ]; then
+    print_success "$name (pre-built, no source)"
+    return 0
+  fi
+
   if [ -f "$dir/package.json" ]; then
     # Install dependencies if node_modules is missing or package.json is newer
     if [ ! -d "$dir/node_modules" ] || [ "$dir/package.json" -nt "$dir/node_modules/.package-lock.json" ]; then
