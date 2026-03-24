@@ -106,6 +106,8 @@ model TherapistProfile {
   acceptingNewClients   Boolean   @default(true)
   weeklySchedule        Json? // JSON object for weekly availability
   timezone              String    @default("UTC")
+  isVerified            Boolean   @default(false) // Set by admin after credential check
+  verifiedAt            DateTime? // Timestamp of verification
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
