@@ -1,102 +1,72 @@
 const path = require('path');
 
-module.exports = {
-  preset: 'ts-jest',
+const rootDir = path.resolve(__dirname, '../..');
+
+// Resolve ts-jest explicitly from root to avoid subdirectory resolution issues
+const tsJest = require.resolve('ts-jest', { paths: [rootDir] });
+
+const tsTransform = { ['^.+\\.tsx?$']: tsJest };
+
+const ignorePatterns = [
+  `${rootDir}/infrastructure/cdk.out`,
+  `${rootDir}/cdk/cdk.out`,
+  `${rootDir}/cdk/cdk.out.local`,
+  `${rootDir}/src/lambdas/.*/node_modules`,
+  `${rootDir}/src/lambdas/.*/dist`,
+];
+
+const commonProjectConfig = {
   testEnvironment: 'node',
-  rootDir: path.resolve(__dirname, '../..'),
-  roots: ['<rootDir>/tests'],
-  testMatch: [
-    '<rootDir>/tests/**/*.test.ts'
-  ],
+  rootDir,
+  transform: tsTransform,
+  setupFilesAfterEnv: [`${rootDir}/tests/config/setup.ts`],
+  moduleNameMapper: {
+    '^@/(.*)$': `${rootDir}/src/$1`,
+    '^@tests/(.*)$': `${rootDir}/tests/$1`,
+    '^@prisma/client$': `${rootDir}/node_modules/@prisma/client`,
+  },
+  modulePathIgnorePatterns: ignorePatterns,
+  testPathIgnorePatterns: [...ignorePatterns, '/node_modules/'],
+};
+
+module.exports = {
+  // testTimeout is a root-level jest config key
+  testTimeout: 30000,
+  testEnvironment: 'node',
+  rootDir,
+  roots: [`${rootDir}/tests`],
+  testMatch: [`${rootDir}/tests/**/*.test.ts`],
   collectCoverageFrom: [
     'src/**/*.ts',
     '!src/**/*.d.ts',
     '!src/**/node_modules/**',
-    '!src/**/dist/**'
+    '!src/**/dist/**',
   ],
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'lcov', 'html'],
-  setupFilesAfterEnv: ['<rootDir>/tests/config/setup.ts'],
-  testTimeout: 30000,
-  transform: {
-    '^.+\\.tsx?$': 'ts-jest'
-  },
+  setupFilesAfterEnv: [`${rootDir}/tests/config/setup.ts`],
+  transform: tsTransform,
   moduleNameMapper: {
-    '^@/(.*)$': '<rootDir>/src/$1',
-    '^@tests/(.*)$': '<rootDir>/tests/$1'
+    '^@/(.*)$': `${rootDir}/src/$1`,
+    '^@tests/(.*)$': `${rootDir}/tests/$1`,
+    '^@prisma/client$': `${rootDir}/node_modules/@prisma/client`,
   },
-  modulePathIgnorePatterns: [
-    '<rootDir>/cdk/cdk.out',
-    '<rootDir>/cdk/cdk.out.local',
-    '<rootDir>/src/lambdas/.*/node_modules',
-    '<rootDir>/src/lambdas/.*/dist'
-  ],
+  modulePathIgnorePatterns: ignorePatterns,
   projects: [
     {
       displayName: 'unit',
-      preset: 'ts-jest',
-      testEnvironment: 'node',
-      rootDir: path.resolve(__dirname, '../..'),
-      testMatch: ['<rootDir>/tests/unit/**/*.test.ts'],
-      setupFilesAfterEnv: ['<rootDir>/tests/config/setup.ts'],
-      testTimeout: 10000,
-      transform: {
-        '^.+\\.tsx?$': 'ts-jest'
-      },
-      moduleNameMapper: {
-        '^@/(.*)$': '<rootDir>/src/$1',
-        '^@tests/(.*)$': '<rootDir>/tests/$1'
-      },
-      modulePathIgnorePatterns: [
-        '<rootDir>/cdk/cdk.out',
-        '<rootDir>/cdk/cdk.out.local',
-        '<rootDir>/src/lambdas/.*/node_modules',
-        '<rootDir>/src/lambdas/.*/dist'
-      ]
+      ...commonProjectConfig,
+      testMatch: [`${rootDir}/tests/unit/**/*.test.ts`],
     },
     {
       displayName: 'integration',
-      preset: 'ts-jest',
-      testEnvironment: 'node',
-      rootDir: path.resolve(__dirname, '../..'),
-      testMatch: ['<rootDir>/tests/integration/**/*.test.ts'],
-      setupFilesAfterEnv: ['<rootDir>/tests/config/setup.ts'],
-      testTimeout: 30000,
-      transform: {
-        '^.+\\.tsx?$': 'ts-jest'
-      },
-      moduleNameMapper: {
-        '^@/(.*)$': '<rootDir>/src/$1',
-        '^@tests/(.*)$': '<rootDir>/tests/$1'
-      },
-      modulePathIgnorePatterns: [
-        '<rootDir>/cdk/cdk.out',
-        '<rootDir>/cdk/cdk.out.local',
-        '<rootDir>/src/lambdas/.*/node_modules',
-        '<rootDir>/src/lambdas/.*/dist'
-      ]
+      ...commonProjectConfig,
+      testMatch: [`${rootDir}/tests/integration/**/*.test.ts`],
     },
     {
       displayName: 'e2e',
-      preset: 'ts-jest',
-      testEnvironment: 'node',
-      rootDir: path.resolve(__dirname, '../..'),
-      testMatch: ['<rootDir>/tests/e2e/**/*.test.ts'],
-      setupFilesAfterEnv: ['<rootDir>/tests/config/setup.ts'],
-      testTimeout: 60000,
-      transform: {
-        '^.+\\.tsx?$': 'ts-jest'
-      },
-      moduleNameMapper: {
-        '^@/(.*)$': '<rootDir>/src/$1',
-        '^@tests/(.*)$': '<rootDir>/tests/$1'
-      },
-      modulePathIgnorePatterns: [
-        '<rootDir>/cdk/cdk.out',
-        '<rootDir>/cdk/cdk.out.local',
-        '<rootDir>/src/lambdas/.*/node_modules',
-        '<rootDir>/src/lambdas/.*/dist'
-      ]
-    }
-  ]
+      ...commonProjectConfig,
+      testMatch: [`${rootDir}/tests/e2e/**/*.test.ts`],
+    },
+  ],
 };

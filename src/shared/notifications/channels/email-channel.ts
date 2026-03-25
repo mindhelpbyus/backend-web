@@ -39,8 +39,6 @@ export class EmailChannel implements INotificationChannel {
         _options?: NotificationChannelOptions
     ): Promise<SendResult> {
         console.log(`📧 [EmailChannel] send() called for recipient: ${recipient}`);
-        console.log(`📧 [EmailChannel] SES Region: ${this.client.config.region}`);
-        
         if (!this.validateRecipient(recipient)) {
             console.error(`📧 [EmailChannel] Invalid email address: ${recipient}`);
             return {
