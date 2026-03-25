@@ -30,7 +30,7 @@ module.exports = {
         new CopyWebpackPlugin({
             patterns: [
                 {
-                    from: 'node_modules/.prisma/client',
+                    from: path.resolve(__dirname, '../../../layers/prisma-engine/nodejs/node_modules/.prisma/client'),
                     to: 'node_modules/.prisma/client',
                     filter: (resourcePath) => {
                         // Only copy Linux binaries for Lambda
@@ -41,7 +41,7 @@ module.exports = {
                     },
                 },
                 {
-                    from: 'node_modules/@prisma/client',
+                    from: path.resolve(__dirname, '../../../layers/prisma-engine/nodejs/node_modules/@prisma/client'),
                     to: 'node_modules/@prisma/client',
                 },
             ],
