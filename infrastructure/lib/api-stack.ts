@@ -200,8 +200,6 @@ export class ApiStack extends cdk.Stack {
       DB_SECRET_ARN: databaseStack.dbCredentials.secretArn,
       // Security
       JWT_SECRET_ARN: jwtSecret.secretArn,
-      // Prisma engine — layer mounts at /opt, so the engine lives under /opt/nodejs
-      PRISMA_QUERY_ENGINE_LIBRARY: PRISMA_LAYER_ENGINE_PATH,
       NODE_TLS_REJECT_UNAUTHORIZED: '0',
     };
 
