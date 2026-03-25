@@ -42,6 +42,7 @@ export interface UpdateTherapistInput {
   lastName?: string;
   title?: string;
   gender?: string;
+  phone?: string;
   languagesSpoken?: string[];
   rating?: number;
   yearsOfExperience?: number;
@@ -54,6 +55,9 @@ export interface UpdateTherapistInput {
   therapeuticModalities?: string[];
   sessionLengthsOffered?: number[];
   acceptedInsurances?: string[];
+  sessionFees?: number;
+  introFee?: number;
+  regularFee?: number;
   bio?: string;
   acceptingNewClients?: boolean;
   weeklySchedule?: Record<string, any>;
@@ -504,7 +508,10 @@ export class TherapistService {
       if (data.lastName !== undefined) userFields.lastName = data.lastName;
       if (data.isActive !== undefined) userFields.isActive = data.isActive;
       if (data.profilePhoto !== undefined) userFields.profilePhoto = data.profilePhoto;
+      if (data.gender !== undefined) userFields.gender = data.gender;
+      if (data.phone !== undefined) userFields.phone = data.phone;
 
+      if (data.title !== undefined) profileFields.title = data.title;
       if (data.licenseNumber !== undefined)
         profileFields.licenseNumber = data.licenseNumber;
       if (data.licenseState !== undefined)
@@ -520,7 +527,11 @@ export class TherapistService {
         profileFields.sessionLengthsOffered = data.sessionLengthsOffered;
       if (data.acceptedInsurances !== undefined)
         profileFields.acceptedInsurances = data.acceptedInsurances;
+      if (data.sessionFees !== undefined) profileFields.sessionFees = data.sessionFees;
+      if (data.introFee !== undefined) profileFields.introFee = data.introFee;
+      if (data.regularFee !== undefined) profileFields.regularFee = data.regularFee;
       if (data.bio !== undefined) profileFields.bio = data.bio;
+      if (data.location !== undefined) profileFields.location = data.location;
       if (data.yearsOfExperience !== undefined)
         profileFields.yearsOfExperience = data.yearsOfExperience;
       if (data.acceptingNewClients !== undefined)

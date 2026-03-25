@@ -35,6 +35,7 @@ export interface UpdateTherapistInput {
     lastName?: string;
     title?: string;
     gender?: string;
+    phone?: string;
     languagesSpoken?: string[];
     rating?: number;
     yearsOfExperience?: number;
@@ -47,6 +48,9 @@ export interface UpdateTherapistInput {
     therapeuticModalities?: string[];
     sessionLengthsOffered?: number[];
     acceptedInsurances?: string[];
+    sessionFees?: number;
+    introFee?: number;
+    regularFee?: number;
     bio?: string;
     acceptingNewClients?: boolean;
     weeklySchedule?: Record<string, any>;

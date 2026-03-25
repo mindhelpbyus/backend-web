@@ -24,6 +24,7 @@ export interface CreateTherapistProfileInput {
 }
 
 export interface UpdateTherapistProfileInput {
+  title?: string;
   licenseNumber?: string;
   licenseState?: string;
   licenseExpiration?: Date;
@@ -33,9 +34,13 @@ export interface UpdateTherapistProfileInput {
   languagesSpoken?: string[];
   sessionLengthsOffered?: number[];
   acceptedInsurances?: string[];
+  sessionFees?: number;
+  introFee?: number;
+  regularFee?: number;
   bio?: string;
   profilePhoto?: string;
   yearsOfExperience?: number;
+  location?: string;
   acceptingNewClients?: boolean;
   timezone?: string;
   weeklySchedule?: any;

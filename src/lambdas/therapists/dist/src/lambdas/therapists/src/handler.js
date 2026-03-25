@@ -464,36 +464,104 @@ const handlerImpl = async (event) => {
                             return jsonResponse(errorResponse.statusCode, errorResponse.body);
                         }
                     }
-                    // Prepare update data
+                    // Prepare update data — map all fields from the request body
+                    // Supports both camelCase (Flutter app) and snake_case variants
                     const updateTherapistData = {};
+                    // User-level fields
                     if (updateData.name) {
                         const nameParts = updateData.name.split(' ');
                         updateTherapistData.firstName = nameParts[0] || '';
                         updateTherapistData.lastName = nameParts.slice(1).join(' ') || '';
                     }
+                    if (updateData.firstName !== undefined) {
+                        updateTherapistData.firstName = updateData.firstName;
+                    }
+                    if (updateData.lastName !== undefined) {
+                        updateTherapistData.lastName = updateData.lastName;
+                    }
                     if (updateData.isActive !== undefined) {
                         updateTherapistData.isActive = updateData.isActive;
-                    }
-                    if (updateData.title !== undefined) {
-                        updateTherapistData.bio = updateData.title;
                     }
                     if (updateData.gender !== undefined) {
                         updateTherapistData.gender = updateData.gender;
                     }
-                    if (updateData.language !== undefined) {
-                        updateTherapistData.languagesSpoken = updateData.language;
+                    // Phone — accept phoneNumber, phone, or phone_number
+                    const phone = updateData.phoneNumber ?? updateData.phone ?? updateData.phone_number;
+                    if (phone !== undefined) {
+                        updateTherapistData.phone = phone;
                     }
-                    if (updateData.rating !== undefined) {
-                        updateTherapistData.rating = updateData.rating;
+                    // Profile photo — accept profileImageUrl, profilePhoto, imagePath, or profile_photo
+                    const profilePhoto = updateData.profileImageUrl ?? updateData.profilePhoto ?? updateData.imagePath ?? updateData.profile_photo;
+                    if (profilePhoto !== undefined) {
+                        updateTherapistData.profilePhoto = profilePhoto;
                     }
-                    if (updateData.yearsExperience !== undefined) {
-                        updateTherapistData.yearsOfExperience = updateData.yearsExperience;
+                    // TherapistProfile-level fields
+                    // Title (professional title)
+                    if (updateData.title !== undefined) {
+                        updateTherapistData.title = updateData.title;
                     }
-                    if (updateData.imagePath !== undefined) {
-                        updateTherapistData.profilePhoto = updateData.imagePath;
+                    // Bio
+                    if (updateData.bio !== undefined) {
+                        updateTherapistData.bio = updateData.bio;
                     }
+                    // Location
                     if (updateData.location !== undefined) {
                         updateTherapistData.location = updateData.location;
+                    }
+                    // License number
+                    const licenseNumber = updateData.licenseNumber ?? updateData.license_number;
+                    if (licenseNumber !== undefined) {
+                        updateTherapistData.licenseNumber = licenseNumber;
+                    }
+                    // Clinical specialties — accept specialization, clinicalSpecialties, clinical_specialties
+                    const specialties = updateData.clinical_specialties ?? updateData.clinicalSpecialties ?? updateData.specialties;
+                    const specialization = updateData.specialization;
+                    if (specialties !== undefined) {
+                        updateTherapistData.clinicalSpecialties = Array.isArray(specialties) ? specialties : [specialties];
+                    } else if (specialization !== undefined && specialization !== '') {
+                        updateTherapistData.clinicalSpecialties = [specialization];
+                    }
+                    // Languages — accept languages, languagesSpoken, languages_spoken, language
+                    const langs = updateData.languages ?? updateData.languagesSpoken ?? updateData.languages_spoken ?? updateData.language;
+                    if (langs !== undefined) {
+                        if (typeof langs === 'string') {
+                            updateTherapistData.languagesSpoken = langs.split(',').map(l => l.trim()).filter(l => l.length > 0);
+                        } else if (Array.isArray(langs)) {
+                            updateTherapistData.languagesSpoken = langs;
+                        }
+                    }
+                    // Years of experience
+                    const yoe = updateData.yearsExperience ?? updateData.yearsOfExperience ?? updateData.years_of_experience;
+                    if (yoe !== undefined) {
+                        updateTherapistData.yearsOfExperience = parseInt(String(yoe));
+                    }
+                    // Session fees — accept sessionRate, sessionFees, session_fees, session_rate
+                    const sessionFees = updateData.sessionRate ?? updateData.sessionFees ?? updateData.session_fees ?? updateData.session_rate;
+                    if (sessionFees !== undefined && sessionFees !== '') {
+                        const parsed = parseFloat(String(sessionFees));
+                        if (!isNaN(parsed)) {
+                            updateTherapistData.sessionFees = parsed;
+                        }
+                    }
+                    // Intro fee
+                    const introFee = updateData.introFee ?? updateData.intro_fee;
+                    if (introFee !== undefined && introFee !== '') {
+                        const parsed = parseFloat(String(introFee));
+                        if (!isNaN(parsed)) {
+                            updateTherapistData.introFee = parsed;
+                        }
+                    }
+                    // Regular fee
+                    const regularFee = updateData.regularFee ?? updateData.regular_fee;
+                    if (regularFee !== undefined && regularFee !== '') {
+                        const parsed = parseFloat(String(regularFee));
+                        if (!isNaN(parsed)) {
+                            updateTherapistData.regularFee = parsed;
+                        }
+                    }
+                    // Rating (usually not editable, but keep for admin)
+                    if (updateData.rating !== undefined) {
+                        updateTherapistData.rating = updateData.rating;
                     }
                     if (Object.keys(updateTherapistData).length === 0) {
                         logger.logValidationError(['no fields to update'], doctorContext);
@@ -733,12 +801,78 @@ const handlerImpl = async (event) => {
                         });
                         return jsonResponse(errorResponse.statusCode, errorResponse.body);
                     }
-                    // Build update data
+                    // Build update data — accept all profile fields
                     const therapistUpdateData = {};
-                    if (body.specialties)
-                        therapistUpdateData.clinicalSpecialties = body.specialties;
+                    // User-level fields that can also be sent via /profile
+                    const userUpdateData = {};
+                    if (body.specialties || body.clinicalSpecialties || body.clinical_specialties)
+                        therapistUpdateData.clinicalSpecialties = body.specialties || body.clinicalSpecialties || body.clinical_specialties;
+                    if (body.specialization)
+                        therapistUpdateData.clinicalSpecialties = [body.specialization];
                     if (body.bio)
                         therapistUpdateData.bio = body.bio;
+                    if (body.title)
+                        therapistUpdateData.title = body.title;
+                    if (body.location)
+                        therapistUpdateData.location = body.location;
+                    if (body.licenseNumber || body.license_number)
+                        therapistUpdateData.licenseNumber = body.licenseNumber || body.license_number;
+                    if (body.yearsExperience !== undefined || body.yearsOfExperience !== undefined || body.years_of_experience !== undefined)
+                        therapistUpdateData.yearsOfExperience = parseInt(String(body.yearsExperience ?? body.yearsOfExperience ?? body.years_of_experience));
+                    // Languages
+                    const langs = body.languages ?? body.languagesSpoken ?? body.languages_spoken;
+                    if (langs !== undefined) {
+                        if (typeof langs === 'string') {
+                            therapistUpdateData.languagesSpoken = langs.split(',').map(l => l.trim()).filter(l => l.length > 0);
+                        } else if (Array.isArray(langs)) {
+                            therapistUpdateData.languagesSpoken = langs;
+                        }
+                    }
+                    // Fees
+                    const sessionFees = body.sessionRate ?? body.sessionFees ?? body.session_fees;
+                    if (sessionFees !== undefined && sessionFees !== '') {
+                        const parsed = parseFloat(String(sessionFees));
+                        if (!isNaN(parsed)) therapistUpdateData.sessionFees = parsed;
+                    }
+                    const introFee = body.introFee ?? body.intro_fee;
+                    if (introFee !== undefined && introFee !== '') {
+                        const parsed = parseFloat(String(introFee));
+                        if (!isNaN(parsed)) therapistUpdateData.introFee = parsed;
+                    }
+                    const regularFee = body.regularFee ?? body.regular_fee;
+                    if (regularFee !== undefined && regularFee !== '') {
+                        const parsed = parseFloat(String(regularFee));
+                        if (!isNaN(parsed)) therapistUpdateData.regularFee = parsed;
+                    }
+                    // Profile photo via /profile endpoint
+                    const profilePhoto = body.profileImageUrl ?? body.profilePhoto ?? body.profile_photo;
+                    if (profilePhoto !== undefined) {
+                        therapistUpdateData.profilePhoto = profilePhoto;
+                    }
+                    // Phone via /profile 
+                    const phone = body.phoneNumber ?? body.phone;
+                    if (phone !== undefined) {
+                        userUpdateData.phone = phone;
+                    }
+                    // Gender via /profile
+                    if (body.gender !== undefined) {
+                        userUpdateData.gender = body.gender;
+                    }
+                    // First/Last name via /profile
+                    if (body.firstName !== undefined) userUpdateData.firstName = body.firstName;
+                    if (body.lastName !== undefined) userUpdateData.lastName = body.lastName;
+                    if (body.name) {
+                        const nameParts = body.name.split(' ');
+                        userUpdateData.firstName = nameParts[0] || '';
+                        userUpdateData.lastName = nameParts.slice(1).join(' ') || '';
+                    }
+                    // Update user-level fields if any
+                    if (Object.keys(userUpdateData).length > 0) {
+                        await prisma.user.update({
+                            where: { id: therapistIdNum },
+                            data: userUpdateData,
+                        });
+                    }
                     const updated = await therapistProfileService.updateProfile(therapistIdNum, therapistUpdateData);
                     const updatedResponse = toSnakeCase({
                         ...updated,
