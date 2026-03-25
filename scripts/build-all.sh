@@ -69,6 +69,7 @@ build_lambda() {
 
   # If no source directory exists, the Lambda is pre-built — skip rebuild
   if [ ! -d "$dir/src" ]; then
+    touch "$dir/dist/.cdkignore"
     print_success "$name (pre-built, no source)"
     return 0
   fi
@@ -102,6 +103,9 @@ build_lambda() {
     print_error "$name: dist/handler.js not found"
     return 1
   fi
+
+  # Add .cdkignore so CDK bundles everything in dist/ instead of applying root .gitignore
+  touch "$dir/dist/.cdkignore"
 
   print_success "$name"
   return 0

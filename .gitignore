@@ -1,4 +1,3 @@
-# Dependencies
 node_modules/
 
 # Build outputs
@@ -25,6 +24,8 @@ cdk/cdk.out.deploy2/
 cdk/cdk.out.local/
 cdk/venv/
 infrastructure/cdk.out/
+infrastructure/**/*.js
+infrastructure/**/*.d.ts
 
 # Environment files
 .env
@@ -56,25 +57,11 @@ venv/
 coverage/
 *.zip
 *.pid
-node_modules
-node_modules
-node_modules
-node_modules
 
-
-# Prisma Lambda Layer — binary is built by CI; don't commit it
-layers/prisma-engine/nodejs/
-# Keep the directory README tracked so CDK can find the path
-!layers/prisma-engine/README.md
-
-infrastructure/**/*.js
-infrastructure/**/*.d.ts
-
-# CDK context cache — contains account-specific AZ lookups.
-# Must be regenerated per account; stale cache breaks VPC creation on migration.
+# CDK context cache
 cdk.context.json
 infrastructure/cdk.context.json
 
-# Bootstrap/deploy outputs (contain account-specific info)
+# Bootstrap/deploy outputs
 bootstrap-outputs.json
 cdk-outputs.json

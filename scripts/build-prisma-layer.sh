@@ -115,6 +115,10 @@ fi
 
 print_success "Found Prisma engine: $(basename "$ENGINE_PATH")"
 print_success "Layer built at: $LAYER_DIR"
+
+# Prevent CDK from applying root .gitignore rules that exclude nodejs/ directory
+touch "$LAYER_DIR/.cdkignore"
+
 echo ""
 echo "  Layer structure:"
 find "$LAYER_DIR" -type f | head -20 | sed 's|'"$LAYER_DIR"'||g' | sed 's|^|    |'
