@@ -201,7 +201,7 @@ export class ApiStack extends cdk.Stack {
       // Security
       JWT_SECRET_ARN: jwtSecret.secretArn,
       // Prisma engine — layer mounts at /opt, so the engine lives under /opt/nodejs
-      PRISMA_QUERY_ENGINE_LIBRARY: '/opt/nodejs/node_modules/.prisma/client/libquery_engine-rhel-openssl-1.0.x.so.node',
+      PRISMA_QUERY_ENGINE_LIBRARY: '/opt/nodejs/node_modules/@prisma/engines/libquery_engine-rhel-openssl-1.0.x.so.node',
       NODE_TLS_REJECT_UNAUTHORIZED: '0',
     };
 
