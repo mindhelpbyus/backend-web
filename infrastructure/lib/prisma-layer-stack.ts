@@ -3,6 +3,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as cr from 'aws-cdk-lib/custom-resources';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import * as ssm from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
 import * as path from 'path';
 import { EnvironmentConfig } from '../config/environment';
@@ -82,8 +83,15 @@ export class PrismaLayerStack extends cdk.Stack {
     });
 
     // -------------------------------------------------------
-    // Stack Output
+    // Stack Output via SSM Parameter Store
+    // Prevents CloudFormation cross-stack `Fn::ImportValue` 
+    // export locks which cause `UPDATE_ROLLBACK_COMPLETE` 
+    // errors during CI/CD when Layer versions update to a new ARN.
     // -------------------------------------------------------
-    this.exportValue(this.prismaLayer.layerVersionArn);
+    new ssm.StringParameter(this, 'PrismaLayerArnParameter', {
+      parameterName: `/telehealth/${environment}/prisma-layer-arn`,
+      stringValue: this.prismaLayer.layerVersionArn,
+      description: `Target ARN of the Prisma Query Engine Layer for ${environment}`,
+    });
   }
 }
