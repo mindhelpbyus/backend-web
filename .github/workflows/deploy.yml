@@ -40,12 +40,7 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
-      - name: Build all Lambda functions
-        run: ./scripts/build-all.sh
-
-      - name: Build Prisma engine Lambda Layer (Amazon Linux 2)
-        # Uses a prebuilt binary cache key based on Prisma version + schema hash.
-        # On cache miss, runs build-prisma-layer.sh which installs inside Docker.
+      - name: Compute Prisma layer cache key
         run: |
           PRISMA_VERSION=$(node -e "const p=require('./package.json'); console.log(p.dependencies?.prisma || p.devDependencies?.prisma || 'unknown')")
           SCHEMA_HASH=$(sha256sum prisma/schema.prisma | cut -d' ' -f1)
@@ -78,6 +73,9 @@ jobs:
           if [ "$(basename $ENGINE)" != "$EXPECTED" ]; then
             echo "::warning::Binary name '$(basename $ENGINE)' differs from expected '$EXPECTED' — update PRISMA_QUERY_ENGINE_LIBRARY in infrastructure/lib/api-stack.ts"
           fi
+
+      - name: Build all Lambda functions
+        run: ./scripts/build-all.sh
 
       - name: Run tests
         # TODO: Remove '|| true' once the test suite is stable enough to gate deploys.
