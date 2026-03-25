@@ -44,7 +44,7 @@ jobs:
         run: |
           PRISMA_VERSION=$(node -e "const p=require('./package.json'); console.log(p.dependencies?.prisma || p.devDependencies?.prisma || 'unknown')")
           SCHEMA_HASH=$(sha256sum prisma/schema.prisma | cut -d' ' -f1)
-          echo "PRISMA_CACHE_KEY=prisma-layer-${PRISMA_VERSION}-${SCHEMA_HASH}-v3" >> $GITHUB_ENV
+          echo "PRISMA_CACHE_KEY=prisma-layer-${PRISMA_VERSION}-${SCHEMA_HASH}-v4" >> $GITHUB_ENV
 
       - name: Cache Prisma engine layer
         id: prisma-cache
