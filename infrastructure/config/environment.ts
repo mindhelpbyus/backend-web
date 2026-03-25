@@ -1,3 +1,10 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Prisma engine constants — single source of truth.
+// Referenced by api-stack.ts and webpack.lambda.js.
+// ─────────────────────────────────────────────────────────────────────────────
+export const PRISMA_ENGINE_BINARY_NAME = 'libquery_engine-rhel-openssl-1.0.x.so.node';
+export const PRISMA_LAYER_ENGINE_PATH = `/opt/nodejs/node_modules/@prisma/engines/${PRISMA_ENGINE_BINARY_NAME}`;
+
 export interface EnvironmentConfig {
   region: string;
   nodeEnv: 'local' | 'development' | 'staging' | 'production';

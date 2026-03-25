@@ -1,7 +1,7 @@
 const express = require('express');
-const bodyParser = require('body-parser');
 const cors = require('cors');
 const path = require('path');
+const fs = require('fs');
 
 // Initialize Express app
 const app = express();
@@ -9,13 +9,13 @@ const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(cors());
-app.use(bodyParser.json());
-app.use(express.static(__dirname)); // Serve static files (HTML explorer)
+app.use(express.json({ limit: '10mb' }));
+app.use(express.static(__dirname));
 
 // Set environment variables for Lambda handlers
-process.env.DATABASE_URL = "postgresql://postgres:password@localhost:5432/telehealth_db";
-process.env.AWS_REGION = "us-east-1";
-process.env.TABLE_NAME_PREFIX = "local"; // Adjust based on your table naming convention
+process.env.DATABASE_URL = process.env.DATABASE_URL || "postgresql://postgres:password@localhost:5432/telehealth_db";
+process.env.AWS_REGION = process.env.AWS_REGION || "ap-south-1";
+process.env.TABLE_NAME_PREFIX = "local";
 
 // Community services environment variables (DynamoDB Local on port 8000)
 process.env.ENVIRONMENT = "local";
@@ -65,8 +65,6 @@ const createEvent = (req, customPath) => {
 // Helper to handle Lambda response
 const handleResponse = (res, result) => {
     try {
-        console.log('Lambda Result:', JSON.stringify(result, null, 2)); // Debug log
-
         // Parse body if it's stringified
         let body = result.body;
         try {
@@ -91,7 +89,7 @@ const handleResponse = (res, result) => {
     }
 };
 
-// --- Route Handlers ---
+// --- Lambda Resolution ---
 
 // Map function names to actual Lambda directories
 const lambdaFunctionMap = {
@@ -106,7 +104,12 @@ const lambdaFunctionMap = {
     'ConsultationServicesFunction': 'consultation-services',
     'JournalFunction': 'journal',
     'DailyMoodFunction': 'daily-mood',
-    // Community services (plain JS, no TypeScript build — run `npm run build` in each dir first)
+    'NotificationsFunction': 'notifications',
+    'HomeworkFunction': 'homework',
+    'IntakeFormsFunction': 'intake-forms',
+    'FileUploadFunction': 'file-upload',
+    'CognitoPostConfirmationFunction': 'cognito-post-confirmation',
+    // Community services (plain JS — no TypeScript build needed)
     'ChatHandlerFunction': 'chat-handler',
     'NotificationHandlerFunction': 'notification-handler',
     'TokenManagerFunction': 'token-manager',
@@ -119,27 +122,25 @@ const invokeLambda = async (req, res, lambdaPath, handlerName = 'handler', custo
         // Map the function name to the actual directory
         const lambdaDir = lambdaFunctionMap[lambdaPath] || lambdaPath.toLowerCase();
 
-        // Try the new location first (src/lambdas/*/dist/)
+        // Resolve handler from dist/ directory (webpack output)
         let fullPath = path.resolve(__dirname, 'src/lambdas', lambdaDir, 'dist', 'handler.js');
 
-        // Fallback: nested dist structure (when tsc includes shared modules)
-        if (!require('fs').existsSync(fullPath)) {
-            fullPath = path.resolve(__dirname, 'src/lambdas', lambdaDir, 'dist', 'lambdas', lambdaDir, 'src', 'handler.js');
+        // Fallback: plain JS Lambda with index.js at root (community services)
+        if (!fs.existsSync(fullPath)) {
+            fullPath = path.resolve(__dirname, 'src/lambdas', lambdaDir, 'index.js');
         }
 
-        // Fallback to .aws-sam/build if neither exists
-        if (!require('fs').existsSync(fullPath)) {
-            fullPath = path.resolve(__dirname, '.aws-sam/build', lambdaPath, 'handler.js');
+        if (!fs.existsSync(fullPath)) {
+            throw new Error(`Handler not found: ${fullPath}`);
         }
 
-        console.log(`Invoking Lambda: ${fullPath}`);
+        console.log(`[${req.method}] ${req.path} → ${lambdaDir}`);
 
         // Clear the require cache for this module to ensure fresh code
         if (require.cache[fullPath]) {
             delete require.cache[fullPath];
         }
 
-        // Dynamic import to support both CJS and ESM if needed (assuming CJS for now)
         const lambdaModule = require(fullPath);
         const handler = lambdaModule[handlerName];
 
@@ -158,37 +159,33 @@ const invokeLambda = async (req, res, lambdaPath, handlerName = 'handler', custo
         const result = await handler(event, context);
         handleResponse(res, result);
     } catch (error) {
-        console.error('Lambda Invocation Error:', error);
+        console.error('Lambda Invocation Error:', error.message);
         res.status(500).json({ error: error.message });
     }
 };
 
-// Define Routes matching API Gateway
+// =============================================================================
+// Route Definitions — matching CDK api-stack.ts and community-stack.ts
+// =============================================================================
 
 // Health Check
 app.get('/health', (req, res) => {
-    res.json({ status: 'healthy', mode: 'local-lambda-runner' });
+    res.json({ status: 'healthy', mode: 'local-lambda-runner', timestamp: new Date().toISOString() });
 });
 
 // --- Therapist Search & Aggregation (MUST BE BEFORE :therapistId) ---
-
-// Therapist Search
 app.get('/therapists/search', (req, res) => invokeLambda(req, res, 'TherapistSearchFunction'));
 app.get('/therapists/search/advanced', (req, res) => invokeLambda(req, res, 'TherapistAggregationFunction'));
-
-// Therapist Aggregation
 app.get('/therapists/:therapistId/complete', (req, res) => invokeLambda(req, res, 'TherapistAggregationFunction'));
 app.get('/therapists/aggregated/cache/stats', (req, res) => invokeLambda(req, res, 'TherapistAggregationFunction'));
 app.post('/therapists/aggregated/cache/cleanup', (req, res) => invokeLambda(req, res, 'TherapistAggregationFunction'));
 app.delete('/therapists/aggregated/cache/:therapistId', (req, res) => invokeLambda(req, res, 'TherapistAggregationFunction'));
 
 // --- Therapist Profile Routes ---
-
-// Therapists (Basic Info)
 app.get('/therapists', (req, res) => invokeLambda(req, res, 'TherapistsFunction'));
 app.post('/therapists', (req, res) => invokeLambda(req, res, 'TherapistsFunction'));
+app.get('/therapists/me', (req, res) => invokeLambda(req, res, 'TherapistsFunction'));
 
-// Therapist Profile (Extended)
 app.get('/therapists/:therapistId/profile', (req, res) => invokeLambda(req, res, 'TherapistProfileFunction'));
 app.post('/therapists/:therapistId/profile', (req, res) => invokeLambda(req, res, 'TherapistProfileFunction'));
 app.put('/therapists/:therapistId/profile', (req, res) => invokeLambda(req, res, 'TherapistProfileFunction'));
@@ -200,7 +197,18 @@ app.post('/therapists/:therapistId/profile/reviews', (req, res) => invokeLambda(
 app.put('/therapists/:therapistId/profile/reviews/:reviewId', (req, res) => invokeLambda(req, res, 'TherapistProfileFunction'));
 app.delete('/therapists/:therapistId/profile/reviews/:reviewId', (req, res) => invokeLambda(req, res, 'TherapistProfileFunction'));
 
-// Generic Therapist ID routes (MUST BE LAST)
+// Therapist Availability
+app.get('/therapists/:therapistId/availability', (req, res) => invokeLambda(req, res, 'TherapistAvailabilityFunction'));
+app.put('/therapists/:therapistId/availability', (req, res) => invokeLambda(req, res, 'TherapistAvailabilityFunction'));
+app.get('/therapists/:therapistId/availability/slots', (req, res) => invokeLambda(req, res, 'TherapistAvailabilityFunction'));
+
+// Therapist Services (Consultation Services)
+app.get('/therapists/:therapistId/services', (req, res) => invokeLambda(req, res, 'ConsultationServicesFunction'));
+app.post('/therapists/:therapistId/services', (req, res) => invokeLambda(req, res, 'ConsultationServicesFunction'));
+app.put('/therapists/:therapistId/services/:serviceId', (req, res) => invokeLambda(req, res, 'ConsultationServicesFunction'));
+app.delete('/therapists/:therapistId/services/:serviceId', (req, res) => invokeLambda(req, res, 'ConsultationServicesFunction'));
+
+// Generic Therapist ID routes (MUST BE LAST in therapist section)
 app.get('/therapists/:therapistId', (req, res) => invokeLambda(req, res, 'TherapistsFunction'));
 app.put('/therapists/:therapistId', (req, res) => invokeLambda(req, res, 'TherapistsFunction'));
 app.delete('/therapists/:therapistId', (req, res) => invokeLambda(req, res, 'TherapistsFunction'));
@@ -208,14 +216,9 @@ app.delete('/therapists/:therapistId', (req, res) => invokeLambda(req, res, 'The
 // --- Clients ---
 app.get('/clients', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
 app.post('/clients', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
-
-// Specific routes (must be before :clientId to avoid being swallowed)
 app.get('/clients/by-cognito-id/:cognitoId', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
-
-// New: therapist list for a client and client list for a therapist (must be before :clientId)
 app.get('/therapist/:therapistId/clients', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
 app.get('/clients/:clientId/therapist', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
-
 app.get('/clients/:clientId', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
 app.put('/clients/:clientId', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
 app.delete('/clients/:clientId', (req, res) => invokeLambda(req, res, 'ClientsFunction'));
@@ -226,15 +229,11 @@ app.post('/appointments', (req, res) => invokeLambda(req, res, 'AppointmentsFunc
 app.post('/appointments/order', (req, res) => invokeLambda(req, res, 'AppointmentsFunction'));
 app.post('/appointments/payment/confirm', (req, res) => invokeLambda(req, res, 'AppointmentsFunction'));
 
-// Therapist and Client appointment routes (MUST BE BEFORE :appointmentId)
 app.get('/appointments/therapist/:therapistId', (req, res) => {
-    // Convert path parameter to query parameter for Lambda handler
     req.query.therapistId = req.params.therapistId;
     invokeLambda(req, res, 'AppointmentsFunction', 'handler', '/appointments/therapist');
 });
-
 app.get('/appointments/client/:clientId', (req, res) => {
-    // Convert path parameter to query parameter for Lambda handler
     req.query.clientId = req.params.clientId;
     invokeLambda(req, res, 'AppointmentsFunction', 'handler', '/appointments/client');
 });
@@ -244,31 +243,21 @@ app.put('/appointments/:appointmentId', (req, res) => invokeLambda(req, res, 'Ap
 app.delete('/appointments/:appointmentId', (req, res) => invokeLambda(req, res, 'AppointmentsFunction'));
 
 // --- Clinical Notes ---
-
-// Query routes (MUST BE BEFORE :noteId routes)
 app.get('/clinical-notes/therapist', (req, res) => invokeLambda(req, res, 'ClinicalNotesFunction'));
 app.get('/clinical-notes/client', (req, res) => invokeLambda(req, res, 'ClinicalNotesFunction'));
 app.get('/clinical-notes/appointment', (req, res) => invokeLambda(req, res, 'ClinicalNotesFunction'));
 app.get('/clinical-notes/signed', (req, res) => invokeLambda(req, res, 'ClinicalNotesFunction'));
 app.get('/clinical-notes/type', (req, res) => invokeLambda(req, res, 'ClinicalNotesFunction'));
 app.get('/clinical-notes/diagnosis', (req, res) => invokeLambda(req, res, 'ClinicalNotesFunction'));
-
-// CRUD routes
 app.post('/clinical-notes', (req, res) => invokeLambda(req, res, 'ClinicalNotesFunction'));
 app.get('/clinical-notes/:noteId', (req, res) => invokeLambda(req, res, 'ClinicalNotesFunction'));
 app.put('/clinical-notes/:noteId', (req, res) => invokeLambda(req, res, 'ClinicalNotesFunction'));
 app.delete('/clinical-notes/:noteId', (req, res) => invokeLambda(req, res, 'ClinicalNotesFunction'));
-
-// Note actions
 app.post('/clinical-notes/:noteId/sign', (req, res) => invokeLambda(req, res, 'ClinicalNotesFunction'));
 app.post('/clinical-notes/:noteId/addendum', (req, res) => invokeLambda(req, res, 'ClinicalNotesFunction'));
 
 // --- Journal ---
-
-// Tag route (MUST BE BEFORE :entryId routes)
 app.get('/journal/tags', (req, res) => invokeLambda(req, res, 'JournalFunction'));
-
-// Journal Entry CRUD routes
 app.post('/journal/entries', (req, res) => invokeLambda(req, res, 'JournalFunction'));
 app.get('/journal/entries', (req, res) => invokeLambda(req, res, 'JournalFunction'));
 app.get('/journal/entries/:entryId', (req, res) => invokeLambda(req, res, 'JournalFunction'));
@@ -276,31 +265,69 @@ app.put('/journal/entries/:entryId', (req, res) => invokeLambda(req, res, 'Journ
 app.delete('/journal/entries/:entryId', (req, res) => invokeLambda(req, res, 'JournalFunction'));
 
 // --- Daily Mood ---
-
-// Daily Mood CRUD routes
 app.post('/moods', (req, res) => invokeLambda(req, res, 'DailyMoodFunction'));
 app.get('/moods', (req, res) => invokeLambda(req, res, 'DailyMoodFunction'));
 app.put('/moods/:moodId', (req, res) => invokeLambda(req, res, 'DailyMoodFunction'));
 app.delete('/moods/:moodId', (req, res) => invokeLambda(req, res, 'DailyMoodFunction'));
 
-// --- Device Token Storage (HTTP API routes) ---
-// chat-handler, notification-handler, token-manager are AppSync/SNS event-driven — no HTTP routes
+// --- Notifications ---
+app.post('/notifications/send', (req, res) => invokeLambda(req, res, 'NotificationsFunction'));
+app.post('/notifications/send-multi', (req, res) => invokeLambda(req, res, 'NotificationsFunction'));
+app.get('/notifications/templates', (req, res) => invokeLambda(req, res, 'NotificationsFunction'));
+app.post('/notifications/templates', (req, res) => invokeLambda(req, res, 'NotificationsFunction'));
+app.get('/notifications/templates/:templateId', (req, res) => invokeLambda(req, res, 'NotificationsFunction'));
+app.put('/notifications/templates/:templateId', (req, res) => invokeLambda(req, res, 'NotificationsFunction'));
+app.delete('/notifications/templates/:templateId', (req, res) => invokeLambda(req, res, 'NotificationsFunction'));
+app.get('/notifications/logs', (req, res) => invokeLambda(req, res, 'NotificationsFunction'));
+app.get('/notifications/logs/:logId', (req, res) => invokeLambda(req, res, 'NotificationsFunction'));
 
-app.post('/device-tokens', (req, res) =>
-    invokeLambda(req, res, 'DeviceTokenStorageFunction'));
+// --- Homework ---
+app.post('/homework', (req, res) => invokeLambda(req, res, 'HomeworkFunction'));
+app.get('/homework', (req, res) => invokeLambda(req, res, 'HomeworkFunction'));
+app.get('/homework/:homeworkId', (req, res) => invokeLambda(req, res, 'HomeworkFunction'));
+app.put('/homework/:homeworkId', (req, res) => invokeLambda(req, res, 'HomeworkFunction'));
+app.delete('/homework/:homeworkId', (req, res) => invokeLambda(req, res, 'HomeworkFunction'));
 
+// --- Intake Forms ---
+app.post('/intake-forms', (req, res) => invokeLambda(req, res, 'IntakeFormsFunction'));
+app.get('/intake-forms', (req, res) => invokeLambda(req, res, 'IntakeFormsFunction'));
+app.get('/intake-forms/:formId', (req, res) => invokeLambda(req, res, 'IntakeFormsFunction'));
+app.put('/intake-forms/:formId', (req, res) => invokeLambda(req, res, 'IntakeFormsFunction'));
+app.delete('/intake-forms/:formId', (req, res) => invokeLambda(req, res, 'IntakeFormsFunction'));
+
+// --- File Upload ---
+app.post('/files', (req, res) => invokeLambda(req, res, 'FileUploadFunction'));
+app.get('/files', (req, res) => invokeLambda(req, res, 'FileUploadFunction'));
+app.get('/files/:fileId', (req, res) => invokeLambda(req, res, 'FileUploadFunction'));
+app.delete('/files/:fileId', (req, res) => invokeLambda(req, res, 'FileUploadFunction'));
+
+// --- Device Token Storage ---
+app.post('/device-tokens', (req, res) => invokeLambda(req, res, 'DeviceTokenStorageFunction'));
 app.get('/device-tokens/:userId', (req, res) => {
     req.query.userId = req.params.userId;
     invokeLambda(req, res, 'DeviceTokenStorageFunction', 'handler', '/device-tokens/:userId');
 });
-
 app.delete('/device-tokens/:deviceId', (req, res) => {
     req.query.deviceId = req.params.deviceId;
     invokeLambda(req, res, 'DeviceTokenStorageFunction', 'handler', '/device-tokens/:deviceId');
 });
 
+// --- Route listing (dev helper) ---
+app.get('/routes', (req, res) => {
+    const routes = [];
+    app._router.stack.forEach(middleware => {
+        if (middleware.route) {
+            const methods = Object.keys(middleware.route.methods).map(m => m.toUpperCase()).join(',');
+            routes.push({ method: methods, path: middleware.route.path });
+        }
+    });
+    res.json({ routes, total: routes.length });
+});
+
 // Start Server
 app.listen(PORT, () => {
     console.log(`🚀 Local Lambda Runner running at http://localhost:${PORT}`);
-    console.log(`   Simulating API Gateway -> Lambda -> PostgreSQL`);
+    console.log(`   Simulating API Gateway → Lambda → PostgreSQL`);
+    console.log(`   GET /routes to list all available routes`);
+    console.log(`   GET /health for health check`);
 });

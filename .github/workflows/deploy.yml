@@ -44,7 +44,8 @@ jobs:
         run: |
           PRISMA_VERSION=$(node -e "const p=require('./package.json'); console.log(p.dependencies?.prisma || p.devDependencies?.prisma || 'unknown')")
           SCHEMA_HASH=$(sha256sum prisma/schema.prisma | cut -d' ' -f1)
-          echo "PRISMA_CACHE_KEY=prisma-layer-${PRISMA_VERSION}-${SCHEMA_HASH}-v5" >> $GITHUB_ENV
+          BUILD_SCRIPT_HASH=$(sha256sum scripts/build-prisma-layer.sh | cut -d' ' -f1)
+          echo "PRISMA_CACHE_KEY=prisma-layer-${PRISMA_VERSION}-${SCHEMA_HASH}-${BUILD_SCRIPT_HASH}" >> $GITHUB_ENV
 
       - name: Cache Prisma engine layer
         id: prisma-cache
@@ -78,9 +79,7 @@ jobs:
         run: ./scripts/build-all.sh
 
       - name: Run tests
-        # TODO: Remove '|| true' once the test suite is stable enough to gate deploys.
-        # PR checks (pr-check.yml) run tests strictly — this relaxation is dev-deploy only.
-        run: npm test || true
+        run: npm test
 
       - name: Upload Lambda artifacts
         uses: actions/upload-artifact@v4
@@ -285,11 +284,18 @@ jobs:
           API_URL=$(jq -r '."telehealth-dev-api".HttpApiUrl // empty' cdk-outputs.json 2>/dev/null || echo "")
           if [ -n "$API_URL" ]; then
             echo "API URL: $API_URL"
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}therapists" || echo "000")
-            echo "Health check status: $STATUS"
-            if [ "$STATUS" = "000" ]; then
-              echo "::warning::API health check could not connect"
-            fi
+            ENDPOINTS=("therapists" "clients" "appointments" "clinical-notes" "moods" "journal/entries" "homework" "intake-forms")
+            FAILED=0
+            for EP in "${ENDPOINTS[@]}"; do
+              STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}${EP}" --max-time 10 || echo "000")
+              if [[ "$STATUS" =~ ^(200|401|403)$ ]]; then
+                echo "✅ /${EP} → ${STATUS}"
+              else
+                echo "❌ /${EP} → ${STATUS} (need 200/401/403)"
+                FAILED=1
+              fi
+            done
+            [ $FAILED -eq 1 ] && { echo "::error::Post-deploy health check failed"; exit 1; } || echo "All endpoints healthy"
           else
             echo "::warning::Could not extract API URL from outputs"
           fi

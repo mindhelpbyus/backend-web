@@ -4,7 +4,6 @@
   "description": "Lambda function for managing therapist extended profile data",
   "main": "dist/handler.js",
   "scripts": {
-    "build": "tsc && webpack",
     "test": "jest",
     "test:watch": "jest --watch",
     "clean": "rm -rf dist"

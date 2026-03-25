@@ -4,8 +4,7 @@ const path = require('path');
 
 // Configuration
 const WATCH_DIR = path.join(__dirname, 'src', 'lambdas');
-const BUILD_CMD = 'sam';
-const BUILD_ARGS = ['build', '--template-file', 'template.yaml'];
+const BUILD_CMD = path.join(__dirname, 'scripts', 'build-all.sh');
 const RUNNER_SCRIPT = 'local-lambda-runner.js';
 
 let runnerProcess = null;
@@ -39,14 +38,14 @@ const startRunner = () => {
     });
 };
 
-// Function to run SAM Build
+// Function to rebuild Lambdas (uses build-all.sh instead of SAM)
 const runBuild = () => {
     if (isBuilding) return;
     isBuilding = true;
 
-    console.log('\n📦 Changes detected! Running SAM Build...');
+    console.log('\n📦 Changes detected! Rebuilding Lambdas...');
 
-    const build = spawn(BUILD_CMD, BUILD_ARGS, {
+    const build = spawn(BUILD_CMD, [], {
         stdio: 'inherit',
         env: process.env
     });
@@ -66,15 +65,18 @@ const runBuild = () => {
 console.log(`👀 Watching for changes in ${WATCH_DIR}...`);
 
 const watcher = chokidar.watch(WATCH_DIR, {
-    ignored: /(^|[\/\\])\../, // ignore dotfiles
+    ignored: /(^|[\/\\])\.|dist|node_modules/, // ignore dotfiles, dist, node_modules
     persistent: true,
     ignoreInitial: true
 });
 
-watcher.on('all', (event, path) => {
-    console.log(`\nFile ${event}: ${path}`);
-    runBuild();
+watcher.on('all', (event, filePath) => {
+    // Only rebuild on source file changes
+    if (filePath.endsWith('.ts') || filePath.endsWith('.js')) {
+        console.log(`\nFile ${event}: ${filePath}`);
+        runBuild();
+    }
 });
 
-// Initial start
+// Initial start (no build — run `npm run build` first or run with existing dist/)
 startRunner();

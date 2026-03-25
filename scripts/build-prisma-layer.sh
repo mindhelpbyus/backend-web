@@ -71,20 +71,24 @@ if command -v docker &>/dev/null && docker info &>/dev/null; then
       # Copy .prisma and @prisma to layer output
       mkdir -p /layer-output/node_modules/.prisma/client
       mkdir -p /layer-output/node_modules/@prisma/engines
-      # Copy wherever Prisma generated the client
-      [ -d node_modules/.prisma ] && cp -r node_modules/.prisma /layer-output/node_modules/ || true
-      [ -d node_modules/@prisma ] && cp -r node_modules/@prisma /layer-output/node_modules/ || true
+      # Copy wherever Prisma generated the client (strict — fail if missing)
+      [ -d node_modules/.prisma ] && cp -r node_modules/.prisma /layer-output/node_modules/ || (echo 'FATAL: .prisma dir not found'; exit 1)
+      [ -d node_modules/@prisma ] && cp -r node_modules/@prisma /layer-output/node_modules/ || (echo 'FATAL: @prisma dir not found'; exit 1)
       # Ensure .so.node binary is in BOTH .prisma/client/ AND @prisma/engines/
       # (different Prisma versions put it in different places)
-      BINARY=\$(find /layer-output/node_modules -name 'libquery_engine-rhel-openssl-1.0.x.so.node' | head -1)
-      if [ -n \"\$BINARY\" ]; then
-        cp -f \"\$BINARY\" /layer-output/node_modules/.prisma/client/ 2>/dev/null || true
-        cp -f \"\$BINARY\" /layer-output/node_modules/@prisma/engines/ 2>/dev/null || true
+      BINARY=\$(find /layer-output/node_modules -name 'libquery_engine-rhel-openssl-1.0.x.so.node' -type f | head -1)
+      if [ -z \"\$BINARY\" ]; then
+        echo 'FATAL: Prisma engine binary not found after generate. Build failed.'
+        exit 1
       fi
+      mkdir -p /layer-output/node_modules/.prisma/client/
+      mkdir -p /layer-output/node_modules/@prisma/engines/
+      cp -f \"\$BINARY\" /layer-output/node_modules/.prisma/client/
+      cp -f \"\$BINARY\" /layer-output/node_modules/@prisma/engines/
       echo 'Layer binary contents:'
-      ls -l /layer-output/node_modules/.prisma/client/ 2>/dev/null || echo '(empty)'
-      ls -l /layer-output/node_modules/@prisma/engines/*.so.node 2>/dev/null || echo '(empty)'
-      echo 'Build complete v3'
+      ls -la /layer-output/node_modules/.prisma/client/libquery_engine-*.so.node
+      ls -la /layer-output/node_modules/@prisma/engines/libquery_engine-*.so.node
+      echo 'Build complete'
     "
 
   print_success "Docker build complete"

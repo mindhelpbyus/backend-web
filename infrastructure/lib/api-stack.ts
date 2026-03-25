@@ -15,7 +15,7 @@ import * as authorizers from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { DatabaseStack } from './database-stack';
 import { PrismaLayerStack } from './prisma-layer-stack';
 import { AuthStack } from './auth-stack';
-import { EnvironmentConfig, getLambdaFunctionName } from '../config/environment';
+import { EnvironmentConfig, getLambdaFunctionName, PRISMA_LAYER_ENGINE_PATH } from '../config/environment';
 
 export interface ApiStackProps extends cdk.StackProps {
   environment: string;
@@ -201,7 +201,7 @@ export class ApiStack extends cdk.Stack {
       // Security
       JWT_SECRET_ARN: jwtSecret.secretArn,
       // Prisma engine — layer mounts at /opt, so the engine lives under /opt/nodejs
-      PRISMA_QUERY_ENGINE_LIBRARY: '/opt/nodejs/node_modules/@prisma/engines/libquery_engine-rhel-openssl-1.0.x.so.node',
+      PRISMA_QUERY_ENGINE_LIBRARY: PRISMA_LAYER_ENGINE_PATH,
       NODE_TLS_REJECT_UNAUTHORIZED: '0',
     };
 
