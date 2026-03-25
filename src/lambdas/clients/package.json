@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "dist/handler-prisma.js",
   "scripts": {
-    "build": "../../../node_modules/.bin/prisma generate --schema ../../../prisma/schema.prisma && webpack --config webpack.config.js && mkdir -p dist/node_modules && cp -rL node_modules/@prisma dist/node_modules/ && cp -rL node_modules/.prisma dist/node_modules/ && find dist/node_modules/.prisma -name '*.so.node' -delete",
+    "build": "../../../node_modules/.bin/prisma generate --schema ../../../prisma/schema.prisma && webpack --config webpack.config.js && mkdir -p dist/node_modules && cp -rL ../../../node_modules/@prisma dist/node_modules/ && cp -rL ../../../node_modules/.prisma dist/node_modules/ && find dist/node_modules/.prisma -name '*.so.node' -delete",
     "test": "jest",
     "test:unit": "jest --selectProjects unit",
     "test:integration": "jest --selectProjects integration",
