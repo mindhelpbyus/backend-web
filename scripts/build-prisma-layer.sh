@@ -69,14 +69,22 @@ if command -v docker &>/dev/null && docker info &>/dev/null; then
       npm install --save prisma@$PRISMA_VERSION @prisma/client@$PRISMA_VERSION 2>/dev/null
       PRISMA_QUERY_ENGINE_TYPE=library npx prisma generate --schema schema.prisma 2>/dev/null
       # Copy .prisma and @prisma to layer output
-      mkdir -p /layer-output/node_modules
-      cp -r node_modules/.prisma /layer-output/node_modules/
-      cp -r node_modules/@prisma /layer-output/node_modules/
-      
-      # Verify the AL2 binary exists (for debugging)
-      echo 'Generated Prisma client. Binary contents:'
-      ls -l /layer-output/node_modules/.prisma/client/
-      echo 'Build complete v2'
+      mkdir -p /layer-output/node_modules/.prisma/client
+      mkdir -p /layer-output/node_modules/@prisma/engines
+      # Copy wherever Prisma generated the client
+      [ -d node_modules/.prisma ] && cp -r node_modules/.prisma /layer-output/node_modules/ || true
+      [ -d node_modules/@prisma ] && cp -r node_modules/@prisma /layer-output/node_modules/ || true
+      # Ensure .so.node binary is in BOTH .prisma/client/ AND @prisma/engines/
+      # (different Prisma versions put it in different places)
+      BINARY=\$(find /layer-output/node_modules -name 'libquery_engine-rhel-openssl-1.0.x.so.node' | head -1)
+      if [ -n \"\$BINARY\" ]; then
+        cp -f \"\$BINARY\" /layer-output/node_modules/.prisma/client/ 2>/dev/null || true
+        cp -f \"\$BINARY\" /layer-output/node_modules/@prisma/engines/ 2>/dev/null || true
+      fi
+      echo 'Layer binary contents:'
+      ls -l /layer-output/node_modules/.prisma/client/ 2>/dev/null || echo '(empty)'
+      ls -l /layer-output/node_modules/@prisma/engines/*.so.node 2>/dev/null || echo '(empty)'
+      echo 'Build complete v3'
     "
 
   print_success "Docker build complete"
