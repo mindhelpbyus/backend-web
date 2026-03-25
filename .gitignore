@@ -6,6 +6,18 @@ dist/
 *.js.map
 *.d.ts.map
 
+# Compiled TypeScript outputs outside dist/ (tsc artifacts — not for commit)
+src/**/*.js
+src/**/*.d.ts
+tests/**/*.js
+tests/**/*.d.ts
+prisma/**/*.js
+prisma/**/*.d.ts
+
+# Exceptions: keep committed JS/TS files that are sources (not compiled outputs)
+!src/local-dev/**/*.js
+!src/local-dev/**/*.d.ts
+
 # CDK outputs (generated — do NOT commit)
 cdk/cdk.out/
 cdk/cdk.out.deploy/
