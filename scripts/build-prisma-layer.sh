@@ -81,10 +81,13 @@ if command -v docker &>/dev/null && docker info &>/dev/null; then
         echo 'FATAL: Prisma engine binary not found after generate. Build failed.'
         exit 1
       fi
+      DEST_CLIENT='/layer-output/node_modules/.prisma/client/libquery_engine-rhel-openssl-1.0.x.so.node'
+      DEST_ENGINES='/layer-output/node_modules/@prisma/engines/libquery_engine-rhel-openssl-1.0.x.so.node'
       mkdir -p /layer-output/node_modules/.prisma/client/
       mkdir -p /layer-output/node_modules/@prisma/engines/
-      cp -f \"\$BINARY\" /layer-output/node_modules/.prisma/client/
-      cp -f \"\$BINARY\" /layer-output/node_modules/@prisma/engines/
+      # Only copy if source and destination are different files (avoid same-file error)
+      [ \"\$BINARY\" != \"\$DEST_CLIENT\"  ] && cp -f \"\$BINARY\" \"\$DEST_CLIENT\"
+      [ \"\$BINARY\" != \"\$DEST_ENGINES\" ] && cp -f \"\$BINARY\" \"\$DEST_ENGINES\"
       echo 'Layer binary contents:'
       ls -la /layer-output/node_modules/.prisma/client/libquery_engine-*.so.node
       ls -la /layer-output/node_modules/@prisma/engines/libquery_engine-*.so.node
