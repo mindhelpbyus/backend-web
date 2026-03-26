@@ -6,7 +6,7 @@
 # Usage: ./scripts/build-all.sh [--validate] [--parallel]
 # ============================================================================
 
-set -e
+# Note: NOT using set -e — failures are tracked per-Lambda in BUILD_ERRORS[]
 
 # Colors
 RED='\033[0;31m'
@@ -67,10 +67,23 @@ build_lambda() {
   local name="$1"
   local dir="$LAMBDAS_DIR/$name"
 
-  # If no source directory exists, the Lambda is pre-built — skip rebuild
+  # If no source directory exists, the Lambda is pre-built
   if [ ! -d "$dir/src" ]; then
-    touch "$dir/dist/.cdkignore"
-    print_success "$name (pre-built, no source)"
+    # If dist/lambda.zip exists but handler.js doesn't, extract the zip.
+    # CDK uses Code.fromAsset(dist/) which uploads directory CONTENTS — it does NOT
+    # open lambda.zip. So we must extract the zip to get handler.js at the top level.
+    if [ -f "$dir/dist/lambda.zip" ] && [ ! -f "$dir/dist/handler.js" ]; then
+      (cd "$dir/dist" && unzip -o lambda.zip -x '*.d.ts' '*.d.ts.map' '*.js.map' > /dev/null 2>&1) || {
+        print_error "$name: failed to extract lambda.zip"
+        return 1
+      }
+      print_success "$name (extracted from lambda.zip)"
+    elif [ ! -d "$dir/dist" ]; then
+      print_warning "$name: no dist/ and no lambda.zip — skipping (will fail CDK deploy)"
+    else
+      print_success "$name (pre-built, handler.js present)"
+    fi
+    touch "$dir/dist/.cdkignore" 2>/dev/null || true
     return 0
   fi
 
