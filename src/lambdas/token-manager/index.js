@@ -2,7 +2,7 @@
 
 const { PinpointClient, CreateEndpointCommand, UpdateEndpointCommand, DeleteEndpointCommand } = require('@aws-sdk/client-pinpoint');
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
-const { DynamoDBDocumentClient, PutCommand, DeleteCommand, UpdateCommand, GetCommand } = require('@aws-sdk/lib-dynamodb');
+const { DynamoDBDocumentClient, PutCommand, DeleteCommand, UpdateCommand } = require('@aws-sdk/lib-dynamodb');
 
 const region = process.env.AWS_REGION;
 const pinpoint = new PinpointClient({ region });
@@ -17,6 +17,13 @@ const PINPOINT_APP_ID = process.env.PINPOINT_APP_ID || process.env.END_USER_MESS
  * AppSync Events token-manager handler.
  * Manages device token lifecycle: register, update, deactivate.
  * Returns { events: [...] } so AppSync can forward to subscribers.
+ *
+ * DeviceTokensTable schema:
+ *   PK: userId (STRING), SK: deviceId (STRING)
+ *
+ * UserEndpointsTable schema:
+ *   PK: userId (STRING), SK: endpointId (STRING)
+ *   — endpointId maps to deviceId (same physical device, different attribute name)
  *
  * Expected payload shapes:
  *   register:   { action: 'register',   userId, deviceId, token, platform, appVersion }
@@ -48,12 +55,12 @@ exports.handler = async (event) => {
               return;
             }
 
-            // Store in DynamoDB
+            // DeviceTokensTable: PK=userId, SK=deviceId
             await dynamo.send(new PutCommand({
               TableName: DEVICE_TOKENS_TABLE,
               Item: {
-                deviceId,
                 userId,
+                deviceId,
                 token,
                 platform,
                 appVersion: appVersion || 'unknown',
@@ -63,9 +70,16 @@ exports.handler = async (event) => {
               },
             }));
 
+            // UserEndpointsTable: PK=userId, SK=endpointId (= deviceId)
             await dynamo.send(new PutCommand({
               TableName: USER_ENDPOINTS_TABLE,
-              Item: { userId, deviceId, platform, active: true, updatedAt: now },
+              Item: {
+                userId,
+                endpointId: deviceId,   // SK is endpointId, not deviceId
+                platform,
+                active: true,
+                updatedAt: now,
+              },
             }));
 
             // Register Pinpoint endpoint
@@ -81,11 +95,7 @@ exports.handler = async (event) => {
                   RequestId: deviceId,
                   User: { UserId: userId },
                 },
-              })).catch((err) => {
-                // If endpoint already exists, update it
-                if (err.name === 'NotFoundException') return;
-                console.warn('Pinpoint register error (non-fatal):', err.message);
-              });
+              })).catch((err) => console.warn('Pinpoint register error (non-fatal):', err.message));
             }
             break;
           }
@@ -96,9 +106,10 @@ exports.handler = async (event) => {
               return;
             }
 
+            // DeviceTokensTable composite key: PK=userId, SK=deviceId
             await dynamo.send(new UpdateCommand({
               TableName: DEVICE_TOKENS_TABLE,
-              Key: { deviceId },
+              Key: { userId, deviceId },
               UpdateExpression: 'SET #tk = :token, updatedAt = :now',
               ExpressionAttributeNames: { '#tk': 'token' },
               ExpressionAttributeValues: { ':token': token, ':now': now },
@@ -120,19 +131,21 @@ exports.handler = async (event) => {
           }
 
           case 'deactivate': {
+            // DeviceTokensTable composite key: PK=userId, SK=deviceId
             await dynamo.send(new UpdateCommand({
               TableName: DEVICE_TOKENS_TABLE,
-              Key: { deviceId },
+              Key: { userId, deviceId },
               UpdateExpression: 'SET active = :f, updatedAt = :now',
               ExpressionAttributeValues: { ':f': false, ':now': now },
             }));
 
+            // UserEndpointsTable: PK=userId, SK=endpointId (= deviceId)
             await dynamo.send(new UpdateCommand({
               TableName: USER_ENDPOINTS_TABLE,
-              Key: { userId, deviceId },
+              Key: { userId, endpointId: deviceId },
               UpdateExpression: 'SET active = :f, updatedAt = :now',
               ExpressionAttributeValues: { ':f': false, ':now': now },
-            })).catch(() => { /* item might not exist in user endpoints table */ });
+            })).catch(() => { /* item might not exist */ });
 
             if (PINPOINT_APP_ID) {
               await pinpoint.send(new DeleteEndpointCommand({

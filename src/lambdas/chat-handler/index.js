@@ -13,13 +13,21 @@ const CONVERSATIONS_TABLE = process.env.CONVERSATIONS_TABLE;
  * AppSync Events onPublish handler.
  * Must return { events: [...] } — NOT an HTTP response shape.
  * AppSync forwards the returned events to channel subscribers.
+ *
+ * ChatMessagesTable schema:
+ *   PK: conversationId (STRING), SK: messageId (STRING)
+ *   GSI: conversationId + timestamp (NUMBER), senderId + timestamp (NUMBER)
+ *
+ * ConversationsTable schema:
+ *   PK: conversationId (STRING)
+ *   GSI: userId + lastMessageTimestamp (NUMBER)
  */
 exports.handler = async (event) => {
   console.log('chat-handler invoked:', JSON.stringify(event, null, 2));
 
   const events = event.events || [];
 
-  const processed = await Promise.allSettled(
+  await Promise.allSettled(
     events.map(async (e) => {
       try {
         const payload = e.payload || {};
@@ -29,15 +37,20 @@ exports.handler = async (event) => {
           senderId,
           content,
           messageType = 'text',
-          timestamp = new Date().toISOString(),
         } = payload;
 
         if (!conversationId || !messageId || !senderId) {
           console.warn('Missing required fields in event payload:', payload);
-          return e;
+          return;
         }
 
-        // Store message
+        // Timestamp must be a NUMBER to satisfy the GSI sort-key type constraint.
+        // Accept Unix millis from client; fall back to now.
+        const timestamp = typeof payload.timestamp === 'number'
+          ? payload.timestamp
+          : Date.now();
+
+        // Persist message — idempotent via condition on the sort key
         await dynamo.send(new PutCommand({
           TableName: MESSAGES_TABLE,
           Item: {
@@ -46,38 +59,35 @@ exports.handler = async (event) => {
             senderId,
             content,
             messageType,
-            timestamp,
-            createdAt: timestamp,
+            timestamp,           // NUMBER — matches GSI sort-key type
+            createdAt: new Date(timestamp).toISOString(),
           },
           ConditionExpression: 'attribute_not_exists(messageId)',
         }));
 
-        // Update conversation's last message
+        // Update conversation's last-message metadata
+        // lastMessageTimestamp is NUMBER — matches the conversations GSI sort-key type
         await dynamo.send(new UpdateCommand({
           TableName: CONVERSATIONS_TABLE,
           Key: { conversationId },
           UpdateExpression:
-            'SET lastMessage = :msg, lastMessageAt = :ts, updatedAt = :ts',
+            'SET lastMessage = :msg, lastMessageTimestamp = :ts, updatedAt = :iso',
           ExpressionAttributeValues: {
             ':msg': content,
             ':ts': timestamp,
+            ':iso': new Date(timestamp).toISOString(),
           },
         }));
-
-        return e;
       } catch (err) {
-        // ConditionalCheckFailedException = duplicate message — idempotent, not an error
         if (err.name === 'ConditionalCheckFailedException') {
           console.log('Duplicate message, skipping:', e.payload?.messageId);
-          return e;
+          return;
         }
-        console.error('Failed to process event:', err);
-        return e;
+        console.error('Failed to process chat event:', err);
       }
     }),
   );
 
-  // Return ALL events regardless of individual DDB errors so AppSync
-  // still delivers messages to subscribers even if persistence fails.
+  // Return ALL events so AppSync delivers them to subscribers even if persistence fails.
   return { events };
 };

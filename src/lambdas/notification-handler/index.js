@@ -1,23 +1,11 @@
 'use strict';
 
-const {
-  PinpointClient,
-  SendMessagesCommand,
-} = require('@aws-sdk/client-pinpoint');
-const {
-  SecretsManagerClient,
-  GetSecretValueCommand,
-} = require('@aws-sdk/client-secrets-manager');
+const { PinpointClient, SendMessagesCommand } = require('@aws-sdk/client-pinpoint');
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
-const {
-  DynamoDBDocumentClient,
-  QueryCommand,
-  PutCommand,
-} = require('@aws-sdk/lib-dynamodb');
+const { DynamoDBDocumentClient, QueryCommand, PutCommand } = require('@aws-sdk/lib-dynamodb');
 
 const region = process.env.AWS_REGION;
 const pinpoint = new PinpointClient({ region });
-const secrets = new SecretsManagerClient({ region });
 const ddbClient = new DynamoDBClient({ region });
 const dynamo = DynamoDBDocumentClient.from(ddbClient);
 
@@ -29,6 +17,14 @@ const PINPOINT_APP_ID = process.env.PINPOINT_APP_ID;
  * AppSync Events notification handler.
  * Receives push-notification events and delivers them via Pinpoint.
  * Must return { events: [...] } so AppSync can forward to subscribers.
+ *
+ * DeviceTokensTable schema:
+ *   PK: userId (STRING), SK: deviceId (STRING)
+ *   — userId IS the partition key, query directly, no GSI needed
+ *
+ * NotificationDeliveriesTable schema:
+ *   PK: notificationId (STRING)
+ *   GSI UserNotificationsIndex: PK=userId, SK=timestamp (NUMBER)
  */
 exports.handler = async (event) => {
   console.log('notification-handler invoked:', JSON.stringify(event, null, 2));
@@ -39,17 +35,16 @@ exports.handler = async (event) => {
     events.map(async (e) => {
       try {
         const payload = e.payload || {};
-        const { recipientUserId, title, body, data = {} } = payload;
+        const { recipientUserId, title, body, data = {}, notificationId } = payload;
 
         if (!recipientUserId || !title) {
           console.warn('Skipping notification — missing recipientUserId or title');
           return;
         }
 
-        // Fetch active device tokens for the recipient
+        // userId is the partition key on DeviceTokensTable — query directly
         const tokenResult = await dynamo.send(new QueryCommand({
           TableName: DEVICE_TOKENS_TABLE,
-          IndexName: 'userId-index',
           KeyConditionExpression: 'userId = :uid',
           FilterExpression: 'active = :t',
           ExpressionAttributeValues: { ':uid': recipientUserId, ':t': true },
@@ -61,25 +56,16 @@ exports.handler = async (event) => {
           return;
         }
 
-        // Send via Pinpoint to each device token
-        const messageMap = {};
-        for (const t of tokens) {
-          messageMap[t.token] = {
-            Addresses: {
-              [t.token]: { ChannelType: t.platform === 'ios' ? 'APNS' : 'GCM' },
-            },
-          };
-        }
+        // Build Pinpoint address map: { token → { ChannelType } }
+        const addresses = tokens.reduce((acc, t) => {
+          acc[t.token] = { ChannelType: t.platform === 'ios' ? 'APNS' : 'GCM' };
+          return acc;
+        }, {});
 
         await pinpoint.send(new SendMessagesCommand({
           ApplicationId: PINPOINT_APP_ID,
           MessageRequest: {
-            Addresses: tokens.reduce((acc, t) => {
-              acc[t.token] = {
-                ChannelType: t.platform === 'ios' ? 'APNS' : 'GCM',
-              };
-              return acc;
-            }, {}),
+            Addresses: addresses,
             MessageConfiguration: {
               APNSMessage: {
                 Action: 'OPEN_APP',
@@ -97,23 +83,25 @@ exports.handler = async (event) => {
           },
         }));
 
-        // Record delivery attempt
+        const now = Date.now();
+
+        // Record delivery — PK is notificationId (not deliveryId)
         await dynamo.send(new PutCommand({
           TableName: NOTIFICATION_DELIVERIES_TABLE,
           Item: {
-            deliveryId: `${recipientUserId}-${Date.now()}`,
-            recipientUserId,
+            notificationId: notificationId || `${recipientUserId}-${now}`,
+            userId: recipientUserId,
             title,
             body,
             data,
             deviceCount: tokens.length,
-            sentAt: new Date().toISOString(),
+            timestamp: now,                          // NUMBER — matches GSI sort key type
+            sentAt: new Date(now).toISOString(),
             status: 'sent',
           },
         }));
       } catch (err) {
         console.error('Failed to process notification event:', err);
-        // Swallow error — don't block other notifications
       }
     }),
   );

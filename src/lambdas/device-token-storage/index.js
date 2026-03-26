@@ -6,7 +6,6 @@ const {
   PutCommand,
   QueryCommand,
   DeleteCommand,
-  GetCommand,
 } = require('@aws-sdk/lib-dynamodb');
 
 const client = new DynamoDBClient({ region: process.env.AWS_REGION });
@@ -14,6 +13,17 @@ const dynamo = DynamoDBDocumentClient.from(client);
 
 const DEVICE_TOKENS_TABLE = process.env.DEVICE_TOKENS_TABLE;
 const USER_ENDPOINTS_TABLE = process.env.USER_ENDPOINTS_TABLE;
+
+/**
+ * DeviceTokensTable schema:
+ *   PK: userId (STRING), SK: deviceId (STRING)
+ *   GSI DeviceIdIndex: PK=deviceId
+ *   GSI PlatformIndex: PK=platform, SK=userId
+ *
+ * UserEndpointsTable schema:
+ *   PK: userId (STRING), SK: endpointId (STRING)
+ *   GSI EndpointIdIndex: PK=endpointId
+ */
 
 function respond(statusCode, body) {
   return {
@@ -27,25 +37,21 @@ function respond(statusCode, body) {
 }
 
 /**
- * Extract userId from Cognito JWT claims injected by API Gateway.
- * Fallback: decode the Authorization header bearer token (unsigned — API GW
- * already validated the signature, so base64-decoding the payload is safe here).
+ * Extract userId from Cognito JWT claims injected by API Gateway JWT authorizer.
+ * Fallback: decode the bearer token payload (safe — API GW already validated sig).
  */
 function getUserId(event) {
-  // Lambda function URL / API GW v2 JWT authorizer injects claims here
   const claims =
     event.requestContext?.authorizer?.jwt?.claims ||
     event.requestContext?.authorizer?.claims;
   if (claims?.sub) return claims.sub;
 
-  // Fallback: manual decode of the bearer token payload
   const auth = event.headers?.authorization || event.headers?.Authorization || '';
   const token = auth.replace(/^Bearer\s+/i, '');
   if (token) {
     try {
-      const [, payloadB64] = token.split('.');
       const payload = JSON.parse(
-        Buffer.from(payloadB64, 'base64').toString('utf8'),
+        Buffer.from(token.split('.')[1], 'base64').toString('utf8'),
       );
       if (payload.sub) return payload.sub;
     } catch { /* ignore */ }
@@ -56,11 +62,10 @@ function getUserId(event) {
 exports.handler = async (event) => {
   const method = event.requestContext?.http?.method || event.httpMethod || 'GET';
   const path = event.rawPath || event.path || '';
-
   console.log(`device-token-storage: ${method} ${path}`);
 
   try {
-    // POST /device-tokens — register / update a device token
+    // ── POST /device-tokens ───────────────────────────────────────────────────
     if (method === 'POST') {
       const userId = getUserId(event);
       if (!userId) return respond(401, { error: 'Unauthorized' });
@@ -72,13 +77,15 @@ exports.handler = async (event) => {
       }
 
       const now = new Date().toISOString();
+
+      // DeviceTokensTable: PK=userId, SK=deviceId
       await dynamo.send(new PutCommand({
         TableName: DEVICE_TOKENS_TABLE,
         Item: {
-          deviceId,
           userId,
+          deviceId,
           token,
-          platform,        // 'ios' | 'android'
+          platform,
           appVersion: appVersion || 'unknown',
           active: true,
           registeredAt: now,
@@ -86,16 +93,22 @@ exports.handler = async (event) => {
         },
       }));
 
-      // Upsert user → device mapping
+      // UserEndpointsTable: PK=userId, SK=endpointId (same value as deviceId here)
       await dynamo.send(new PutCommand({
         TableName: USER_ENDPOINTS_TABLE,
-        Item: { userId, deviceId, platform, active: true, updatedAt: now },
+        Item: {
+          userId,
+          endpointId: deviceId,   // SK is endpointId, not deviceId
+          platform,
+          active: true,
+          updatedAt: now,
+        },
       }));
 
       return respond(200, { message: 'Device token registered', deviceId });
     }
 
-    // GET /device-tokens/{userId}
+    // ── GET /device-tokens/{userId} ───────────────────────────────────────────
     if (method === 'GET') {
       const pathUserId = event.pathParameters?.userId;
       const callerUserId = getUserId(event);
@@ -105,9 +118,10 @@ exports.handler = async (event) => {
       }
 
       const targetUserId = pathUserId || callerUserId;
+
+      // userId IS the partition key — query the table directly, no GSI needed
       const result = await dynamo.send(new QueryCommand({
         TableName: DEVICE_TOKENS_TABLE,
-        IndexName: 'userId-index',
         KeyConditionExpression: 'userId = :uid',
         FilterExpression: 'active = :t',
         ExpressionAttributeValues: { ':uid': targetUserId, ':t': true },
@@ -116,27 +130,38 @@ exports.handler = async (event) => {
       return respond(200, { tokens: result.Items || [] });
     }
 
-    // DELETE /device-tokens/{deviceId}
+    // ── DELETE /device-tokens/{deviceId} ─────────────────────────────────────
     if (method === 'DELETE') {
-      const userId = getUserId(event);
-      if (!userId) return respond(401, { error: 'Unauthorized' });
+      const callerUserId = getUserId(event);
+      if (!callerUserId) return respond(401, { error: 'Unauthorized' });
 
       const deviceId = event.pathParameters?.deviceId;
       if (!deviceId) return respond(400, { error: 'deviceId path parameter required' });
 
-      // Verify ownership before delete
-      const existing = await dynamo.send(new GetCommand({
+      // Resolve userId via DeviceIdIndex (deviceId alone is not enough — composite key)
+      const lookup = await dynamo.send(new QueryCommand({
         TableName: DEVICE_TOKENS_TABLE,
-        Key: { deviceId },
+        IndexName: 'DeviceIdIndex',
+        KeyConditionExpression: 'deviceId = :did',
+        ExpressionAttributeValues: { ':did': deviceId },
+        Limit: 1,
       }));
-      if (existing.Item && existing.Item.userId !== userId) {
-        return respond(403, { error: 'Forbidden' });
-      }
 
+      const item = lookup.Items?.[0];
+      if (!item) return respond(404, { error: 'Device token not found' });
+      if (item.userId !== callerUserId) return respond(403, { error: 'Forbidden' });
+
+      // Delete with full composite key: PK=userId, SK=deviceId
       await dynamo.send(new DeleteCommand({
         TableName: DEVICE_TOKENS_TABLE,
-        Key: { deviceId },
+        Key: { userId: item.userId, deviceId },
       }));
+
+      // Also remove from UserEndpointsTable: PK=userId, SK=endpointId
+      await dynamo.send(new DeleteCommand({
+        TableName: USER_ENDPOINTS_TABLE,
+        Key: { userId: item.userId, endpointId: deviceId },
+      })).catch((err) => console.warn('Failed to delete from endpoints table (non-fatal):', err.message));
 
       return respond(200, { message: 'Device token deleted', deviceId });
     }
