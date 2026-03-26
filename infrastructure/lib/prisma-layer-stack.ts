@@ -79,8 +79,15 @@ export class PrismaLayerStack extends cdk.Stack {
       compatibleArchitectures: [lambda.Architecture.X86_64],
       // Keep old versions for rollback safety; Lambda version retention
       // is managed via removal policy.
-      removalPolicy: cdk.RemovalPolicy.RETAIN,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
+
+    // Suppress CloudFormation export to prevent cross-stack update locks
+    // since API stack imports layer ARN via SSM, not CloudFormation exports
+    this.prismaLayer.node.addMetadata(
+      'aws:cdk:auto-layer-export',
+      false,
+    );
 
     // -------------------------------------------------------
     // Stack Output via SSM Parameter Store
