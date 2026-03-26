@@ -18,6 +18,8 @@ prisma/**/*.d.ts
 !src/local-dev/**/*.d.ts
 # Plain-JS lambdas ship index.js as their source (no TypeScript build step)
 !src/lambdas/*/index.js
+# Webpack config files for TypeScript Lambdas
+!src/lambdas/*/webpack.config.js
 
 # CDK outputs (generated — do NOT commit)
 cdk/cdk.out/
