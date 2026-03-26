@@ -81,8 +81,6 @@ export class PrismaLayerStack extends cdk.Stack {
       // is managed via removal policy.
       removalPolicy: cdk.RemovalPolicy.RETAIN,
     });
-    // Prevent automatic CloudFormation export to allow updates without cross-stack locks
-    this.prismaLayer.node.metaTable.exported = false;
 
     // -------------------------------------------------------
     // Stack Output via SSM Parameter Store
