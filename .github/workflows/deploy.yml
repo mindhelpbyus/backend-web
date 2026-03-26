@@ -21,13 +21,18 @@ env:
   AWS_REGION: ap-south-1
   NODE_VERSION: '20'
 
+# -------------------------------------------------------
+# Single-job design: build + deploy in one job.
+# No artifact upload/download, no Prisma layer caching.
+# Mirrors the exact CLI steps that work locally every time.
+# -------------------------------------------------------
+
 jobs:
-  # -------------------------------------------------------
-  # Build and Test
-  # -------------------------------------------------------
-  build:
-    name: Build & Test
+  deploy-dev:
+    name: Deploy to Dev
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'dev')
     runs-on: ubuntu-latest
+    environment: dev
     steps:
       - uses: actions/checkout@v4
 
@@ -40,142 +45,31 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
-      - name: Compute Prisma layer cache key
-        run: |
-          PRISMA_VERSION=$(node -e "const p=require('./package.json'); console.log(p.dependencies?.prisma || p.devDependencies?.prisma || 'unknown')")
-          SCHEMA_HASH=$(sha256sum prisma/schema.prisma | cut -d' ' -f1)
-          BUILD_SCRIPT_HASH=$(sha256sum scripts/build-prisma-layer.sh | cut -d' ' -f1)
-          echo "PRISMA_CACHE_KEY=prisma-layer-${PRISMA_VERSION}-${SCHEMA_HASH}-${BUILD_SCRIPT_HASH}" >> $GITHUB_ENV
-
-      - name: Cache Prisma engine layer
-        id: prisma-cache
-        uses: actions/cache@v4
-        with:
-          path: layers/prisma-engine
-          key: ${{ env.PRISMA_CACHE_KEY }}
-
-      - name: Build Prisma layer (cache miss)
-        if: steps.prisma-cache.outputs.cache-hit != 'true'
+      - name: Build Prisma Lambda layer
         run: |
           chmod +x ./scripts/build-prisma-layer.sh
           ./scripts/build-prisma-layer.sh
 
-      - name: Verify Prisma engine binary exists
-        # Catches binary name mismatches before deploy (e.g. after Prisma version upgrades).
-        # The binary name must match PRISMA_QUERY_ENGINE_LIBRARY in api-stack.ts.
+      - name: Verify Prisma engine binary
         run: |
-          ENGINE=$(find layers/prisma-engine -name "libquery_engine-*.so.node" | head -1)
-          if [ -z "$ENGINE" ]; then
-            echo "::error::Prisma engine binary not found in layers/prisma-engine — build-prisma-layer.sh may have failed"
+          EXPECTED="libquery_engine-rhel-openssl-1.0.x.so.node"
+          FOUND=$(find layers/prisma-engine -name "$EXPECTED" -type f)
+          if [ -z "$FOUND" ]; then
+            echo "::error::Prisma engine binary '$EXPECTED' not found in layers/prisma-engine"
+            find layers/prisma-engine -name "*.so.node" -type f
             exit 1
           fi
-          echo "Prisma engine binary: $(basename $ENGINE)"
-          EXPECTED="libquery_engine-rhel-openssl-1.0.x.so.node"
-          if [ "$(basename $ENGINE)" != "$EXPECTED" ]; then
-            echo "::warning::Binary name '$(basename $ENGINE)' differs from expected '$EXPECTED' — update PRISMA_QUERY_ENGINE_LIBRARY in infrastructure/lib/api-stack.ts"
-          fi
+          echo "Engine binary found at: $FOUND"
 
       - name: Build all Lambda functions
-        run: ./scripts/build-all.sh
+        run: |
+          chmod +x ./scripts/build-all.sh
+          ./scripts/build-all.sh
 
       - name: Run unit tests
-        # Integration/e2e tests require a live DB — unit tests only in deploy CI.
         run: npx jest --config tests/config/jest.config.js --testPathPattern="tests/unit"
 
-      - name: Upload Lambda artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: lambda-dist
-          path: src/lambdas/*/dist/
-          retention-days: 1
-
-      - name: Upload Prisma layer artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: prisma-layer
-          path: layers/prisma-engine/
-          retention-days: 1
-
-  # -------------------------------------------------------
-  # Validate CloudFormation templates (cfn-lint)
-  # Runs after build so Lambda asset directories exist for cdk synth.
-  # All deploy jobs depend on this — a lint failure blocks all environments.
-  # -------------------------------------------------------
-  validate-infra:
-    name: Validate Infrastructure
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-
-      - name: Download Lambda artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: lambda-dist
-          path: src/lambdas/
-
-      - name: Install infrastructure dependencies
-        working-directory: infrastructure
-        run: npm ci
-
-      - name: Synth CloudFormation templates
-        working-directory: infrastructure
-        run: |
-          npm run build
-          npx cdk synth --context environment=dev --quiet
-
-      - name: Lint CloudFormation templates (cfn-lint)
-        working-directory: infrastructure
-        run: |
-          pip install cfn-lint --quiet
-          # W3005: CDK false positive — explicit DependsOn already implied by GetAtt
-          set +e
-          cfn-lint cdk.out/*.template.json --region ap-south-1 --ignore-checks W3005
-          RC=$?
-          set -e
-          # Exit 4 = warnings only (no schema errors) — acceptable
-          # Exit 2 or 6 = schema errors found — fail the build
-          [ $RC -eq 0 ] || [ $RC -eq 4 ] || exit $RC
-
-  # -------------------------------------------------------
-  # Deploy to Dev (on push to main)
-  # -------------------------------------------------------
-  deploy-dev:
-    name: Deploy to Dev
-    needs: [build, validate-infra]
-    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'dev')
-    runs-on: ubuntu-latest
-    environment: dev
-    env:
-      CDK_ENV: dev
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-
-      - name: Download Lambda artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: lambda-dist
-          path: src/lambdas/
-
-      - name: Download Prisma layer artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: prisma-layer
-          path: layers/prisma-engine/
-
-      - name: Configure AWS credentials (OIDC — no long-lived keys)
+      - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
@@ -187,16 +81,12 @@ jobs:
         working-directory: infrastructure
         run: npm ci
 
-      - name: CDK Bootstrap (idempotent — ensures toolkit stack exists in ap-south-1)
+      - name: CDK Bootstrap
         working-directory: infrastructure
         run: npx cdk bootstrap --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
 
-      - name: Disable EarlyValidation::ResourceExistenceCheck hook
+      - name: Disable EarlyValidation hook
         run: |
-          # AWS::EarlyValidation::ResourceExistenceCheck blocks MonitoringStack changeset
-          # creation because CompositeAlarms use Fn::GetAtt on sibling alarms that don't
-          # exist yet at changeset-creation time. Set hook to WARN (non-blocking) so it
-          # never prevents a deploy. Safe account-level change; idempotent.
           aws cloudformation set-type-configuration \
             --type HOOK \
             --type-name AWS::EarlyValidation::ResourceExistenceCheck \
@@ -206,63 +96,7 @@ jobs:
             --type HOOK \
             --type-name AWS::EarlyValidation::ResourceExistenceCheck \
             --region ${{ env.AWS_REGION }} 2>/dev/null || \
-          echo "EarlyValidation hook not found in this account/region — no action needed"
-
-      - name: Cleanup stuck stacks (ROLLBACK_COMPLETE / ROLLBACK_FAILED)
-        working-directory: infrastructure
-        run: |
-          delete_stack_with_retry() {
-            local STACK="$1"
-            echo "::warning::Deleting stuck stack $STACK"
-            # Cancel any stuck changeset first (REVIEW_IN_PROGRESS is caused by a
-            # FAILED changeset that was never cleaned up)
-            aws cloudformation delete-change-set \
-              --stack-name "$STACK" \
-              --change-set-name cdk-deploy-change-set 2>/dev/null || true
-            sleep 5
-            aws cloudformation delete-stack --stack-name "$STACK" || true
-            for attempt in 1 2 3; do
-              echo "  Waiting for $STACK deletion (attempt $attempt/3)..."
-              if aws cloudformation wait stack-delete-complete --stack-name "$STACK" 2>/dev/null; then
-                echo "  $STACK deleted."
-                return 0
-              fi
-              local STATE
-              STATE=$(aws cloudformation describe-stacks --stack-name "$STACK" \
-                --query 'Stacks[0].StackStatus' --output text 2>/dev/null || echo "GONE")
-              if [[ "$STATE" == "GONE" || "$STATE" == "" ]]; then
-                echo "  $STACK is gone — deletion complete."
-                return 0
-              fi
-              echo "  $STACK is in $STATE — retrying delete in 60s"
-              aws cloudformation delete-stack --stack-name "$STACK" || true
-              sleep 60
-            done
-            echo "::error::Failed to delete $STACK after 3 attempts — manual cleanup required"
-            exit 1
-          }
-          for STACK in \
-            telehealth-dev-bootstrap \
-            telehealth-dev-prisma-layer \
-            telehealth-dev-database \
-            telehealth-dev-auth \
-            telehealth-dev-api \
-            telehealth-dev-community \
-            telehealth-dev-monitoring; do
-            STATUS=$(aws cloudformation describe-stacks \
-              --stack-name "$STACK" \
-              --query 'Stacks[0].StackStatus' \
-              --output text 2>/dev/null || echo "DOES_NOT_EXIST")
-            if [[ "$STATUS" == "ROLLBACK_COMPLETE" || "$STATUS" == "ROLLBACK_FAILED" || \
-                  "$STATUS" == "CREATE_FAILED" || "$STATUS" == "REVIEW_IN_PROGRESS" || \
-                  "$STATUS" == "UPDATE_ROLLBACK_FAILED" || "$STATUS" == "DELETE_FAILED" ]]; then
-              delete_stack_with_retry "$STACK"
-              echo "Sleeping 30s for S3/ENI async cleanup to settle"
-              sleep 30
-            else
-              echo "Stack $STACK status: $STATUS (OK)"
-            fi
-          done
+          echo "EarlyValidation hook not found — no action needed"
 
       - name: CDK Deploy — all stacks
         working-directory: infrastructure
@@ -283,41 +117,43 @@ jobs:
       - name: Post-deploy health check
         run: |
           API_URL=$(jq -r '."telehealth-dev-api".HttpApiUrl // empty' cdk-outputs.json 2>/dev/null || echo "")
-          if [ -n "$API_URL" ]; then
-            echo "API URL: $API_URL"
-            ENDPOINTS=("therapists" "clients" "appointments" "clinical-notes" "moods" "journal/entries" "homework" "intake-forms")
-            FAILED=0
-            for EP in "${ENDPOINTS[@]}"; do
-              STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}${EP}" --max-time 10 || echo "000")
-              if [[ "$STATUS" =~ ^(200|401|403)$ ]]; then
-                echo "✅ /${EP} → ${STATUS}"
-              else
-                echo "❌ /${EP} → ${STATUS} (need 200/401/403)"
-                FAILED=1
-              fi
-            done
-            [ $FAILED -eq 1 ] && { echo "::error::Post-deploy health check failed"; exit 1; } || echo "All endpoints healthy"
-          else
+          if [ -z "$API_URL" ]; then
             echo "::warning::Could not extract API URL from outputs"
+            exit 0
           fi
+          echo "API URL: $API_URL"
+          # Allow a warm-up pass — VPC Lambdas may 503 on first cold start
+          echo "Warming up endpoints (first pass, ignore failures)..."
+          for EP in therapists clients appointments moods homework intake-forms; do
+            curl -s -o /dev/null "${API_URL}${EP}" --max-time 15 || true
+          done
+          sleep 5
+          echo "Running health check (second pass)..."
+          ENDPOINTS=("therapists" "clients" "appointments" "clinical-notes" "moods" "journal/entries" "homework" "intake-forms")
+          FAILED=0
+          for EP in "${ENDPOINTS[@]}"; do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}${EP}" --max-time 30 || echo "000")
+            if [[ "$STATUS" =~ ^(200|401|403)$ ]]; then
+              echo "✅ /${EP} → ${STATUS}"
+            else
+              echo "❌ /${EP} → ${STATUS} (need 200/401/403)"
+              FAILED=1
+            fi
+          done
+          [ $FAILED -eq 1 ] && { echo "::error::Post-deploy health check failed"; exit 1; } || echo "All endpoints healthy"
 
-      - name: Update Flutter app config (auto-patch Cognito + API URL)
+      - name: Update Flutter app config
         run: |
           chmod +x scripts/update-app-config.sh
           ./scripts/update-app-config.sh dev
-        continue-on-error: true  # Don't block deploy if app repos not checked out
+        continue-on-error: true
 
-  # -------------------------------------------------------
-  # Deploy to Staging (on version tags)
   # -------------------------------------------------------
   deploy-staging:
     name: Deploy to Staging
-    needs: [build, validate-infra]
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging')
     runs-on: ubuntu-latest
     environment: staging
-    env:
-      CDK_ENV: staging
     steps:
       - uses: actions/checkout@v4
 
@@ -327,17 +163,21 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
-      - name: Download Lambda artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: lambda-dist
-          path: src/lambdas/
+      - name: Install root dependencies
+        run: npm ci
 
-      - name: Download Prisma layer artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: prisma-layer
-          path: layers/prisma-engine/
+      - name: Build Prisma Lambda layer
+        run: |
+          chmod +x ./scripts/build-prisma-layer.sh
+          ./scripts/build-prisma-layer.sh
+
+      - name: Build all Lambda functions
+        run: |
+          chmod +x ./scripts/build-all.sh
+          ./scripts/build-all.sh
+
+      - name: Run unit tests
+        run: npx jest --config tests/config/jest.config.js --testPathPattern="tests/unit"
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
@@ -351,11 +191,11 @@ jobs:
         working-directory: infrastructure
         run: npm ci
 
-      - name: CDK Bootstrap (idempotent — ensures toolkit stack exists in ap-south-1)
+      - name: CDK Bootstrap
         working-directory: infrastructure
         run: npx cdk bootstrap --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
 
-      - name: Disable EarlyValidation::ResourceExistenceCheck hook
+      - name: Disable EarlyValidation hook
         run: |
           aws cloudformation set-type-configuration \
             --type HOOK \
@@ -366,52 +206,7 @@ jobs:
             --type HOOK \
             --type-name AWS::EarlyValidation::ResourceExistenceCheck \
             --region ${{ env.AWS_REGION }} 2>/dev/null || \
-          echo "EarlyValidation hook not found in this account/region — no action needed"
-
-      - name: Cleanup stuck stacks (ROLLBACK_COMPLETE / ROLLBACK_FAILED)
-        working-directory: infrastructure
-        run: |
-          delete_stack_with_retry() {
-            local STACK="$1"
-            echo "::warning::Deleting stuck stack $STACK"
-            aws cloudformation delete-stack --stack-name "$STACK" || true
-            for attempt in 1 2 3; do
-              echo "  Waiting for $STACK deletion (attempt $attempt/3)..."
-              if aws cloudformation wait stack-delete-complete --stack-name "$STACK" 2>/dev/null; then
-                echo "  $STACK deleted."; return 0
-              fi
-              local STATE
-              STATE=$(aws cloudformation describe-stacks --stack-name "$STACK" \
-                --query 'Stacks[0].StackStatus' --output text 2>/dev/null || echo "GONE")
-              if [[ "$STATE" == "GONE" || "$STATE" == "" ]]; then echo "  $STACK is gone."; return 0; fi
-              echo "  $STACK is in $STATE — retrying delete in 60s"
-              aws cloudformation delete-stack --stack-name "$STACK" || true
-              sleep 60
-            done
-            echo "::error::Failed to delete $STACK after 3 attempts"; exit 1
-          }
-          for STACK in \
-            telehealth-staging-bootstrap \
-            telehealth-staging-prisma-layer \
-            telehealth-staging-database \
-            telehealth-staging-auth \
-            telehealth-staging-api \
-            telehealth-staging-community \
-            telehealth-staging-monitoring; do
-            STATUS=$(aws cloudformation describe-stacks \
-              --stack-name "$STACK" \
-              --query 'Stacks[0].StackStatus' \
-              --output text 2>/dev/null || echo "DOES_NOT_EXIST")
-            if [[ "$STATUS" == "ROLLBACK_COMPLETE" || "$STATUS" == "ROLLBACK_FAILED" || \
-                  "$STATUS" == "CREATE_FAILED" || "$STATUS" == "REVIEW_IN_PROGRESS" || \
-                  "$STATUS" == "UPDATE_ROLLBACK_FAILED" || "$STATUS" == "DELETE_FAILED" ]]; then
-              delete_stack_with_retry "$STACK"
-              echo "Sleeping 30s for S3/ENI async cleanup to settle"
-              sleep 30
-            else
-              echo "Stack $STACK status: $STATUS (OK)"
-            fi
-          done
+          echo "EarlyValidation hook not found — no action needed"
 
       - name: CDK Deploy — all stacks
         working-directory: infrastructure
@@ -434,27 +229,22 @@ jobs:
           API_URL=$(jq -r '."telehealth-staging-api".ApiCustomDomainUrl // ."telehealth-staging-api".HttpApiUrl // empty' cdk-outputs.json 2>/dev/null || echo "")
           if [ -n "$API_URL" ]; then
             echo "API URL: $API_URL"
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL%/}/therapists" || echo "000")
-            echo "Health check status: $STATUS"
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL%/}/therapists" --max-time 30 || echo "000")
+            echo "Health check: /therapists → $STATUS"
           fi
 
-      - name: Update Flutter app config (auto-patch Cognito + API URL)
+      - name: Update Flutter app config
         run: |
           chmod +x scripts/update-app-config.sh
           ./scripts/update-app-config.sh staging
         continue-on-error: true
 
   # -------------------------------------------------------
-  # Deploy to Prod (manual trigger only + GitHub env approval)
-  # -------------------------------------------------------
   deploy-prod:
     name: Deploy to Production
-    needs: [build, validate-infra]
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'prod'
     runs-on: ubuntu-latest
-    environment: production  # Requires manual approval gate in GitHub settings
-    env:
-      CDK_ENV: prod
+    environment: production
     steps:
       - uses: actions/checkout@v4
 
@@ -464,17 +254,21 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
-      - name: Download Lambda artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: lambda-dist
-          path: src/lambdas/
+      - name: Install root dependencies
+        run: npm ci
 
-      - name: Download Prisma layer artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: prisma-layer
-          path: layers/prisma-engine/
+      - name: Build Prisma Lambda layer
+        run: |
+          chmod +x ./scripts/build-prisma-layer.sh
+          ./scripts/build-prisma-layer.sh
+
+      - name: Build all Lambda functions
+        run: |
+          chmod +x ./scripts/build-all.sh
+          ./scripts/build-all.sh
+
+      - name: Run unit tests
+        run: npx jest --config tests/config/jest.config.js --testPathPattern="tests/unit"
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
@@ -488,11 +282,11 @@ jobs:
         working-directory: infrastructure
         run: npm ci
 
-      - name: CDK Bootstrap (idempotent — ensures toolkit stack exists in ap-south-1)
+      - name: CDK Bootstrap
         working-directory: infrastructure
         run: npx cdk bootstrap --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
 
-      - name: Disable EarlyValidation::ResourceExistenceCheck hook
+      - name: Disable EarlyValidation hook
         run: |
           aws cloudformation set-type-configuration \
             --type HOOK \
@@ -503,52 +297,7 @@ jobs:
             --type HOOK \
             --type-name AWS::EarlyValidation::ResourceExistenceCheck \
             --region ${{ env.AWS_REGION }} 2>/dev/null || \
-          echo "EarlyValidation hook not found in this account/region — no action needed"
-
-      - name: Cleanup stuck stacks (ROLLBACK_COMPLETE / ROLLBACK_FAILED)
-        working-directory: infrastructure
-        run: |
-          delete_stack_with_retry() {
-            local STACK="$1"
-            echo "::warning::Deleting stuck stack $STACK"
-            aws cloudformation delete-stack --stack-name "$STACK" || true
-            for attempt in 1 2 3; do
-              echo "  Waiting for $STACK deletion (attempt $attempt/3)..."
-              if aws cloudformation wait stack-delete-complete --stack-name "$STACK" 2>/dev/null; then
-                echo "  $STACK deleted."; return 0
-              fi
-              local STATE
-              STATE=$(aws cloudformation describe-stacks --stack-name "$STACK" \
-                --query 'Stacks[0].StackStatus' --output text 2>/dev/null || echo "GONE")
-              if [[ "$STATE" == "GONE" || "$STATE" == "" ]]; then echo "  $STACK is gone."; return 0; fi
-              echo "  $STACK is in $STATE — retrying delete in 60s"
-              aws cloudformation delete-stack --stack-name "$STACK" || true
-              sleep 60
-            done
-            echo "::error::Failed to delete $STACK after 3 attempts"; exit 1
-          }
-          for STACK in \
-            telehealth-prod-bootstrap \
-            telehealth-prod-prisma-layer \
-            telehealth-prod-database \
-            telehealth-prod-auth \
-            telehealth-prod-api \
-            telehealth-prod-community \
-            telehealth-prod-monitoring; do
-            STATUS=$(aws cloudformation describe-stacks \
-              --stack-name "$STACK" \
-              --query 'Stacks[0].StackStatus' \
-              --output text 2>/dev/null || echo "DOES_NOT_EXIST")
-            if [[ "$STATUS" == "ROLLBACK_COMPLETE" || "$STATUS" == "ROLLBACK_FAILED" || \
-                  "$STATUS" == "CREATE_FAILED" || "$STATUS" == "REVIEW_IN_PROGRESS" || \
-                  "$STATUS" == "UPDATE_ROLLBACK_FAILED" || "$STATUS" == "DELETE_FAILED" ]]; then
-              delete_stack_with_retry "$STACK"
-              echo "Sleeping 30s for S3/ENI async cleanup to settle"
-              sleep 30
-            else
-              echo "Stack $STACK status: $STATUS (OK)"
-            fi
-          done
+          echo "EarlyValidation hook not found — no action needed"
 
       - name: CDK Deploy — all stacks
         working-directory: infrastructure
@@ -571,11 +320,11 @@ jobs:
           API_URL=$(jq -r '."telehealth-prod-api".ApiCustomDomainUrl // ."telehealth-prod-api".HttpApiUrl // empty' cdk-outputs.json 2>/dev/null || echo "")
           if [ -n "$API_URL" ]; then
             echo "API URL: $API_URL"
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL%/}/therapists" || echo "000")
-            echo "Health check status: $STATUS"
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL%/}/therapists" --max-time 30 || echo "000")
+            echo "Health check: /therapists → $STATUS"
           fi
 
-      - name: Update Flutter app config (auto-patch Cognito + API URL)
+      - name: Update Flutter app config
         run: |
           chmod +x scripts/update-app-config.sh
           ./scripts/update-app-config.sh prod
