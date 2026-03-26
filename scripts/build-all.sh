@@ -73,9 +73,16 @@ build_lambda() {
     # Plain-JS lambdas: have index.js at the root + a build script that copies it to dist/.
     # CDK loads Code.fromAsset(root) so index.js just needs to exist at the root.
     if [ -f "$dir/index.js" ]; then
-      # Run the build script if one exists (copies index.js → dist/handler.js)
-      if [ -f "$dir/package.json" ] && grep -q '"build"' "$dir/package.json" 2>/dev/null; then
-        (cd "$dir" && npm run build 2>/dev/null) || true   # non-fatal: CDK uses root, not dist/
+      # Install production dependencies so CDK bundles them into the zip.
+      # Lambda Node.js 20.x runtime includes all @aws-sdk v3 packages, but explicitly
+      # bundling them pins the exact version and avoids runtime-version drift.
+      if [ -f "$dir/package.json" ]; then
+        if [ ! -d "$dir/node_modules" ] || [ "$dir/package.json" -nt "$dir/node_modules/.package-lock.json" ]; then
+          (cd "$dir" && npm install --omit=dev --silent) || {
+            print_error "$name: npm install failed"
+            return 1
+          }
+        fi
       fi
       print_success "$name (plain-JS, index.js present)"
       return 0
