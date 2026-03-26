@@ -198,6 +198,8 @@ export class ApiStack extends cdk.Stack {
       // The Lambda receives a fully-formed connection string with the real password.
       DATABASE_URL: databaseUrl,
       DB_SECRET_ARN: databaseStack.dbCredentials.secretArn,
+      // Prisma engine binary path — in Lambda layer at /opt/nodejs/
+      PRISMA_QUERY_ENGINE_LIBRARY: PRISMA_LAYER_ENGINE_PATH,
       // Security
       JWT_SECRET_ARN: jwtSecret.secretArn,
       NODE_TLS_REJECT_UNAUTHORIZED: '0',
