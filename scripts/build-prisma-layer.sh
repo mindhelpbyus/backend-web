@@ -121,6 +121,25 @@ else
   print_success "Local build complete (verify binary compatibility before deploying to prod)"
 fi
 
+# -------------------------------------------------------
+# Post-build: ensure engine binary exists at BOTH known paths.
+# Different Prisma versions / build methods place the binary in different
+# locations. Lambda functions reference .prisma/client/ via
+# PRISMA_QUERY_ENGINE_LIBRARY, but some builds only produce @prisma/engines/.
+# Copy whichever exists to both paths so the layer always works.
+# -------------------------------------------------------
+BINARY_NAME="libquery_engine-rhel-openssl-1.0.x.so.node"
+DEST_CLIENT="$LAYER_DIR/nodejs/node_modules/.prisma/client/$BINARY_NAME"
+DEST_ENGINES="$LAYER_DIR/nodejs/node_modules/@prisma/engines/$BINARY_NAME"
+
+FOUND_BINARY=$(find "$LAYER_DIR" -name "$BINARY_NAME" -type f | head -1)
+if [ -n "$FOUND_BINARY" ]; then
+  mkdir -p "$(dirname "$DEST_CLIENT")"
+  mkdir -p "$(dirname "$DEST_ENGINES")"
+  [ ! -f "$DEST_CLIENT"  ] && cp "$FOUND_BINARY" "$DEST_CLIENT"  && print_status "Copied engine → .prisma/client/"
+  [ ! -f "$DEST_ENGINES" ] && cp "$FOUND_BINARY" "$DEST_ENGINES" && print_status "Copied engine → @prisma/engines/"
+fi
+
 # Verify the engine binary exists
 ENGINE_PATH=$(find "$LAYER_DIR" -name "libquery_engine-*.so.node" 2>/dev/null | head -1)
 if [ -z "$ENGINE_PATH" ]; then
