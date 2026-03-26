@@ -2,8 +2,14 @@
   "name": "db-migrator-lambda",
   "version": "1.0.0",
   "scripts": {
-    "build": "npx webpack --mode production && cp -r ../../../prisma/migrations dist/"
+    "build": "webpack --mode production && cp -r ../../../prisma/migrations dist/"
   },
   "dependencies": {},
-  "devDependencies": {}
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.119",
+    "ts-loader": "^9.0.0",
+    "typescript": "^5.0.0",
+    "webpack": "^5.0.0",
+    "webpack-cli": "^5.0.0"
+  }
 }

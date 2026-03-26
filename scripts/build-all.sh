@@ -90,7 +90,7 @@ build_lambda() {
   if [ -f "$dir/package.json" ]; then
     # Install dependencies if node_modules is missing or package.json is newer
     if [ ! -d "$dir/node_modules" ] || [ "$dir/package.json" -nt "$dir/node_modules/.package-lock.json" ]; then
-      (cd "$dir" && npm install --omit=dev --silent 2>&1) || {
+      (cd "$dir" && npm install --omit=dev) || {
         print_error "$name: npm install failed"
         return 1
       }
@@ -98,7 +98,7 @@ build_lambda() {
 
     # Run build if build script exists
     if grep -q '"build"' "$dir/package.json" 2>/dev/null; then
-      (cd "$dir" && npm run build --silent 2>&1) || {
+      (cd "$dir" && npm run build) || {
         print_error "$name: npm run build failed"
         return 1
       }
