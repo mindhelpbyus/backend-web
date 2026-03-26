@@ -36,7 +36,7 @@ export interface ApiStackProps extends cdk.StackProps {
  * Lambda function names are aligned to the actual directories under
  * src/lambdas/ so that CodeUri paths resolve correctly:
  *   clients, therapists, therapist-profile, therapist-availability,
- *   therapist-search, therapist-aggregation, consultation-services,
+ *   therapist-search, therapist-aggregation,
  *   appointments, clinical-notes
  */
 export class ApiStack extends cdk.Stack {
@@ -50,7 +50,7 @@ export class ApiStack extends cdk.Stack {
   public readonly therapistAvailabilityFunction: lambda.Function;
   public readonly therapistSearchFunction: lambda.Function;
   public readonly therapistAggregationFunction: lambda.Function;
-  public readonly consultationServicesFunction: lambda.Function;
+
   public readonly appointmentsFunction: lambda.Function;
   public readonly clinicalNotesFunction: lambda.Function;
   public readonly journalFunction: lambda.Function;
@@ -255,12 +255,6 @@ export class ApiStack extends cdk.Stack {
       },
       vpcConfig, prismaLayer,
       1024,
-    );
-
-    this.consultationServicesFunction = this.createLambdaFunction(
-      'ConsultationServicesFunction', 'consultation-services', environment, config,
-      { ...commonEnvironment, SERVICE_NAME: 'consultation-services' },
-      vpcConfig, prismaLayer,
     );
 
     this.appointmentsFunction = this.createLambdaFunction(
@@ -535,9 +529,6 @@ export class ApiStack extends cdk.Stack {
     const therapistAggregationIntegration = new integrations.HttpLambdaIntegration(
       'TherapistAggregationIntegration', this.therapistAggregationFunction
     );
-    const consultationServicesIntegration = new integrations.HttpLambdaIntegration(
-      'ConsultationServicesIntegration', this.consultationServicesFunction
-    );
     const appointmentsIntegration = new integrations.HttpLambdaIntegration(
       'AppointmentsIntegration', this.appointmentsFunction
     );
@@ -657,18 +648,6 @@ export class ApiStack extends cdk.Stack {
       path: '/therapists/search/advanced',
       methods: [apigateway.HttpMethod.GET],
       integration: therapistAggregationIntegration,
-    });
-
-    // --- Consultation Services ---
-    this.httpApi.addRoutes({
-      path: '/therapists/{therapistId}/services',
-      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
-      integration: consultationServicesIntegration,
-    });
-    this.httpApi.addRoutes({
-      path: '/therapists/{therapistId}/services/{serviceId}',
-      methods: [apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
-      integration: consultationServicesIntegration,
     });
 
     // --- Appointments ---

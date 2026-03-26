@@ -10,6 +10,46 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
   console.log('Clients Lambda - Path:', path, 'Method:', method);
 
   try {
+    // GET /clients - List all clients (with optional pagination)
+    if (path === '/clients' && method === 'GET') {
+      const params = event.queryStringParameters || {};
+      const page = parseInt(params.page || '1', 10);
+      const limit = Math.min(parseInt(params.limit || '50', 10), 100);
+      const skip = (page - 1) * limit;
+
+      const [users, total] = await Promise.all([
+        prisma.user.findMany({
+          where: { role: 'client' },
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            role: true,
+            cognitoId: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take: limit,
+        }),
+        prisma.user.count({ where: { role: 'client' } }),
+      ]);
+
+      return {
+        statusCode: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
+        },
+        body: JSON.stringify({
+          success: true,
+          data: users,
+          pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+        }),
+      };
+    }
+
     // GET /clients/by-cognito-id/{cognitoId} - Get backend client ID by Cognito ID
     const cognitoIdMatch = path.match(/^\/clients\/by-cognito-id\/(.+)$/);
     if (cognitoIdMatch && method === 'GET') {
@@ -500,7 +540,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       body: JSON.stringify({
         success: false,
         error: 'Route not found',
-        message: 'Supported routes: GET /clients/by-cognito-id/{cognitoId}, POST /clients, GET /clients/{clientId}, PUT /clients/{clientId}, PUT /clients/{clientId}/favorite, GET /clients/{clientId}/therapist, GET /therapist/{therapistId}/clients',
+        message: 'Supported routes: GET /clients, GET /clients/by-cognito-id/{cognitoId}, POST /clients, GET /clients/{clientId}, PUT /clients/{clientId}, PUT /clients/{clientId}/favorite, GET /clients/{clientId}/therapist, GET /therapist/{therapistId}/clients',
         path: path,
         method: method
       })
