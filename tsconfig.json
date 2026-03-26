@@ -27,6 +27,6 @@
       "@tests/*": ["tests/*"]
     }
   },
-  "include": ["src/**/*", "tests/**/*"],
-  "exclude": ["cdk.out", "**/node_modules", "**/dist"]
+  "include": ["src/**/*", "tests/unit/**/*", "tests/config/**/*", "tests/helpers/**/*"],
+  "exclude": ["cdk.out", "**/node_modules", "**/dist", "tests/e2e/**/*", "tests/integration/**/*"]
 }
