@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find /Users/prabuv/MentalHealthProject/backend-initial/src/lambdas/therapist-availability -type f -name *.ts)"
+    ]
+  }
+}

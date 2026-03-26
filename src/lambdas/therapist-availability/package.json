@@ -4,6 +4,8 @@
   "description": "Lambda function for managing therapist availability and time slots",
   "main": "dist/handler.js",
   "scripts": {
+    "build": "webpack --mode production",
+    "build:dev": "webpack --mode development",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
