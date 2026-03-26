@@ -4,7 +4,9 @@
   "scripts": {
     "build": "webpack --mode production && cp -r ../../../prisma/migrations dist/"
   },
-  "dependencies": {},
+  "dependencies": {
+    "pg": "^8.11.3"
+  },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.119",
     "ts-loader": "^9.0.0",

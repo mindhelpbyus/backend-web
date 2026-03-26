@@ -16,6 +16,8 @@ prisma/**/*.d.ts
 # Exceptions: keep committed JS/TS files that are sources (not compiled outputs)
 !src/local-dev/**/*.js
 !src/local-dev/**/*.d.ts
+# Plain-JS lambdas ship index.js as their source (no TypeScript build step)
+!src/lambdas/*/index.js
 
 # CDK outputs (generated — do NOT commit)
 cdk/cdk.out/

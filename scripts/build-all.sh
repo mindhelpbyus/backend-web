@@ -67,8 +67,21 @@ build_lambda() {
   local name="$1"
   local dir="$LAMBDAS_DIR/$name"
 
-  # If no source directory exists, the Lambda is pre-built
+  # If no source directory exists, the Lambda is either pre-built (dist/) or
+  # a plain-JS lambda with an index.js at the root (chat-handler, device-token-storage, etc.)
   if [ ! -d "$dir/src" ]; then
+    # Plain-JS lambdas: have index.js at the root + a build script that copies it to dist/.
+    # CDK loads Code.fromAsset(root) so index.js just needs to exist at the root.
+    if [ -f "$dir/index.js" ]; then
+      # Run the build script if one exists (copies index.js → dist/handler.js)
+      if [ -f "$dir/package.json" ] && grep -q '"build"' "$dir/package.json" 2>/dev/null; then
+        (cd "$dir" && npm run build 2>/dev/null) || true   # non-fatal: CDK uses root, not dist/
+      fi
+      print_success "$name (plain-JS, index.js present)"
+      return 0
+    fi
+
+    # Pre-built lambdas: CDK uses Code.fromAsset(dist/).
     # If dist/lambda.zip exists but handler.js doesn't, extract the zip.
     # CDK uses Code.fromAsset(dist/) which uploads directory CONTENTS — it does NOT
     # open lambda.zip. So we must extract the zip to get handler.js at the top level.
@@ -79,7 +92,8 @@ build_lambda() {
       }
       print_success "$name (extracted from lambda.zip)"
     elif [ ! -d "$dir/dist" ]; then
-      print_warning "$name: no dist/ and no lambda.zip — skipping (will fail CDK deploy)"
+      print_error "$name: no index.js, no dist/, and no lambda.zip — CDK deploy will fail"
+      return 1
     else
       print_success "$name (pre-built, handler.js present)"
     fi
