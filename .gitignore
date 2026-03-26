@@ -60,6 +60,8 @@ venv/
 # Misc build artifacts
 coverage/
 *.zip
+# Exception: pre-built Lambda deployment packages must be in git for CI
+!src/lambdas/*/dist/lambda.zip
 *.pid
 
 # CDK context cache

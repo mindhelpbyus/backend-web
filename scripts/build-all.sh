@@ -101,6 +101,9 @@ build_lambda() {
     elif [ ! -d "$dir/dist" ]; then
       print_error "$name: no index.js, no dist/, and no lambda.zip — CDK deploy will fail"
       return 1
+    elif [ ! -f "$dir/dist/handler.js" ]; then
+      print_error "$name: dist/ exists but handler.js missing — check if lambda.zip needs to be tracked in git"
+      return 1
     else
       print_success "$name (pre-built, handler.js present)"
     fi
