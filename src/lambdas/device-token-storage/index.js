@@ -71,7 +71,21 @@ exports.handler = async (event) => {
       if (!userId) return respond(401, { error: 'Unauthorized' });
 
       const body = JSON.parse(event.body || '{}');
-      const { deviceId, token, platform, appVersion } = body;
+      
+      // Support old client apps that sent deviceToken instead of deviceId + token
+      const token = body.token || body.deviceToken;
+      const platform = body.platform;
+      const appVersion = body.appVersion || body.deviceInfo?.appVersion;
+      
+      let deviceId = body.deviceId || body.endpointId;
+      if (!deviceId && token && platform) {
+        const crypto = require('crypto');
+        const hash = crypto.createHash('sha256')
+          .update(`${token}-${platform}`)
+          .digest('hex');
+        deviceId = `${platform.toLowerCase()}-${hash.substring(0, 32)}`;
+      }
+
       if (!deviceId || !token || !platform) {
         return respond(400, { error: 'deviceId, token, and platform are required' });
       }
