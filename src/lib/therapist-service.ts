@@ -234,6 +234,44 @@ export class TherapistService {
   }
 
   /**
+   * Get therapist by cognitoId
+   * 
+   * @param cognitoId - Therapist cognitoId
+   * @returns Therapist with profile or null
+   */
+  async getTherapistByCognitoId(cognitoId: string): Promise<any> {
+    try {
+      logger.info('Fetching therapist by cognitoId', { cognitoId });
+
+      const therapist = await this.prisma.user.findUnique({
+        where: { cognitoId },
+        include: { therapistProfile: true },
+      });
+
+      if (!therapist) {
+        logger.warn('Therapist not found by cognitoId', { cognitoId });
+        return null;
+      }
+
+      if (therapist.role !== 'therapist') {
+        logger.warn('User is not a therapist', {
+          cognitoId,
+          role: therapist.role,
+        });
+        return null;
+      }
+
+      return therapist;
+    } catch (error) {
+      logger.error('Error fetching therapist by cognitoId', {
+        cognitoId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
+  }
+
+  /**
    * List therapists with optional filters
    * 
    * @param filters - Filter options

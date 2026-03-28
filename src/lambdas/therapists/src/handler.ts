@@ -51,6 +51,19 @@ function jsonResponse(statusCode: number, body: string): APIGatewayProxyResultV2
   });
 }
 
+async function resolveTherapistId(id: string, event: any): Promise<number> {
+  if (id === 'me') {
+    const claims = event.requestContext?.authorizer?.jwt?.claims || event.requestContext?.authorizer?.claims || {};
+    const cognitoId = claims.sub || claims.username;
+    if (cognitoId) {
+      const t = await therapistService.getTherapistByCognitoId(cognitoId);
+      if (t) return t.id;
+    }
+    return NaN;
+  }
+  return parseInt(id);
+}
+
 const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
   // Parse event if it's a string
   let parsedEvent = event;
@@ -368,7 +381,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info('Fetching therapist', doctorContext);
 
         try {
-          const therapistId = parseInt(doctorId);
+          const therapistId = await resolveTherapistId(doctorId, parsedEvent);
           if (isNaN(therapistId)) {
             logger.warn('Invalid therapist ID format', doctorContext);
             monitor.end(false);
@@ -468,7 +481,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
         });
 
         try {
-          const therapistId = parseInt(doctorId);
+          const therapistId = await resolveTherapistId(doctorId, parsedEvent);
           if (isNaN(therapistId)) {
             logger.warn('Invalid therapist ID format', doctorContext);
             monitor.end(false);
@@ -672,7 +685,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info('Deleting therapist', doctorContext);
 
         try {
-          const therapistId = parseInt(doctorId);
+          const therapistId = await resolveTherapistId(doctorId, parsedEvent);
           if (isNaN(therapistId)) {
             logger.warn('Invalid therapist ID format', doctorContext);
             monitor.end(false);
@@ -751,7 +764,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info('Fetching therapist profile', profileContext);
         
         try {
-          const therapistIdNum = parseInt(therapistId);
+          const therapistIdNum = await resolveTherapistId(therapistId, parsedEvent);
           if (isNaN(therapistIdNum)) {
             logger.warn('Invalid therapist ID format', profileContext);
             monitor.end(false);
@@ -818,7 +831,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
         logger.info('Processing therapist profile creation request', profileContext);
 
         try {
-          const therapistIdNum = parseInt(therapistId);
+          const therapistIdNum = await resolveTherapistId(therapistId, parsedEvent);
           if (isNaN(therapistIdNum)) {
             logger.warn('Invalid therapist ID format', profileContext);
             monitor.end(false);
@@ -916,7 +929,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
         });
         
         try {
-          const therapistIdNum = parseInt(therapistId);
+          const therapistIdNum = await resolveTherapistId(therapistId, parsedEvent);
           if (isNaN(therapistIdNum)) {
             logger.warn('Invalid therapist ID format', profileContext);
             monitor.end(false);
