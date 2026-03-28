@@ -66,9 +66,10 @@ export class AvailabilityService {
         processed[day] = this.buildDayEntry(entry);
       }
 
-      const profile = await this.prisma.therapistProfile.update({
+      const profile = await this.prisma.therapistProfile.upsert({
         where: { userId },
-        data: { weeklySchedule: processed as any },
+        update: { weeklySchedule: processed as any },
+        create: { userId, weeklySchedule: processed as any },
         include: { user: true },
       });
 
