@@ -95,21 +95,15 @@ const handlerImpl = async (event) => {
             }
             logger.info('Processing therapist creation request', {
                 ...logContext,
-                email: body.email,
-                firstName: body.firstName,
-                lastName: body.lastName,
                 name: body.name,
-                location: body.location,
-                source: 'signup'
+                location: body.location
             });
-            // Extract first and last name — accept either a full 'name' field or separate 'firstName'/'lastName'
-            const nameParts = body.name ? body.name.split(' ') : [];
-            const firstName = body.firstName || nameParts[0] || '';
-            const lastName = body.lastName || nameParts.slice(1).join(' ') || '';
-            // Check for duplicate therapist (only if name and location are provided)
-            const isDuplicate = (firstName || lastName || body.location)
-                ? await therapistService.checkDuplicateTherapist(firstName, lastName, body.location)
-                : false;
+            // Extract first and last name from full name
+            const nameParts = body.name.split(' ');
+            const firstName = nameParts[0] || '';
+            const lastName = nameParts.slice(1).join(' ') || '';
+            // Check for duplicate therapist
+            const isDuplicate = await therapistService.checkDuplicateTherapist(firstName, lastName, body.location);
             if (isDuplicate) {
                 logger.warn('Therapist creation attempt with duplicate name/location', {
                     ...logContext,
@@ -177,60 +171,6 @@ const handlerImpl = async (event) => {
             }
         }
         // Get all therapists with pagination
-        // GET /therapists/me — resolve the calling therapist's integer ID from their Cognito JWT sub
-        if (path === "/therapists/me" && method === "GET") {
-            try {
-                const authHeader = parsedEvent.headers?.Authorization || parsedEvent.headers?.authorization || '';
-                const token = authHeader.replace(/^Bearer\s+/i, '');
-                if (!token) {
-                    return jsonResponse(401, JSON.stringify({ error: 'Missing Authorization header' }));
-                }
-                // Decode JWT payload (no verification needed — API Gateway already validates the token)
-                const payloadBase64 = token.split('.')[1];
-                if (!payloadBase64) {
-                    return jsonResponse(401, JSON.stringify({ error: 'Invalid token format' }));
-                }
-                const payload = JSON.parse(Buffer.from(payloadBase64, 'base64').toString('utf8'));
-                const cognitoSub = payload.sub;
-                const email = payload.email;
-                if (!cognitoSub && !email) {
-                    return jsonResponse(401, JSON.stringify({ error: 'Token missing sub and email claims' }));
-                }
-                // Look up user by cognitoId first, then fall back to email
-                let user = null;
-                if (cognitoSub) {
-                    user = await prisma.user.findUnique({
-                        where: { cognitoId: cognitoSub },
-                        include: { therapistProfile: true }
-                    });
-                }
-                if (!user && email) {
-                    user = await prisma.user.findUnique({
-                        where: { email },
-                        include: { therapistProfile: true }
-                    });
-                    // Backfill cognitoId if missing
-                    if (user && cognitoSub && !user.cognitoId) {
-                        user = await prisma.user.update({
-                            where: { id: user.id },
-                            data: { cognitoId: cognitoSub },
-                            include: { therapistProfile: true }
-                        });
-                    }
-                }
-                if (!user) {
-                    return jsonResponse(404, JSON.stringify({ error: 'Therapist not found' }));
-                }
-                // Return full profile data converted to snake_case, wrapped in standard success envelope
-                const meResponse = toSnakeCase(user);
-                const successResponse = errorHandler.formatSuccessResponse(meResponse, requestId);
-                return jsonResponse(successResponse.statusCode, successResponse.body);
-            }
-            catch (err) {
-                logger.error('Error in /therapists/me', { error: err instanceof Error ? err.message : String(err) });
-                return jsonResponse(500, JSON.stringify({ error: 'Internal server error' }));
-            }
-        }
         if (path === "/therapists" && method === "GET") {
             const monitor = new logger_1.PerformanceMonitor(logger, 'list_therapists', logContext);
             const queryParams = parsedEvent.queryStringParameters || {};
@@ -466,20 +406,7 @@ const handlerImpl = async (event) => {
                     }
                     // Prepare update data
                     const updateTherapistData = {};
-                    // Accept combined 'name' field OR separate firstName/lastName
-                    if (updateData.firstName !== undefined) {
-                        updateTherapistData.firstName = updateData.firstName;
-                    }
-                    if (updateData.lastName !== undefined) {
-                        updateTherapistData.lastName = updateData.lastName;
-                    }
-                    if (updateData.first_name !== undefined && !updateData.firstName) {
-                        updateTherapistData.firstName = updateData.first_name;
-                    }
-                    if (updateData.last_name !== undefined && !updateData.lastName) {
-                        updateTherapistData.lastName = updateData.last_name;
-                    }
-                    if (updateData.name && !updateData.firstName && !updateData.first_name) {
+                    if (updateData.name) {
                         const nameParts = updateData.name.split(' ');
                         updateTherapistData.firstName = nameParts[0] || '';
                         updateTherapistData.lastName = nameParts.slice(1).join(' ') || '';
@@ -487,24 +414,13 @@ const handlerImpl = async (event) => {
                     if (updateData.isActive !== undefined) {
                         updateTherapistData.isActive = updateData.isActive;
                     }
-                    // Map bio correctly — bio field takes priority over legacy title
-                    if (updateData.bio !== undefined) {
-                        updateTherapistData.bio = updateData.bio;
-                    } else if (updateData.title !== undefined) {
+                    if (updateData.title !== undefined) {
                         updateTherapistData.bio = updateData.title;
                     }
                     if (updateData.gender !== undefined) {
                         updateTherapistData.gender = updateData.gender;
                     }
-                    if (updateData.phone !== undefined) {
-                        updateTherapistData.phone = updateData.phone;
-                    }
-                    if (updateData.phoneNumber !== undefined && !updateData.phone) {
-                        updateTherapistData.phone = updateData.phoneNumber;
-                    }
-                    if (updateData.languagesSpoken !== undefined) {
-                        updateTherapistData.languagesSpoken = updateData.languagesSpoken;
-                    } else if (updateData.language !== undefined) {
+                    if (updateData.language !== undefined) {
                         updateTherapistData.languagesSpoken = updateData.language;
                     }
                     if (updateData.rating !== undefined) {
@@ -512,40 +428,12 @@ const handlerImpl = async (event) => {
                     }
                     if (updateData.yearsExperience !== undefined) {
                         updateTherapistData.yearsOfExperience = updateData.yearsExperience;
-                    } else if (updateData.yearsOfExperience !== undefined) {
-                        updateTherapistData.yearsOfExperience = updateData.yearsOfExperience;
                     }
-                    if (updateData.profilePhoto !== undefined) {
-                        updateTherapistData.profilePhoto = updateData.profilePhoto;
-                    } else if (updateData.imagePath !== undefined) {
+                    if (updateData.imagePath !== undefined) {
                         updateTherapistData.profilePhoto = updateData.imagePath;
-                    } else if (updateData.profileImageUrl !== undefined) {
-                        updateTherapistData.profilePhoto = updateData.profileImageUrl;
                     }
                     if (updateData.location !== undefined) {
                         updateTherapistData.location = updateData.location;
-                    }
-                    if (updateData.licenseNumber !== undefined) {
-                        updateTherapistData.licenseNumber = updateData.licenseNumber;
-                    }
-                    if (updateData.clinicalSpecialties !== undefined) {
-                        updateTherapistData.clinicalSpecialties = updateData.clinicalSpecialties;
-                    } else if (updateData.clinical_specialties !== undefined) {
-                        updateTherapistData.clinicalSpecialties = updateData.clinical_specialties;
-                    }
-                    if (updateData.therapeuticModalities !== undefined) {
-                        updateTherapistData.therapeuticModalities = updateData.therapeuticModalities;
-                    }
-                    if (updateData.sessionFees !== undefined) {
-                        updateTherapistData.sessionFees = typeof updateData.sessionFees === 'string' ? parseFloat(updateData.sessionFees) : updateData.sessionFees;
-                    } else if (updateData.session_fees !== undefined) {
-                        updateTherapistData.sessionFees = typeof updateData.session_fees === 'string' ? parseFloat(updateData.session_fees) : updateData.session_fees;
-                    }
-                    if (updateData.introFee !== undefined) {
-                        updateTherapistData.introFee = typeof updateData.introFee === 'string' ? parseFloat(updateData.introFee) : updateData.introFee;
-                    }
-                    if (updateData.regularFee !== undefined) {
-                        updateTherapistData.regularFee = typeof updateData.regularFee === 'string' ? parseFloat(updateData.regularFee) : updateData.regularFee;
                     }
                     if (Object.keys(updateTherapistData).length === 0) {
                         logger.logValidationError(['no fields to update'], doctorContext);
@@ -785,35 +673,13 @@ const handlerImpl = async (event) => {
                         });
                         return jsonResponse(errorResponse.statusCode, errorResponse.body);
                     }
-                    // Build update data for TherapistProfile — map all Flutter-sent fields
+                    // Build update data
                     const therapistUpdateData = {};
-                    if (body.specialties) therapistUpdateData.clinicalSpecialties = body.specialties;
-                    if (body.clinicalSpecialties) therapistUpdateData.clinicalSpecialties = body.clinicalSpecialties;
-                    if (body.clinical_specialties) therapistUpdateData.clinicalSpecialties = body.clinical_specialties;
-                    if (body.therapeuticModalities) therapistUpdateData.therapeuticModalities = body.therapeuticModalities;
-                    if (body.bio) therapistUpdateData.bio = body.bio;
-                    if (body.location) therapistUpdateData.location = body.location;
-                    if (body.licenseNumber) therapistUpdateData.licenseNumber = body.licenseNumber;
-                    if (body.languagesSpoken) therapistUpdateData.languagesSpoken = body.languagesSpoken;
-                    if (body.yearsOfExperience !== undefined) therapistUpdateData.yearsOfExperience = body.yearsOfExperience;
-                    if (body.yearsExperience !== undefined) therapistUpdateData.yearsOfExperience = body.yearsExperience;
-                    if (body.sessionFees !== undefined) therapistUpdateData.sessionFees = typeof body.sessionFees === 'string' ? parseFloat(body.sessionFees) : body.sessionFees;
-                    if (body.session_fees !== undefined) therapistUpdateData.sessionFees = typeof body.session_fees === 'string' ? parseFloat(body.session_fees) : body.session_fees;
-                    if (body.introFee !== undefined) therapistUpdateData.introFee = typeof body.introFee === 'string' ? parseFloat(body.introFee) : body.introFee;
-                    if (body.regularFee !== undefined) therapistUpdateData.regularFee = typeof body.regularFee === 'string' ? parseFloat(body.regularFee) : body.regularFee;
-                    if (body.profilePhoto || body.profileImageUrl) therapistUpdateData.profilePhoto = body.profilePhoto || body.profileImageUrl;
-                    // Also update User-level fields (firstName, lastName, phone, gender) via TherapistService
-                    const userUpdateData = {};
-                    if (body.firstName) userUpdateData.firstName = body.firstName;
-                    if (body.first_name && !body.firstName) userUpdateData.firstName = body.first_name;
-                    if (body.lastName) userUpdateData.lastName = body.lastName;
-                    if (body.last_name && !body.lastName) userUpdateData.lastName = body.last_name;
-                    if (body.phone) userUpdateData.phone = body.phone;
-                    if (body.phoneNumber && !body.phone) userUpdateData.phone = body.phoneNumber;
-                    if (body.gender) userUpdateData.gender = body.gender;
-                    // Merge user fields into update if any exist
-                    const mergedUpdate = { ...userUpdateData, ...therapistUpdateData };
-                    const updated = await therapistService.updateTherapist(therapistIdNum, mergedUpdate);
+                    if (body.specialties)
+                        therapistUpdateData.clinicalSpecialties = body.specialties;
+                    if (body.bio)
+                        therapistUpdateData.bio = body.bio;
+                    const updated = await therapistProfileService.updateProfile(therapistIdNum, therapistUpdateData);
                     const updatedResponse = toSnakeCase({
                         ...updated,
                     });

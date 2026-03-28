@@ -352,7 +352,7 @@ export class AvailabilityService {
   /**
    * Get therapist availability for a date range
    */
-  async getAvailabilityRange(userId: number, startDate: Date, endDate: Date) {
+  async getAvailabilityRange(userId: number, startDate: Date, endDate: Date, slotDurationMinutes: number = 60) {
     try {
       const profile = await this.prisma.therapistProfile.findUnique({
         where: { userId },
@@ -376,7 +376,7 @@ export class AvailabilityService {
           availability[dateKey] = {
             dayName,
             schedule: daySchedule,
-            slots: this.generateTimeSlots(currentDate, daySchedule),
+            slots: this.generateTimeSlots(currentDate, daySchedule, slotDurationMinutes),
           };
         }
 

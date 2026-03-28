@@ -625,11 +625,7 @@ export class ApiStack extends cdk.Stack {
       methods: [apigateway.HttpMethod.GET],
       integration: therapistAvailabilityIntegration,
     });
-    this.httpApi.addRoutes({
-      path: '/therapists/availability/{therapistId}/generate-slots',
-      methods: [apigateway.HttpMethod.POST],
-      integration: therapistAvailabilityIntegration,
-    });
+    // NOTE: /generate-slots removed — use GET /therapists/availability/{id}/slots?date=&endDate= instead
 
     // --- Therapist Search ---
     this.httpApi.addRoutes({

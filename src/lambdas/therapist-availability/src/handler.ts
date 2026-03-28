@@ -1,322 +1,243 @@
 import { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda';
-import { PrismaClient } from '@prisma/client';
 import { AvailabilityService, WeeklySchedule } from '../../../lib/availability-service';
 
-const prisma = new PrismaClient();
 const availabilityService = new AvailabilityService();
 
-export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> => {
-  const path = event.rawPath || event.requestContext?.http?.path || '/';
-  const method = event.requestContext?.http?.method || 'GET';
+// ─────────────────────────────────────────────────────────────────────────────
+// Shared CORS / JSON helpers
+// ─────────────────────────────────────────────────────────────────────────────
 
-  console.log('Therapist Availability Lambda - Path:', path, 'Method:', method);
+const CORS_HEADERS = {
+  'Content-Type': 'application/json',
+  'Access-Control-Allow-Origin': '*',
+};
+
+function json(statusCode: number, body: object): APIGatewayProxyResultV2 {
+  return { statusCode, headers: CORS_HEADERS, body: JSON.stringify(body) };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Handler
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> => {
+  const path   = event.rawPath || event.requestContext?.http?.path || '/';
+  const method = event.requestContext?.http?.method || 'GET';
+  const qs     = event.queryStringParameters || {};
+
+  console.log('therapist-availability handler —', method, path);
 
   try {
-    // GET /therapists/availability/{therapistId}/slots - Get available 30-min interval slots
+    // ── GET /therapists/availability/{therapistId}/slots ────────────────────
+    //
+    // Unified replacement for the old /slots (single date, booked filtered) and
+    // /generate-slots (date range, raw). Params:
+    //   date          YYYY-MM-DD   (required when endDate is absent)
+    //   endDate       YYYY-MM-DD   (optional — enables range mode)
+    //   slotDuration  number       (minutes, default 30)
+    //   excludeBooked true|false   (default true)
+    //
     const slotsMatch = path.match(/^\/therapists\/availability\/(\d+)\/slots$/);
     if (slotsMatch && method === 'GET') {
-      const therapistId = parseInt(slotsMatch[1], 10);
-      const queryParams = event.queryStringParameters || {};
-      const dateParam = queryParams.date;
+      const therapistId     = parseInt(slotsMatch[1], 10);
+      const dateParam       = qs.date;
+      const endDateParam    = qs.endDate;
+      const slotDuration    = parseInt(qs.slotDuration ?? '30', 10);
+      const excludeBooked   = (qs.excludeBooked ?? 'true') !== 'false';
 
       if (!dateParam) {
-        return {
-          statusCode: 400,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
-          },
-          body: JSON.stringify({
-            success: false,
-            error: 'Missing date parameter',
-            message: 'date query parameter is required (YYYY-MM-DD format)',
-          }),
-        };
+        return json(400, {
+          success: false,
+          error: 'Missing date parameter',
+          message: 'date query parameter is required (YYYY-MM-DD)',
+        });
       }
 
-      try {
-        const date = new Date(dateParam);
-        if (isNaN(date.getTime())) {
-          return {
-            statusCode: 400,
-            headers: {
-              'Content-Type': 'application/json',
-              'Access-Control-Allow-Origin': '*',
-            },
-            body: JSON.stringify({
-              success: false,
-              error: 'Invalid date format',
-              message: 'date must be in YYYY-MM-DD format',
-            }),
-          };
+      const startDate = new Date(dateParam);
+      if (isNaN(startDate.getTime())) {
+        return json(400, {
+          success: false,
+          error: 'Invalid date format',
+          message: 'date must be in YYYY-MM-DD format',
+        });
+      }
+
+      // ── Single-date mode ────────────────────────────────────────────────
+      if (!endDateParam) {
+        // Respect excludeBooked flag:
+        // When true → use getAvailableSlots (filters booked appointments).
+        // When false → use generateTimeSlots directly (raw template expansion).
+        let slots: any[];
+        if (excludeBooked) {
+          slots = await availabilityService.getAvailableSlots(therapistId, startDate, slotDuration);
+        } else {
+          const profile = await (availabilityService as any).prisma.therapistProfile.findUnique({
+            where: { userId: therapistId },
+          });
+          if (!profile) {
+            return json(404, { success: false, error: 'Therapist not found' });
+          }
+          const dayName     = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][startDate.getDay()];
+          const schedule    = ((profile.weeklySchedule as any) || {})[dayName];
+          slots = schedule ? availabilityService.generateTimeSlots(startDate, schedule, slotDuration) : [];
         }
 
-        console.log(`Fetching available slots for therapist ${therapistId} on ${dateParam}`);
-
-        // Get available slots with 30-minute intervals
-        const slots = await availabilityService.getAvailableSlots(therapistId, date, 30);
-
-        return {
-          statusCode: 200,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
+        return json(200, {
+          success: true,
+          data: {
+            therapistId,
+            date: dateParam,
+            slotsCount: slots.length,
+            excludeBooked,
+            slotDurationMinutes: slotDuration,
+            slots,
           },
-          body: JSON.stringify({
-            success: true,
-            data: {
-              therapistId,
-              date: dateParam,
-              slots,
-              slotsCount: slots.length,
-            },
-          }),
-        };
-      } catch (error) {
-        console.error('Error fetching slots:', error);
-        return {
-          statusCode: 500,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
-          },
-          body: JSON.stringify({
-            success: false,
-            error: 'Failed to fetch available slots',
-            message: error instanceof Error ? error.message : 'Unknown error',
-          }),
-        };
+        });
       }
+
+      // ── Date-range mode ─────────────────────────────────────────────────
+      const endDate = new Date(endDateParam);
+      if (isNaN(endDate.getTime())) {
+        return json(400, {
+          success: false,
+          error: 'Invalid endDate format',
+          message: 'endDate must be in YYYY-MM-DD format',
+        });
+      }
+      if (endDate < startDate) {
+        return json(400, {
+          success: false,
+          error: 'endDate must be on or after date',
+        });
+      }
+
+      // getAvailabilityRange is always raw (no appt filtering for ranges).
+      // Pass slotDuration so callers can control the granularity.
+      const availability = await availabilityService.getAvailabilityRange(
+        therapistId, startDate, endDate, slotDuration
+      );
+
+      return json(200, {
+        success: true,
+        data: {
+          therapistId,
+          startDate: dateParam,
+          endDate: endDateParam,
+          slotDurationMinutes: slotDuration,
+          availability,
+        },
+      });
     }
 
-    // GET /therapists/availability/{therapistId} - Get therapist's current availability
+    // ── GET /therapists/availability/{therapistId} ──────────────────────────
     const getMatch = path.match(/^\/therapists\/availability\/(\d+)$/);
     if (getMatch && method === 'GET') {
-      const therapistId = parseInt(getMatch[1], 10);
-
-      console.log(`Fetching availability for therapist ${therapistId}`);
-
+      const therapistId  = parseInt(getMatch[1], 10);
       const availability = await availabilityService.getTherapistAvailability(therapistId);
 
       if (!availability) {
-        return {
-          statusCode: 404,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
-          },
-          body: JSON.stringify({
-            success: false,
-            error: 'Therapist not found',
-            message: `Therapist with ID ${therapistId} does not exist`,
-          }),
-        };
+        return json(404, {
+          success: false,
+          error: 'Therapist not found',
+          message: `No profile for therapist ${therapistId}`,
+        });
       }
 
-      return {
-        statusCode: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*',
-        },
-        body: JSON.stringify({
-          success: true,
-          data: availability,
-        }),
-      };
+      return json(200, { success: true, data: availability });
     }
 
-    // PUT /therapists/availability/{therapistId} - Update therapist's schedule
+    // ── PUT /therapists/availability/{therapistId} ──────────────────────────
     if (getMatch && method === 'PUT') {
       const therapistId = parseInt(getMatch[1], 10);
-      const body = event.body ? JSON.parse(event.body) : {};
+      const body        = event.body ? JSON.parse(event.body) : {};
 
-      console.log(`Updating availability for therapist ${therapistId}:`, body);
-
-      // Support both weeklySchedule and timezone updates
       if (body.weeklySchedule) {
-        const weeklySchedule = body.weeklySchedule as WeeklySchedule;
-        const updated = await availabilityService.setWeeklySchedule(therapistId, weeklySchedule);
-
-        return {
-          statusCode: 200,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
-          },
-          body: JSON.stringify({
-            success: true,
-            message: 'Weekly schedule updated successfully',
-            data: updated,
-          }),
-        };
+        const updated = await availabilityService.setWeeklySchedule(
+          therapistId, body.weeklySchedule as WeeklySchedule
+        );
+        return json(200, {
+          success: true,
+          message: 'Weekly schedule updated successfully',
+          data: updated,
+        });
       }
 
       if (body.timezone) {
         const updated = await availabilityService.updateTimezone(therapistId, body.timezone);
-
-        return {
-          statusCode: 200,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
-          },
-          body: JSON.stringify({
-            success: true,
-            message: 'Timezone updated successfully',
-            data: updated,
-          }),
-        };
-      }
-
-      return {
-        statusCode: 400,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*',
-        },
-        body: JSON.stringify({
-          success: false,
-          error: 'No update fields provided',
-          message: 'Request body must include either weeklySchedule or timezone',
-        }),
-      };
-    }
-
-    // POST /therapists/availability/{therapistId}/generate-slots - Generate slots for a date range
-    const generateMatch = path.match(/^\/therapists\/availability\/(\d+)\/generate-slots$/);
-    if (generateMatch && method === 'POST') {
-      const therapistId = parseInt(generateMatch[1], 10);
-      const body = event.body ? JSON.parse(event.body) : {};
-
-      const { startDate, endDate } = body;
-
-      if (!startDate || !endDate) {
-        return {
-          statusCode: 400,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
-          },
-          body: JSON.stringify({
-            success: false,
-            error: 'Missing required parameters',
-            message: 'startDate and endDate are required',
-          }),
-        };
-      }
-
-      console.log(`Generating slots for therapist ${therapistId} from ${startDate} to ${endDate}`);
-
-      const availability = await availabilityService.getAvailabilityRange(
-        therapistId,
-        new Date(startDate),
-        new Date(endDate)
-      );
-
-      return {
-        statusCode: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*',
-        },
-        body: JSON.stringify({
+        return json(200, {
           success: true,
-          data: {
-            therapistId,
-            startDate,
-            endDate,
-            availability,
-          },
-        }),
-      };
+          message: 'Timezone updated successfully',
+          data: updated,
+        });
+      }
+
+      return json(400, {
+        success: false,
+        error: 'No update fields provided',
+        message: 'Request body must include weeklySchedule or timezone',
+      });
     }
 
-    // POST /therapists/availability - Add or update specific day availability
+    // ── POST /therapists/availability ────────────────────────────────────────
+    // Accepts two body shapes:
+    //   A) { therapistId, day, startTime, endTime }  — single-day add (original)
+    //   B) { doctorId, workSchedule, timezone }      — full week sync (Flutter app)
     if (path === '/therapists/availability' && method === 'POST') {
       const body = event.body ? JSON.parse(event.body) : {};
 
-      const { therapistId, day, startTime, endTime } = body;
-
-      if (!therapistId || !day || !startTime || !endTime) {
-        return {
-          statusCode: 400,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
-          },
-          body: JSON.stringify({
-            success: false,
-            error: 'Missing required fields',
-            message: 'therapistId, day, startTime, and endTime are required',
-          }),
-        };
+      // Shape B — Flutter bulk sync
+      if (body.workSchedule && (body.doctorId || body.therapistId)) {
+        const therapistId = parseInt(body.doctorId ?? body.therapistId, 10);
+        const updated = await availabilityService.setWeeklySchedule(
+          therapistId, body.workSchedule as WeeklySchedule
+        );
+        if (body.timezone) {
+          await availabilityService.updateTimezone(therapistId, body.timezone);
+        }
+        return json(200, {
+          success: true,
+          message: 'Work schedule synced successfully',
+          data: updated,
+        });
       }
 
-      console.log(`Adding availability for therapist ${therapistId} on ${day}`);
+      // Shape A — single day
+      const { therapistId, day, startTime, endTime } = body;
+      if (!therapistId || !day || !startTime || !endTime) {
+        return json(400, {
+          success: false,
+          error: 'Missing required fields',
+          message: 'Provide either {workSchedule, doctorId} for a full sync, or {therapistId, day, startTime, endTime} for a single day',
+        });
+      }
 
       const updated = await availabilityService.addDayAvailability(
-        therapistId,
-        day,
-        startTime,
-        endTime
+        therapistId, day, startTime, endTime
       );
-
       if (!updated) {
-        return {
-          statusCode: 404,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
-          },
-          body: JSON.stringify({
-            success: false,
-            error: 'Therapist not found',
-          }),
-        };
+        return json(404, { success: false, error: 'Therapist not found' });
       }
 
-      return {
-        statusCode: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*',
-        },
-        body: JSON.stringify({
-          success: true,
-          message: 'Availability added successfully',
-          data: updated,
-        }),
-      };
+      return json(200, {
+        success: true,
+        message: 'Day availability added successfully',
+        data: updated,
+      });
     }
 
-    // Route not found
-    return {
-      statusCode: 404,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*',
-      },
-      body: JSON.stringify({
-        success: false,
-        error: 'Not found',
-        message: `No handler for ${method} ${path}`,
-      }),
-    };
+    // ── 404 ─────────────────────────────────────────────────────────────────
+    return json(404, {
+      success: false,
+      error: 'Not found',
+      message: `No handler for ${method} ${path}`,
+    });
+
   } catch (error) {
     console.error('Unhandled error:', error);
-
-    return {
-      statusCode: 500,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*',
-      },
-      body: JSON.stringify({
-        success: false,
-        error: 'Internal server error',
-        message: error instanceof Error ? error.message : 'Unknown error',
-      }),
-    };
+    return json(500, {
+      success: false,
+      error: 'Internal server error',
+      message: error instanceof Error ? error.message : 'Unknown error',
+    });
   }
 };

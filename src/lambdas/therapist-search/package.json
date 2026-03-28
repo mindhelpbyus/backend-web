@@ -4,6 +4,7 @@
   "description": "Lambda function for searching therapists with basic info",
   "main": "dist/handler.js",
   "scripts": {
+    "build": "tsc && webpack",
     "test": "jest",
     "test:watch": "jest --watch",
     "clean": "rm -rf dist"

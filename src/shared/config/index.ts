@@ -52,7 +52,7 @@ export class ConfigurationService {
     
     return {
       nodeEnv,
-      region: process.env.AWS_REGION || process.env.REGION,
+      region: process.env.AWS_REGION || process.env.REGION || 'ap-south-1',
       dynamoDbEndpoint: process.env.DYNAMODB_ENDPOINT,
       tableNames: {
         doctorBasicInfo: process.env.DOCTOR_BASIC_INFO_TABLE || 'DoctorBasicInfoTable',
