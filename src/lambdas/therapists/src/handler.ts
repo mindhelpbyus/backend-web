@@ -53,12 +53,41 @@ function jsonResponse(statusCode: number, body: string): APIGatewayProxyResultV2
 
 async function resolveTherapistId(id: string, event: any): Promise<number> {
   if (id === 'me') {
-    const claims = event.requestContext?.authorizer?.jwt?.claims || event.requestContext?.authorizer?.claims || {};
-    const cognitoId = claims.sub || claims.username;
+    let cognitoId = null;
+    let email = null;
+
+    // First attempt: API Gateway Authorizer context
+    const claims = event.requestContext?.authorizer?.jwt?.claims || event.requestContext?.authorizer?.claims;
+    if (claims) {
+      cognitoId = claims.sub || claims.username;
+      email = claims.email;
+    }
+
+    // Second attempt: Decode Authorization header directly
+    if (!cognitoId && event.headers?.authorization) {
+      try {
+        const token = event.headers.authorization.replace('Bearer ', '');
+        const payloadStr = Buffer.from(token.split('.')[1], 'base64').toString('utf8');
+        const payload = JSON.parse(payloadStr);
+        cognitoId = payload.sub || payload.username;
+        email = payload.email;
+      } catch (e) {
+        // ignore parsing error
+      }
+    }
+
+    // Attempt lookup by cognitoId
     if (cognitoId) {
       const t = await therapistService.getTherapistByCognitoId(cognitoId);
       if (t) return t.id;
     }
+    
+    // Fallback: lookup by email
+    if (email) {
+      const t = await therapistService.getTherapistByEmail(email);
+      if (t) return t.id;
+    }
+
     return NaN;
   }
   return parseInt(id);
