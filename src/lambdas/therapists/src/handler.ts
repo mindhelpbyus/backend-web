@@ -160,6 +160,10 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           yearsOfExperience: body.yearsExperience,
           profilePhoto: body.imagePath,
           location: body.location,
+          bio: body.bio,
+          phone: body.phone,
+          sessionFees: body.sessionFees,
+          introFee: body.introFee,
         });
         const dbTime = Date.now() - dbStart;
         logger.logDatabaseOperation('create', 'therapist', true, dbTime, {
@@ -531,12 +535,15 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             }
           }
 
-          // Prepare update data
+// Prepare update data
           const updateTherapistData: any = {};
           if (updateData.name) {
             const nameParts = updateData.name.split(' ');
             updateTherapistData.firstName = nameParts[0] || '';
             updateTherapistData.lastName = nameParts.slice(1).join(' ') || '';
+          } else {
+            if (updateData.firstName !== undefined) updateTherapistData.firstName = updateData.firstName;
+            if (updateData.lastName !== undefined) updateTherapistData.lastName = updateData.lastName;
           }
           if (updateData.isActive !== undefined) {
             updateTherapistData.isActive = updateData.isActive;
@@ -544,11 +551,17 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           if (updateData.title !== undefined) {
             updateTherapistData.bio = updateData.title;
           }
+          if (updateData.bio !== undefined) {
+            updateTherapistData.bio = updateData.bio;
+          }
           if (updateData.gender !== undefined) {
             updateTherapistData.gender = updateData.gender;
           }
           if (updateData.language !== undefined) {
             updateTherapistData.languagesSpoken = updateData.language;
+          }
+          if (updateData.phone !== undefined) {
+            updateTherapistData.phone = updateData.phone;
           }
           if (updateData.rating !== undefined) {
             updateTherapistData.rating = updateData.rating;
@@ -561,6 +574,12 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           }
           if (updateData.location !== undefined) {
             updateTherapistData.location = updateData.location;
+          }
+          if (updateData.sessionFees !== undefined) {
+            updateTherapistData.sessionFees = updateData.sessionFees;
+          }
+          if (updateData.introFee !== undefined) {
+            updateTherapistData.introFee = updateData.introFee;
           }
 
           if (Object.keys(updateTherapistData).length === 0) {

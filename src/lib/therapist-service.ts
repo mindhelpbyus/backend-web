@@ -16,6 +16,7 @@ export interface CreateTherapistInput {
   email: string;
   firstName: string;
   lastName: string;
+  phone?: string;
   title?: string;
   gender?: string;
   languagesSpoken?: string[];
@@ -30,6 +31,8 @@ export interface CreateTherapistInput {
   therapeuticModalities?: string[];
   sessionLengthsOffered?: number[];
   acceptedInsurances?: string[];
+  sessionFees?: number;
+  introFee?: number;
   bio?: string;
   acceptingNewClients?: boolean;
   weeklySchedule?: Record<string, any>;
@@ -87,12 +90,16 @@ export class TherapistService {
           email: data.email,
           firstName: data.firstName,
           lastName: data.lastName,
+          phone: data.phone,
           role: 'therapist',
           isActive: true,
           organizationId: data.organizationId,
           profilePhoto: data.profilePhoto,
+          gender: data.gender,
           therapistProfile: {
             create: {
+              title: data.title,
+              location: data.location,
               licenseNumber: data.licenseNumber,
               licenseState: data.licenseState,
               npi: data.npi,
@@ -102,6 +109,8 @@ export class TherapistService {
               sessionLengthsOffered: data.sessionLengthsOffered || [],
               acceptedInsurances: data.acceptedInsurances || [],
               bio: data.bio || data.title,
+              sessionFees: data.sessionFees,
+              introFee: data.introFee,
               yearsOfExperience: data.yearsOfExperience || 0,
               acceptingNewClients: data.acceptingNewClients !== false,
               weeklySchedule: data.weeklySchedule,
