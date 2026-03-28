@@ -65,6 +65,8 @@ export interface TherapistProfile {
   sessionLengthsOffered: number[];
   acceptedInsurances: string[];
   sessionFees?: number;
+  introFee?: number;
+  regularFee?: number;
   bio?: string;
   yearsOfExperience?: number;
   location?: string;

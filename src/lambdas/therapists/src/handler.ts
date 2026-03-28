@@ -581,6 +581,29 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           if (updateData.introFee !== undefined) {
             updateTherapistData.introFee = updateData.introFee;
           }
+          if (updateData.licenseNumber !== undefined) {
+            updateTherapistData.licenseNumber = updateData.licenseNumber;
+          }
+          if (updateData.licenseState !== undefined) {
+            updateTherapistData.licenseState = updateData.licenseState;
+          }
+          if (updateData.npi !== undefined) {
+            updateTherapistData.npi = updateData.npi;
+          }
+          if (updateData.clinicalSpecialties !== undefined) {
+            updateTherapistData.clinicalSpecialties = updateData.clinicalSpecialties;
+          } else if (updateData.specialties !== undefined) {
+            updateTherapistData.clinicalSpecialties = updateData.specialties;
+          }
+          if (updateData.therapeuticModalities !== undefined) {
+            updateTherapistData.therapeuticModalities = updateData.therapeuticModalities;
+          }
+          if (updateData.sessionLengthsOffered !== undefined) {
+            updateTherapistData.sessionLengthsOffered = updateData.sessionLengthsOffered;
+          }
+          if (updateData.acceptedInsurances !== undefined) {
+            updateTherapistData.acceptedInsurances = updateData.acceptedInsurances;
+          }
 
           if (Object.keys(updateTherapistData).length === 0) {
             logger.logValidationError(['no fields to update'], doctorContext);
@@ -929,7 +952,23 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           // Build update data
           const therapistUpdateData: Partial<TherapistProfile> = {};
           if (body.specialties) therapistUpdateData.clinicalSpecialties = body.specialties;
+          if (body.clinicalSpecialties) therapistUpdateData.clinicalSpecialties = body.clinicalSpecialties;
           if (body.bio) therapistUpdateData.bio = body.bio;
+          if (body.therapeuticModalities) therapistUpdateData.therapeuticModalities = body.therapeuticModalities;
+          if (body.languagesSpoken) therapistUpdateData.languagesSpoken = body.languagesSpoken;
+          if (body.language) therapistUpdateData.languagesSpoken = body.language;
+          if (body.sessionLengthsOffered) therapistUpdateData.sessionLengthsOffered = body.sessionLengthsOffered;
+          if (body.acceptedInsurances) therapistUpdateData.acceptedInsurances = body.acceptedInsurances;
+          if (body.sessionFees !== undefined) therapistUpdateData.sessionFees = body.sessionFees;
+          if (body.introFee !== undefined) therapistUpdateData.introFee = body.introFee;
+          if (body.regularFee !== undefined) therapistUpdateData.regularFee = body.regularFee;
+          if (body.location) therapistUpdateData.location = body.location;
+          if (body.licenseNumber) therapistUpdateData.licenseNumber = body.licenseNumber;
+          if (body.licenseState) therapistUpdateData.licenseState = body.licenseState;
+          if (body.npi) therapistUpdateData.npi = body.npi;
+          if (body.yearsOfExperience !== undefined) therapistUpdateData.yearsOfExperience = body.yearsOfExperience;
+          if (body.yearsExperience !== undefined) therapistUpdateData.yearsOfExperience = body.yearsExperience;
+          if (body.acceptingNewClients !== undefined) therapistUpdateData.acceptingNewClients = body.acceptingNewClients;
           
           const updated = await therapistProfileService.updateProfile(
             therapistIdNum,
