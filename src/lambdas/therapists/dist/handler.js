@@ -11752,9 +11752,10 @@ class TherapistProfileService {
                 data: { profilePhoto },
             });
         }
-        return this.prisma.therapistProfile.update({
+        return this.prisma.therapistProfile.upsert({
             where: { userId },
-            data: profileData,
+            create: { userId, ...profileData },
+            update: profileData,
         });
     }
     /**
@@ -12358,7 +12359,10 @@ class TherapistService {
                     ...userFields,
                     ...(Object.keys(profileFields).length > 0 && {
                         therapistProfile: {
-                            update: profileFields,
+                            upsert: {
+                                create: { userId: therapistId, ...profileFields },
+                                update: profileFields,
+                            },
                         },
                     }),
                 },
