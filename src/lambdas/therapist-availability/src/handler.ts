@@ -188,9 +188,23 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       // Shape B — Flutter bulk sync
       if (body.workSchedule && (body.doctorId || body.therapistId)) {
         const therapistId = parseInt(body.doctorId ?? body.therapistId, 10);
-        const updated = await availabilityService.setWeeklySchedule(
-          therapistId, body.workSchedule as WeeklySchedule
-        );
+
+        // Merge top-level lunchStart/lunchEnd into each working day entry
+        const rawSchedule = body.workSchedule as Record<string, any>;
+        const mergedSchedule: WeeklySchedule = {};
+        for (const [day, entry] of Object.entries(rawSchedule)) {
+          const dayEntry = entry as any;
+          mergedSchedule[day] = {
+            startTime: dayEntry.startTime,
+            endTime: dayEntry.endTime,
+            isAvailable: dayEntry.isWorking ?? dayEntry.isAvailable ?? false,
+            // Per-day lunch takes priority; fall back to top-level lunch fields
+            lunchStart: dayEntry.lunchStart ?? (dayEntry.isWorking ? body.lunchStart : undefined),
+            lunchEnd:   dayEntry.lunchEnd   ?? (dayEntry.isWorking ? body.lunchEnd   : undefined),
+          };
+        }
+
+        const updated = await availabilityService.setWeeklySchedule(therapistId, mergedSchedule);
         if (body.timezone) {
           await availabilityService.updateTimezone(therapistId, body.timezone);
         }

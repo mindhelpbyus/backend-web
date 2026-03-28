@@ -3,12 +3,18 @@ import { Logger } from '../shared/logger';
 
 const logger = new Logger('AvailabilityService');
 
+export interface DaySchedule {
+  startTime: string;
+  endTime: string;
+  isAvailable: boolean;
+  lunchStart?: string;
+  lunchEnd?: string;
+  /** When lunch is set, the day is split into two segments stored here */
+  segments?: Array<{ startTime: string; endTime: string }>;
+}
+
 export interface WeeklySchedule {
-  [day: string]: {
-    startTime: string;
-    endTime: string;
-    isAvailable: boolean;
-  };
+  [day: string]: DaySchedule;
 }
 
 export interface TimeSlot {
@@ -49,23 +55,26 @@ export class AvailabilityService {
   }
 
   /**
-   * Set therapist weekly schedule (recurring availability)
+   * Set therapist weekly schedule (recurring availability).
+   * If a day includes lunchStart/lunchEnd the working hours are split into
+   * two segments (morning + afternoon) and stored in `segments`.
    */
   async setWeeklySchedule(userId: number, weeklySchedule: WeeklySchedule) {
     try {
+      const processed: WeeklySchedule = {};
+      for (const [day, entry] of Object.entries(weeklySchedule)) {
+        processed[day] = this.buildDayEntry(entry);
+      }
+
       const profile = await this.prisma.therapistProfile.update({
         where: { userId },
-        data: {
-          weeklySchedule,
-        },
-        include: {
-          user: true,
-        },
+        data: { weeklySchedule: processed as any },
+        include: { user: true },
       });
 
       logger.info('Weekly schedule set successfully', {
         userId: String(userId),
-        daysConfigured: String(Object.keys(weeklySchedule).length),
+        daysConfigured: String(Object.keys(processed).length),
       });
 
       return profile;
@@ -73,6 +82,29 @@ export class AvailabilityService {
       logger.error('Error setting weekly schedule', { userId: String(userId) }, error as Error);
       throw error;
     }
+  }
+
+  /**
+   * Builds a stored day entry. When lunchStart/lunchEnd are present the day is
+   * split into two segments: [workStart → lunchStart] and [lunchEnd → workEnd].
+   */
+  private buildDayEntry(entry: DaySchedule): DaySchedule {
+    const base: DaySchedule = {
+      startTime: entry.startTime,
+      endTime: entry.endTime,
+      isAvailable: entry.isAvailable,
+    };
+
+    if (entry.lunchStart && entry.lunchEnd) {
+      base.lunchStart = entry.lunchStart;
+      base.lunchEnd = entry.lunchEnd;
+      base.segments = [
+        { startTime: entry.startTime, endTime: entry.lunchStart },
+        { startTime: entry.lunchEnd,  endTime: entry.endTime },
+      ];
+    }
+
+    return base;
   }
 
   /**
@@ -187,52 +219,43 @@ export class AvailabilityService {
   }
 
   /**
-   * Generate time slots for a specific date based on weekly schedule
+   * Generate time slots for a specific date based on a day schedule.
+   * If the schedule has `segments` (lunch split), slots are generated for each
+   * segment independently and concatenated.
    */
   generateTimeSlots(
     date: Date,
-    daySchedule: { startTime: string; endTime: string; isAvailable: boolean },
+    daySchedule: DaySchedule,
     slotDurationMinutes: number = 60
   ): TimeSlot[] {
     try {
-      const slots: TimeSlot[] = [];
-
       if (!daySchedule.isAvailable) {
-        logger.info('Day not available, no slots generated', {
-          date: date.toISOString(),
-        });
-        return slots;
+        return [];
       }
 
-      const [startHour, startMin] = daySchedule.startTime.split(':').map(Number);
-      const [endHour, endMin] = daySchedule.endTime.split(':').map(Number);
-
-      const startDate = new Date(date);
-      startDate.setHours(startHour, startMin, 0, 0);
-
-      const endDate = new Date(date);
-      endDate.setHours(endHour, endMin, 0, 0);
-
-      let currentTime = new Date(startDate);
-      let slotIndex = 0;
-
-      while (currentTime < endDate) {
-        const slotEnd = new Date(currentTime);
-        slotEnd.setMinutes(slotEnd.getMinutes() + slotDurationMinutes);
-
-        if (slotEnd <= endDate) {
-          slots.push({
-            slotId: `${date.toISOString().split('T')[0]}_${slotIndex}`,
-            startTime: currentTime.toISOString(),
-            endTime: slotEnd.toISOString(),
-            isAvailable: true,
-            isBooked: false,
-          });
-          slotIndex++;
+      // Split day: generate slots per segment
+      if (daySchedule.segments && daySchedule.segments.length > 0) {
+        const allSlots: TimeSlot[] = [];
+        let slotIndex = 0;
+        for (const seg of daySchedule.segments) {
+          const segSlots = this.generateSlotsForRange(
+            date, seg.startTime, seg.endTime, slotDurationMinutes, slotIndex
+          );
+          slotIndex += segSlots.length;
+          allSlots.push(...segSlots);
         }
-
-        currentTime = slotEnd;
+        logger.info('Time slots generated (split by lunch)', {
+          date: date.toISOString(),
+          slotsCount: String(allSlots.length),
+          slotDuration: String(slotDurationMinutes),
+        });
+        return allSlots;
       }
+
+      // No lunch break — single range
+      const slots = this.generateSlotsForRange(
+        date, daySchedule.startTime, daySchedule.endTime, slotDurationMinutes, 0
+      );
 
       logger.info('Time slots generated', {
         date: date.toISOString(),
@@ -245,6 +268,48 @@ export class AvailabilityService {
       logger.error('Error generating time slots', { date: date.toISOString() }, error as Error);
       throw error;
     }
+  }
+
+  /** Generates slots for a single contiguous time range. */
+  private generateSlotsForRange(
+    date: Date,
+    startTimeStr: string,
+    endTimeStr: string,
+    slotDurationMinutes: number,
+    startIndex: number
+  ): TimeSlot[] {
+    const slots: TimeSlot[] = [];
+    const [startHour, startMin] = startTimeStr.split(':').map(Number);
+    const [endHour, endMin] = endTimeStr.split(':').map(Number);
+
+    const rangeStart = new Date(date);
+    rangeStart.setHours(startHour, startMin, 0, 0);
+
+    const rangeEnd = new Date(date);
+    rangeEnd.setHours(endHour, endMin, 0, 0);
+
+    let current = new Date(rangeStart);
+    let idx = startIndex;
+
+    while (current < rangeEnd) {
+      const slotEnd = new Date(current);
+      slotEnd.setMinutes(slotEnd.getMinutes() + slotDurationMinutes);
+
+      if (slotEnd <= rangeEnd) {
+        slots.push({
+          slotId: `${date.toISOString().split('T')[0]}_${idx}`,
+          startTime: current.toISOString(),
+          endTime: slotEnd.toISOString(),
+          isAvailable: true,
+          isBooked: false,
+        });
+        idx++;
+      }
+
+      current = slotEnd;
+    }
+
+    return slots;
   }
 
   /**
