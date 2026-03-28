@@ -12340,6 +12340,18 @@ class TherapistService {
                 profileFields.weeklySchedule = data.weeklySchedule;
             if (data.timezone !== undefined)
                 profileFields.timezone = data.timezone;
+            if (data.phone !== undefined)
+                userFields.phone = data.phone;
+            if (data.gender !== undefined)
+                userFields.gender = data.gender;
+            if (data.location !== undefined)
+                profileFields.location = data.location;
+            if (data.sessionFees !== undefined)
+                profileFields.sessionFees = data.sessionFees;
+            if (data.introFee !== undefined)
+                profileFields.introFee = data.introFee;
+            if (data.regularFee !== undefined)
+                profileFields.regularFee = data.regularFee;
             const therapist = await this.prisma.user.update({
                 where: { id: therapistId },
                 data: {
