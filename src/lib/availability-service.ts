@@ -464,10 +464,10 @@ export class AvailabilityService {
   }
 
   /**
-   * Helper: Get day name from date
+   * Helper: Get day name from date (lowercase to match Flutter payload keys).
    */
   private getDayName(date: Date): string {
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     return days[date.getDay()];
   }
 }

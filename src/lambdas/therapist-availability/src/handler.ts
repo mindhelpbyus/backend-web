@@ -77,7 +77,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           if (!profile) {
             return json(404, { success: false, error: 'Therapist not found' });
           }
-          const dayName     = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][startDate.getDay()];
+          const dayName     = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][startDate.getDay()];
           const schedule    = ((profile.weeklySchedule as any) || {})[dayName];
           slots = schedule ? availabilityService.generateTimeSlots(startDate, schedule, slotDuration) : [];
         }
