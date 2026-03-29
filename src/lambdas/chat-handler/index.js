@@ -6,8 +6,9 @@ const { DynamoDBDocumentClient, PutCommand, UpdateCommand } = require('@aws-sdk/
 const client = new DynamoDBClient({ region: process.env.AWS_REGION });
 const dynamo = DynamoDBDocumentClient.from(client);
 
-const MESSAGES_TABLE = process.env.MESSAGES_TABLE;
-const CONVERSATIONS_TABLE = process.env.CONVERSATIONS_TABLE;
+const MESSAGES_TABLE        = process.env.MESSAGES_TABLE;
+const CONVERSATIONS_TABLE   = process.env.CONVERSATIONS_TABLE;
+const USER_CONV_MAP_TABLE   = process.env.USER_CONV_MAP_TABLE;  // UserConversationMappings
 
 /**
  * AppSync Events onPublish handler.
@@ -16,11 +17,19 @@ const CONVERSATIONS_TABLE = process.env.CONVERSATIONS_TABLE;
  *
  * ChatMessagesTable schema:
  *   PK: conversationId (STRING), SK: messageId (STRING)
- *   GSI: conversationId + timestamp (NUMBER), senderId + timestamp (NUMBER)
+ *   GSI TimestampIndex: conversationId + timestamp (NUMBER)
+ *   GSI SenderIndex:    senderId + timestamp (NUMBER)
  *
  * ConversationsTable schema:
  *   PK: conversationId (STRING)
- *   GSI: userId + lastMessageTimestamp (NUMBER)
+ *   GSI UserConversationsIndex: userId + lastMessageTimestamp (NUMBER)
+ *   NOTE: This GSI is not being used directly; see UserConversationMappings below.
+ *
+ * UserConversationMappings table schema (new — Option B):
+ *   PK: userId (STRING), SK: conversationId (STRING)
+ *   GSI UserLastMessageIndex: userId + lastMessageTimestamp (NUMBER)
+ *   Attributes: lastMessage, lastMessageTimestamp, clientId, therapistId, updatedAt
+ *   One item per participant — two writes per message (client + therapist).
  */
 exports.handler = async (event) => {
   console.log('chat-handler invoked:', JSON.stringify(event, null, 2));
@@ -37,6 +46,15 @@ exports.handler = async (event) => {
           senderId,
           content,
           messageType = 'text',
+          // Participant IDs — used to populate UserConversationMappings
+          clientId,
+          therapistId,
+          // Attachment fields — all optional
+          attachmentUrl,
+          attachmentType,    // 'image' | 'video' | 'document' | 'audio'
+          attachmentName,    // original filename
+          attachmentSize,    // bytes (NUMBER)
+          thumbnailUrl,      // for image/video previews
         } = payload;
 
         if (!conversationId || !messageId || !senderId) {
@@ -50,7 +68,9 @@ exports.handler = async (event) => {
           ? payload.timestamp
           : Date.now();
 
-        // Persist message — idempotent via condition on the sort key
+        const createdAt = new Date(timestamp).toISOString();
+
+        // ── 1. Persist message — idempotent via condition on the sort key ──────
         await dynamo.send(new PutCommand({
           TableName: MESSAGES_TABLE,
           Item: {
@@ -59,13 +79,19 @@ exports.handler = async (event) => {
             senderId,
             content,
             messageType,
-            timestamp,           // NUMBER — matches GSI sort-key type
-            createdAt: new Date(timestamp).toISOString(),
+            timestamp,      // NUMBER — GSI sort-key
+            createdAt,
+            // Attachment fields — written only if present (backward-compatible)
+            ...(attachmentUrl  && { attachmentUrl }),
+            ...(attachmentType && { attachmentType }),
+            ...(attachmentName && { attachmentName }),
+            ...(attachmentSize != null && { attachmentSize: Number(attachmentSize) }),
+            ...(thumbnailUrl   && { thumbnailUrl }),
           },
           ConditionExpression: 'attribute_not_exists(messageId)',
         }));
 
-        // Update conversation's last-message metadata
+        // ── 2. Update conversation's last-message metadata ────────────────────
         // lastMessageTimestamp is NUMBER — matches the conversations GSI sort-key type
         await dynamo.send(new UpdateCommand({
           TableName: CONVERSATIONS_TABLE,
@@ -75,9 +101,38 @@ exports.handler = async (event) => {
           ExpressionAttributeValues: {
             ':msg': content,
             ':ts': timestamp,
-            ':iso': new Date(timestamp).toISOString(),
+            ':iso': createdAt,
           },
         }));
+
+        // ── 3. Write per-user conversation mappings (Option B) ─────────────────
+        // One item per participant so clients can list their conversations via
+        // the UserConversationMappings GSI without changing ConversationsTable schema.
+        if (USER_CONV_MAP_TABLE && (clientId || therapistId)) {
+          const participants = [
+            clientId     ? { userId: clientId,    role: 'client'    } : null,
+            therapistId  ? { userId: therapistId, role: 'therapist' } : null,
+          ].filter(Boolean);
+
+          await Promise.all(participants.map(({ userId, role }) =>
+            dynamo.send(new UpdateCommand({
+              TableName: USER_CONV_MAP_TABLE,
+              Key: { userId, conversationId },
+              UpdateExpression:
+                'SET lastMessage = :msg, lastMessageTimestamp = :ts, updatedAt = :iso, ' +
+                'clientId = :cid, therapistId = :tid, #role = :role',
+              ExpressionAttributeNames: { '#role': 'role' },
+              ExpressionAttributeValues: {
+                ':msg':  content,
+                ':ts':   timestamp,
+                ':iso':  createdAt,
+                ':cid':  clientId    ?? null,
+                ':tid':  therapistId ?? null,
+                ':role': role,
+              },
+            }))
+          ));
+        }
       } catch (err) {
         if (err.name === 'ConditionalCheckFailedException') {
           console.log('Duplicate message, skipping:', e.payload?.messageId);

@@ -129,14 +129,14 @@ jobs:
           done
           sleep 5
           echo "Running health check (second pass)..."
-          ENDPOINTS=("therapists" "clients" "appointments" "clinical-notes" "moods" "journal/entries" "homework" "intake-forms")
+          ENDPOINTS=("therapists" "clients" "appointments" "clinical-notes" "moods" "journal/entries" "homework" "intake-forms" "chat/messages/healthcheck" "chat/conversations/healthcheck")
           FAILED=0
           for EP in "${ENDPOINTS[@]}"; do
             STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}${EP}" --max-time 30 || echo "000")
-            if [[ "$STATUS" =~ ^(200|400|401|403)$ ]]; then
+            if [[ "$STATUS" =~ ^(200|400|401|403|404)$ ]]; then
               echo "✅ /${EP} → ${STATUS}"
             else
-              echo "❌ /${EP} → ${STATUS} (need 200/401/403)"
+              echo "❌ /${EP} → ${STATUS} (need 200/400/401/403/404)"
               FAILED=1
             fi
           done

@@ -220,6 +220,22 @@ export class CommunityStack extends cdk.Stack {
       projectionType: dynamodb.ProjectionType.ALL,
     });
 
+    // UserConversationMappings — Option B: per-user conversation index.
+    // PK: userId, SK: conversationId. One item per participant per conversation.
+    // The chat-handler writes two entries per message (clientId + therapistId).
+    // This avoids changing ConversationsTable's existing PK schema.
+    const userConvMapTable = new dynamodb.Table(this, 'UserConversationMappingsTable', {
+      partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
+      ...tableProps,
+    });
+    userConvMapTable.addGlobalSecondaryIndex({
+      indexName: 'UserLastMessageIndex',
+      partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'lastMessageTimestamp', type: dynamodb.AttributeType.NUMBER },
+      projectionType: dynamodb.ProjectionType.ALL,
+    });
+
     const deviceTokensTable = new dynamodb.Table(this, 'DeviceTokensTable', {
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'deviceId', type: dynamodb.AttributeType.STRING },
@@ -359,6 +375,7 @@ export class CommunityStack extends cdk.Stack {
       resources: [
         chatMessagesTable.tableArn, `${chatMessagesTable.tableArn}/index/*`,
         conversationsTable.tableArn,
+        userConvMapTable.tableArn, `${userConvMapTable.tableArn}/index/*`,
       ],
     }));
     chatHandlerRole.addToPolicy(new iam.PolicyStatement({
@@ -758,6 +775,72 @@ export class CommunityStack extends cdk.Stack {
         target: `integrations/${cfnIntegration.ref}`,
       });
     });
+
+    // ─── chat-messages Lambda (read-only: GET message history + conversation list) ─
+    const chatMessagesRole = new iam.Role(this, 'ChatMessagesRole', {
+      assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+      managedPolicies: [
+        iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole'),
+      ],
+    });
+    chatMessagesRole.addToPolicy(new iam.PolicyStatement({
+      sid: 'ChatMessagesReadDdb',
+      actions: ['dynamodb:GetItem', 'dynamodb:Query'],
+      resources: [
+        chatMessagesTable.tableArn,  `${chatMessagesTable.tableArn}/index/*`,
+        conversationsTable.tableArn, `${conversationsTable.tableArn}/index/*`,
+        userConvMapTable.tableArn,   `${userConvMapTable.tableArn}/index/*`,
+      ],
+    }));
+    communityKey.grantDecrypt(chatMessagesRole);
+
+    const chatMessagesFn = new lambda.Function(this, 'ChatMessagesFunction', {
+      functionName: `${prefix}-chat-messages`,
+      runtime: lambda.Runtime.NODEJS_20_X,
+      handler: 'index.handler',
+      code: lambda.Code.fromAsset('../src/lambdas/chat-messages'),
+      role: chatMessagesRole,
+      memorySize,
+      timeout: cdk.Duration.seconds(30),
+      environment: {
+        ...commonEnv,
+        MESSAGES_TABLE:      chatMessagesTable.tableName,
+        CONVERSATIONS_TABLE: conversationsTable.tableName,
+        USER_CONV_MAP_TABLE: userConvMapTable.tableName,
+      },
+      logRetention,
+      tracing: config.lambda.enableXRay ? lambda.Tracing.ACTIVE : lambda.Tracing.DISABLED,
+    });
+
+    // Grant API Gateway permission to invoke chat-messages Lambda
+    chatMessagesFn.addPermission('ApiGatewayInvoke', {
+      principal: new iam.ServicePrincipal('apigateway.amazonaws.com'),
+      sourceArn: `arn:aws:execute-api:${this.region}:${this.account}:${httpApiId}/*/*/chat/*`,
+    });
+
+    const chatMsgsIntegration = new apigwv2.CfnIntegration(this, 'ChatMessagesIntegration', {
+      apiId: httpApiId,
+      integrationType: 'AWS_PROXY',
+      integrationUri: chatMessagesFn.functionArn,
+      payloadFormatVersion: '2.0',
+    });
+
+    const chatRouteConfigs: Array<{ id: string; method: string; path: string }> = [
+      { id: 'ChatMessagesGetRoute',      method: 'GET', path: '/chat/messages/{conversationId}' },
+      { id: 'ChatConversationsGetRoute', method: 'GET', path: '/chat/conversations/{userId}' },
+      { id: 'ChatConversationGetRoute',  method: 'GET', path: '/chat/conversation/{conversationId}' },
+    ];
+
+    chatRouteConfigs.forEach(({ id, method, path }) => {
+      new apigwv2.CfnRoute(this, id, {
+        apiId: httpApiId,
+        routeKey: `${method} ${path}`,
+        target: `integrations/${chatMsgsIntegration.ref}`,
+      });
+    });
+
+    // Also pass USER_CONV_MAP_TABLE env var to chat-handler (needed for participant writes)
+    this.chatHandlerFn.addEnvironment('USER_CONV_MAP_TABLE', userConvMapTable.tableName);
 
     // ─── AWS Backup (prod only) ───────────────────────────────────────────────
     if (isProd) {
