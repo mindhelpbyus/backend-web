@@ -993,21 +993,21 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           
           // Build update data
           const therapistUpdateData: Partial<TherapistProfile> = {};
-          if (body.specialties) therapistUpdateData.clinicalSpecialties = body.specialties;
-          if (body.clinicalSpecialties) therapistUpdateData.clinicalSpecialties = body.clinicalSpecialties;
-          if (body.bio) therapistUpdateData.bio = body.bio;
-          if (body.therapeuticModalities) therapistUpdateData.therapeuticModalities = body.therapeuticModalities;
-          if (body.languagesSpoken) therapistUpdateData.languagesSpoken = body.languagesSpoken;
-          if (body.language) therapistUpdateData.languagesSpoken = body.language;
-          if (body.sessionLengthsOffered) therapistUpdateData.sessionLengthsOffered = body.sessionLengthsOffered;
-          if (body.acceptedInsurances) therapistUpdateData.acceptedInsurances = body.acceptedInsurances;
+          if (body.specialties !== undefined) therapistUpdateData.clinicalSpecialties = body.specialties;
+          if (body.clinicalSpecialties !== undefined) therapistUpdateData.clinicalSpecialties = body.clinicalSpecialties;
+          if (body.bio !== undefined) therapistUpdateData.bio = body.bio;
+          if (body.therapeuticModalities !== undefined) therapistUpdateData.therapeuticModalities = body.therapeuticModalities;
+          if (body.languagesSpoken !== undefined) therapistUpdateData.languagesSpoken = body.languagesSpoken;
+          if (body.language !== undefined) therapistUpdateData.languagesSpoken = body.language;
+          if (body.sessionLengthsOffered !== undefined) therapistUpdateData.sessionLengthsOffered = body.sessionLengthsOffered;
+          if (body.acceptedInsurances !== undefined) therapistUpdateData.acceptedInsurances = body.acceptedInsurances;
           if (body.sessionFees !== undefined) therapistUpdateData.sessionFees = body.sessionFees;
           if (body.introFee !== undefined) therapistUpdateData.introFee = body.introFee;
           if (body.regularFee !== undefined) therapistUpdateData.regularFee = body.regularFee;
-          if (body.location) therapistUpdateData.location = body.location;
-          if (body.licenseNumber) therapistUpdateData.licenseNumber = body.licenseNumber;
-          if (body.licenseState) therapistUpdateData.licenseState = body.licenseState;
-          if (body.npi) therapistUpdateData.npi = body.npi;
+          if (body.location !== undefined) therapistUpdateData.location = body.location;
+          if (body.licenseNumber !== undefined) therapistUpdateData.licenseNumber = body.licenseNumber;
+          if (body.licenseState !== undefined) therapistUpdateData.licenseState = body.licenseState;
+          if (body.npi !== undefined) therapistUpdateData.npi = body.npi;
           if (body.yearsOfExperience !== undefined) therapistUpdateData.yearsOfExperience = body.yearsOfExperience;
           if (body.yearsExperience !== undefined) therapistUpdateData.yearsOfExperience = body.yearsExperience;
           if (body.acceptingNewClients !== undefined) therapistUpdateData.acceptingNewClients = body.acceptingNewClients;
