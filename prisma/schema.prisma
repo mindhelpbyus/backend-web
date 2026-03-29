@@ -75,6 +75,7 @@ model User {
   intakeFormsAsClient     IntakeForm[]      @relation("clientIntakeForms")
   intakeFormsAsTherapist  IntakeForm[]      @relation("therapistIntakeForms")
   uploadedFiles           FileRecord[]      @relation("uploadedFiles")
+  therapistLeaves         TherapistLeave[]
 
   @@index([email])
   @@index([cognitoId])
@@ -396,4 +397,21 @@ model FileRecord {
   @@index([uploaderId])
   @@index([context])
   @@index([linkedEntityId])
+}
+
+// Therapist Leave model
+model TherapistLeave {
+  id          Int      @id @default(autoincrement())
+  therapistId Int
+  startDate   DateTime
+  endDate     DateTime
+  reason      String?
+  leaveType   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  therapist User @relation(fields: [therapistId], references: [id], onDelete: Cascade)
+
+  @@index([therapistId])
+  @@index([therapistId, startDate, endDate])
 }

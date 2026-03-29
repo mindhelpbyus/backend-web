@@ -627,6 +627,18 @@ export class ApiStack extends cdk.Stack {
     });
     // NOTE: /generate-slots removed — use GET /therapists/availability/{id}/slots?date=&endDate= instead
 
+    // --- Therapist Leave Management ---
+    this.httpApi.addRoutes({
+      path: '/therapists/availability/{therapistId}/leave',
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
+      integration: therapistAvailabilityIntegration,
+    });
+    this.httpApi.addRoutes({
+      path: '/therapists/availability/{therapistId}/leave/{leaveId}',
+      methods: [apigateway.HttpMethod.DELETE],
+      integration: therapistAvailabilityIntegration,
+    });
+
     // --- Therapist Search ---
     this.httpApi.addRoutes({
       path: '/therapists/search',

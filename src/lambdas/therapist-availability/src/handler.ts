@@ -1,7 +1,9 @@
 import { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda';
 import { AvailabilityService, WeeklySchedule } from '../../../lib/availability-service';
+import { LeaveService, TherapistNotFoundError, LeaveNotFoundError, LeaveValidationError } from '../../../lib/leave-service';
 
 const availabilityService = new AvailabilityService();
+const leaveService = new LeaveService();
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared CORS / JSON helpers
@@ -64,6 +66,21 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
 
       // ── Single-date mode ────────────────────────────────────────────────
       if (!endDateParam) {
+        // Check if therapist is on leave for this date
+        const onLeave = await leaveService.isOnLeave(therapistId, startDate);
+        if (onLeave) {
+          return json(200, {
+            success: true,
+            data: {
+              therapistId,
+              date: dateParam,
+              slotsCount: 0,
+              onLeave: true,
+              slots: [],
+            },
+          });
+        }
+
         // Respect excludeBooked flag:
         // When true → use getAvailableSlots (filters booked appointments).
         // When false → use generateTimeSlots directly (raw template expansion).
@@ -111,11 +128,22 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         });
       }
 
+      // Fetch all leave periods overlapping this range in a single query.
+      const leavePeriods = await leaveService.getLeavePeriodsForRange(therapistId, startDate, endDate);
+
       // getAvailabilityRange is always raw (no appt filtering for ranges).
       // Pass slotDuration so callers can control the granularity.
       const availability = await availabilityService.getAvailabilityRange(
         therapistId, startDate, endDate, slotDuration
       );
+
+      // Suppress slots for any date that falls within a leave period.
+      for (const entry of availability) {
+        const dateObj = new Date(entry.date);
+        if (leavePeriods.some(lp => lp.startDate <= dateObj && lp.endDate >= dateObj)) {
+          entry.slots = [];
+        }
+      }
 
       return json(200, {
         success: true,
@@ -237,6 +265,103 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         message: 'Day availability added successfully',
         data: updated,
       });
+    }
+
+    // ── POST /therapists/availability/{therapistId}/leave ───────────────────
+    const leaveBaseMatch = path.match(/^\/therapists\/availability\/(\d+)\/leave$/);
+    if (leaveBaseMatch && method === 'POST') {
+      const therapistId = parseInt(leaveBaseMatch[1], 10);
+      let body: any;
+      try {
+        body = event.body ? JSON.parse(event.body) : {};
+      } catch {
+        return json(400, { success: false, error: 'Invalid JSON body' });
+      }
+
+      const { startDate: startDateStr, endDate: endDateStr, reason, leaveType } = body;
+
+      if (!startDateStr || !endDateStr) {
+        return json(400, { success: false, error: 'Missing required fields: startDate and endDate are required' });
+      }
+
+      const isValidDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s).getTime());
+
+      if (!isValidDate(startDateStr) || !isValidDate(endDateStr)) {
+        return json(400, { success: false, error: 'Invalid date format: dates must be YYYY-MM-DD' });
+      }
+
+      const startDate = new Date(startDateStr);
+      const endDate   = new Date(endDateStr);
+
+      if (endDate < startDate) {
+        return json(400, { success: false, error: 'endDate must be on or after startDate' });
+      }
+
+      try {
+        const leaveRecord = await leaveService.createLeave(therapistId, startDate, endDate, reason, leaveType);
+        return json(201, { success: true, data: leaveRecord });
+      } catch (error) {
+        if (error instanceof TherapistNotFoundError) {
+          return json(404, { success: false, error: 'Therapist not found' });
+        }
+        if (error instanceof LeaveValidationError) {
+          return json(400, { success: false, error: (error as Error).message });
+        }
+        throw error;
+      }
+    }
+
+    // ── GET /therapists/availability/{therapistId}/leave ────────────────────
+    if (leaveBaseMatch && method === 'GET') {
+      const therapistId = parseInt(leaveBaseMatch[1], 10);
+
+      const isValidDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s).getTime());
+
+      let fromDate: Date | undefined;
+      let toDate: Date | undefined;
+
+      if (qs.from) {
+        if (!isValidDate(qs.from)) {
+          return json(400, { success: false, error: 'Invalid date format: dates must be YYYY-MM-DD' });
+        }
+        fromDate = new Date(qs.from);
+      }
+      if (qs.to) {
+        if (!isValidDate(qs.to)) {
+          return json(400, { success: false, error: 'Invalid date format: dates must be YYYY-MM-DD' });
+        }
+        toDate = new Date(qs.to);
+      }
+
+      try {
+        const records = await leaveService.listLeave(therapistId, fromDate, toDate);
+        return json(200, { success: true, data: records });
+      } catch (error) {
+        if (error instanceof TherapistNotFoundError) {
+          return json(404, { success: false, error: 'Therapist not found' });
+        }
+        throw error;
+      }
+    }
+
+    // ── DELETE /therapists/availability/{therapistId}/leave/{leaveId} ───────
+    const leaveDeleteMatch = path.match(/^\/therapists\/availability\/(\d+)\/leave\/(\d+)$/);
+    if (leaveDeleteMatch && method === 'DELETE') {
+      const therapistId = parseInt(leaveDeleteMatch[1], 10);
+      const leaveId     = parseInt(leaveDeleteMatch[2], 10);
+
+      try {
+        await leaveService.deleteLeave(therapistId, leaveId);
+        return json(200, { success: true, message: 'Leave period deleted successfully' });
+      } catch (error) {
+        if (error instanceof TherapistNotFoundError) {
+          return json(404, { success: false, error: 'Therapist not found' });
+        }
+        if (error instanceof LeaveNotFoundError) {
+          return json(404, { success: false, error: 'Leave period not found' });
+        }
+        throw error;
+      }
     }
 
     // ── 404 ─────────────────────────────────────────────────────────────────
