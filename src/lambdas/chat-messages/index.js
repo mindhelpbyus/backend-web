@@ -181,19 +181,26 @@ exports.handler = async (event) => {
 function formatMessage(item) {
   const msg = {
     conversationId:  item.conversationId,
-    messageId:       item.messageId,
+    id:              item.messageId,
     senderId:        item.senderId,
+    senderName:      item.senderName || 'Unknown',
     content:         item.content,
-    messageType:     item.messageType || 'text',
-    timestamp:       item.timestamp,
-    createdAt:       item.createdAt,
+    type:            item.messageType || 'text',
+    timestamp:       item.createdAt || new Date(item.timestamp).toISOString(),
+    status:          'delivered',
   };
-  // Attachment fields — only included when present
-  if (item.attachmentUrl)  msg.attachmentUrl  = item.attachmentUrl;
-  if (item.attachmentType) msg.attachmentType = item.attachmentType;
-  if (item.attachmentName) msg.attachmentName = item.attachmentName;
-  if (item.attachmentSize) msg.attachmentSize = item.attachmentSize;
-  if (item.thumbnailUrl)   msg.thumbnailUrl   = item.thumbnailUrl;
+  
+  // Create an attachment object if attachmentUrl exists
+  if (item.attachmentUrl) {
+    msg.attachments = [{
+      url: item.attachmentUrl,
+      fileType: item.attachmentType || 'unknown',
+      fileName: item.attachmentName || 'attachment',
+      fileSize: item.attachmentSize,
+      thumbnailUrl: item.thumbnailUrl
+    }];
+  }
+  
   return msg;
 }
 
