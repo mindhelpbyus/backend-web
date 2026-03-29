@@ -227,7 +227,7 @@ export class AvailabilityService {
   generateTimeSlots(
     date: Date,
     daySchedule: DaySchedule,
-    slotDurationMinutes: number = 60
+    slotDurationMinutes: number = 30
   ): TimeSlot[] {
     try {
       if (!daySchedule.isAvailable) {
@@ -316,7 +316,7 @@ export class AvailabilityService {
   /**
    * Get available time slots for a therapist on a specific date
    */
-  async getAvailableSlots(userId: number, date: Date, slotDurationMinutes: number = 60) {
+  async getAvailableSlots(userId: number, date: Date, slotDurationMinutes: number = 30) {
     try {
       const profile = await this.prisma.therapistProfile.findUnique({
         where: { userId },
@@ -418,7 +418,7 @@ export class AvailabilityService {
   /**
    * Get therapist availability for a date range
    */
-  async getAvailabilityRange(userId: number, startDate: Date, endDate: Date, slotDurationMinutes: number = 60) {
+  async getAvailabilityRange(userId: number, startDate: Date, endDate: Date, slotDurationMinutes: number = 30) {
     try {
       const profile = await this.prisma.therapistProfile.findUnique({
         where: { userId },
