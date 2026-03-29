@@ -599,9 +599,14 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           if (updateData.gender !== undefined) {
             updateTherapistData.gender = updateData.gender;
           }
-          if (updateData.language !== undefined) {
+          if (updateData.languagesSpoken !== undefined) {
+            updateTherapistData.languagesSpoken = updateData.languagesSpoken;
+          } else if (updateData.languages !== undefined) {
+            updateTherapistData.languagesSpoken = updateData.languages;
+          } else if (updateData.language !== undefined) {
             updateTherapistData.languagesSpoken = updateData.language;
           }
+
           if (updateData.phone !== undefined) {
             updateTherapistData.phone = updateData.phone;
           }
