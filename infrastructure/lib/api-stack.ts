@@ -608,6 +608,18 @@ export class ApiStack extends cdk.Stack {
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST, apigateway.HttpMethod.PUT],
       integration: therapistsIntegration,
     });
+    
+    this.httpApi.addRoutes({
+      path: '/therapists/{therapistId}/profile/reviews',
+      methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.POST],
+      integration: therapistProfileIntegration,
+    });
+    
+    this.httpApi.addRoutes({
+      path: '/therapists/{therapistId}/profile/reviews/{reviewId}',
+      methods: [apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
+      integration: therapistProfileIntegration,
+    });
 
     // --- Therapist Availability ---
     this.httpApi.addRoutes({
