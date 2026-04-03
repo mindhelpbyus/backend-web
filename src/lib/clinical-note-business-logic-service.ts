@@ -13,7 +13,7 @@ const ICD10_PATTERN = /^[A-Z]\d{2}(\.\d{1,2})?$/;
 /**
  * Valid note types for clinical documentation
  */
-const VALID_NOTE_TYPES = ['SOAP', 'DAP', 'progress_note'];
+const VALID_NOTE_TYPES = ['SOAP', 'DAP', 'progress_note', 'session_summary', 'general', 'quick_note'];
 
 /**
  * SOAP note sections validation

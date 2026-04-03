@@ -316,7 +316,7 @@ export class MigrationValidationService {
       },
       'clinical-notes': {
         noteType: (value) => {
-          const validTypes = ['SOAP', 'DAP', 'progress_note'];
+          const validTypes = ['SOAP', 'DAP', 'progress_note', 'session_summary', 'general', 'quick_note'];
           return validTypes.includes(value) ? null : `Invalid note type: ${value}`;
         },
       },

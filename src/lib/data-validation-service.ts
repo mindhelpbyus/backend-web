@@ -292,8 +292,8 @@ export class DataValidationService {
       errors.push({ field: 'therapistId', message: 'Therapist ID is required and must be a number', value: data.therapistId });
     }
 
-    if (!data.noteType || !['SOAP', 'DAP', 'progress_note'].includes(data.noteType)) {
-      errors.push({ field: 'noteType', message: 'Note type must be one of: SOAP, DAP, progress_note', value: data.noteType });
+    if (!data.noteType || !['SOAP', 'DAP', 'progress_note', 'session_summary', 'general', 'quick_note'].includes(data.noteType)) {
+      errors.push({ field: 'noteType', message: 'Note type must be one of: SOAP, DAP, progress_note, session_summary, general, quick_note', value: data.noteType });
     }
 
     // Optional fields validation
