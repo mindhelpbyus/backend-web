@@ -312,16 +312,19 @@ export class RazorpayBankDetailsService {
     phone?: string,
   ): Promise<any> {
     try {
-      return await this.razorpay.contacts.create({
-        name,
-        email,
-        ...(phone ? { contact: phone } : {}),
-        type: 'vendor',                        // Therapists are service providers (vendors)
-        reference_id: `therapist_${therapistUserId}`, // Stable identifier — max 40 chars
-        notes: {
-          platform: 'mindhelpbyus',
-          entity_type: 'therapist',
-        },
+      return await this.razorpay.api.post({
+        url: '/contacts',
+        data: {
+          name,
+          email,
+          ...(phone ? { contact: phone } : {}),
+          type: 'vendor',                        // Therapists are service providers (vendors)
+          reference_id: `therapist_${therapistUserId}`, // Stable identifier — max 40 chars
+          notes: {
+            platform: 'mindhelpbyus',
+            entity_type: 'therapist',
+          },
+        }
       });
     } catch (err: any) {
       throw new ServiceError(
@@ -361,8 +364,7 @@ export class RazorpayBankDetailsService {
    */
   private async deactivateFundAccount(fundAccountId: string): Promise<void> {
     try {
-      await this.razorpay.request({
-        method: 'PATCH',
+      await this.razorpay.api.patch({
         url: `/fund_accounts/${fundAccountId}`,
         data: { active: false },
       });
