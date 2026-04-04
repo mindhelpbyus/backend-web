@@ -229,7 +229,12 @@ export class ApiStack extends cdk.Stack {
 
     this.therapistProfileFunction = this.createLambdaFunction(
       'TherapistProfileFunction', 'therapist-profile', environment, config,
-      { ...commonEnvironment, SERVICE_NAME: 'therapist-profile' },
+      {
+        ...commonEnvironment,
+        SERVICE_NAME: 'therapist-profile',
+        RAZORPAY_KEY_ID: `{{resolve:secretsmanager:${thirdPartySecret.secretArn}:SecretString:razorpayKeyId}}`,
+        RAZORPAY_KEY_SECRET: `{{resolve:secretsmanager:${thirdPartySecret.secretArn}:SecretString:razorpayKeySecret}}`,
+      },
       vpcConfig, prismaLayer,
     );
 
@@ -618,6 +623,18 @@ export class ApiStack extends cdk.Stack {
     this.httpApi.addRoutes({
       path: '/therapists/{therapistId}/profile/reviews/{reviewId}',
       methods: [apigateway.HttpMethod.PUT, apigateway.HttpMethod.DELETE],
+      integration: therapistProfileIntegration,
+    });
+
+    // --- Therapist Bank Details (RazorpayX payout setup) ---
+    this.httpApi.addRoutes({
+      path: '/therapists/{therapistId}/bank-details',
+      methods: [
+        apigateway.HttpMethod.GET,
+        apigateway.HttpMethod.POST,
+        apigateway.HttpMethod.PUT,
+        apigateway.HttpMethod.DELETE,
+      ],
       integration: therapistProfileIntegration,
     });
 

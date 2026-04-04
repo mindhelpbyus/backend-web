@@ -109,6 +109,8 @@ model TherapistProfile {
   timezone              String    @default("UTC")
   isVerified            Boolean   @default(false) // Set by admin after credential check
   verifiedAt            DateTime? // Timestamp of verification
+  razorpayContactId     String?   // RazorpayX Contact ID (cont_...) — used for payout routing
+  razorpayFundAccountId String?   // RazorpayX Fund Account ID (fa_...) — bank account reference
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 

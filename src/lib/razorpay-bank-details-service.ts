@@ -1,0 +1,396 @@
+/**
+ * RazorpayBankDetailsService
+ *
+ * Handles therapist bank details via RazorpayX Contacts + Fund Accounts APIs.
+ *
+ * Key design principles:
+ *  - No bank details (account number, IFSC) are persisted in our database.
+ *  - Only Razorpay reference IDs (contact_id, fund_account_id) are stored.
+ *  - Account numbers are ALWAYS masked (last 4 digits only) before returning.
+ *  - Sensitive data is NEVER logged.
+ *  - Fund accounts are immutable — update = deactivate old + create new.
+ */
+
+import { PrismaClient } from '@prisma/client';
+
+// We use `any` for the Razorpay SDK type since its type definitions vary by version.
+// The SDK is initialized externally and injected.
+type RazorpayInstance = any;
+
+export interface BankDetailsInput {
+  /** Account holder name. Razorpay rules: 3–50 chars, allowed: a-z A-Z 0-9 space ' - _ / ( ) . */
+  accountHolderName: string;
+  /** Bank account number: 9–18 digits. */
+  accountNumber: string;
+  /** IFSC code: exactly 11 chars, format ABCD0XXXXXX */
+  ifscCode: string;
+}
+
+export interface BankDetailsResponse {
+  contactId: string;               // cont_...
+  fundAccountId: string;           // fa_...
+  accountHolderName: string;
+  accountNumberLast4: string;      // *** MASKED — last 4 digits only, NEVER full number ***
+  ifscCode: string;
+  bankName?: string;               // Resolved by Razorpay (e.g. "HDFC Bank")
+  active: boolean;
+}
+
+/**
+ * Masks an account number to show only the last 4 digits.
+ * Razorpay returns FULL account numbers — we must mask before returning to clients.
+ */
+function maskAccountNumber(accountNumber: string): string {
+  if (!accountNumber || accountNumber.length < 4) return '****';
+  return accountNumber.slice(-4);
+}
+
+export class RazorpayBankDetailsService {
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly razorpay: RazorpayInstance,
+  ) {}
+
+  /**
+   * Create a RazorpayX Contact + Fund Account for a therapist.
+   *
+   * Flow:
+   *  1. Verify therapist profile exists and has no existing bank details.
+   *  2. Fetch User record for contact details (name, email, phone).
+   *  3. Create Razorpay Contact (type: "vendor") — idempotent.
+   *  4. Immediately persist contactId to DB (safe to keep even if next step fails).
+   *  5. Create Razorpay Fund Account linked to the contact.
+   *  6. Persist fundAccountId to DB.
+   *  7. Return masked response.
+   */
+  async createBankDetails(
+    therapistUserId: number,
+    input: BankDetailsInput,
+  ): Promise<BankDetailsResponse> {
+    // 1. Check profile exists and has no existing active fund account
+    const profile = await this.prisma.therapistProfile.findUnique({
+      where: { userId: therapistUserId },
+      select: { razorpayContactId: true, razorpayFundAccountId: true },
+    });
+
+    if (!profile) {
+      throw new ServiceError('Therapist profile not found', 404);
+    }
+
+    if (profile.razorpayFundAccountId) {
+      throw new ServiceError(
+        'Bank details already exist. Use PUT to update or DELETE to remove.',
+        409,
+      );
+    }
+
+    // 2. Fetch user details for the Razorpay contact
+    const user = await this.prisma.user.findUnique({
+      where: { id: therapistUserId },
+      select: { firstName: true, lastName: true, email: true, phone: true },
+    });
+
+    if (!user) {
+      throw new ServiceError('User record not found', 404);
+    }
+
+    const contactName = `${user.firstName} ${user.lastName || ''}`.trim();
+
+    // 3. Create or reuse Razorpay Contact
+    let contactId = profile.razorpayContactId;
+
+    if (!contactId) {
+      const contact = await this.createRazorpayContact(
+        therapistUserId,
+        contactName,
+        user.email,
+        user.phone ?? undefined,
+      );
+      contactId = contact.id as string;
+
+      // 4. Persist contactId immediately — reusable even if fund account creation fails
+      await this.prisma.therapistProfile.update({
+        where: { userId: therapistUserId },
+        data: { razorpayContactId: contactId },
+      });
+    }
+
+    // 5. Create Razorpay Fund Account
+    const fundAccount = await this.createRazorpayFundAccount(
+      contactId,
+      input.accountHolderName,
+      input.ifscCode.toUpperCase(),
+      input.accountNumber,
+    );
+
+    const fundAccountId = fundAccount.id as string;
+
+    // 6. Persist fundAccountId
+    await this.prisma.therapistProfile.update({
+      where: { userId: therapistUserId },
+      data: { razorpayFundAccountId: fundAccountId },
+    });
+
+    // 7. Return masked response — NEVER return the full account number
+    return {
+      contactId,
+      fundAccountId,
+      accountHolderName: fundAccount.bank_account?.name ?? input.accountHolderName,
+      accountNumberLast4: maskAccountNumber(fundAccount.bank_account?.account_number ?? input.accountNumber),
+      ifscCode: fundAccount.bank_account?.ifsc ?? input.ifscCode.toUpperCase(),
+      bankName: fundAccount.bank_account?.bank_name,
+      active: fundAccount.active ?? true,
+    };
+  }
+
+  /**
+   * Retrieve current bank details for a therapist.
+   * Fetches live data from Razorpay using the stored fund_account_id.
+   * Returns null if no bank details exist.
+   */
+  async getBankDetails(therapistUserId: number): Promise<BankDetailsResponse | null> {
+    const profile = await this.prisma.therapistProfile.findUnique({
+      where: { userId: therapistUserId },
+      select: { razorpayContactId: true, razorpayFundAccountId: true },
+    });
+
+    if (!profile) {
+      throw new ServiceError('Therapist profile not found', 404);
+    }
+
+    if (!profile.razorpayFundAccountId) {
+      return null;
+    }
+
+    let fundAccount: any;
+    try {
+      fundAccount = await this.razorpay.fundAccount.fetch(
+        profile.razorpayFundAccountId,
+      );
+    } catch (err: any) {
+      // If Razorpay says the fund account doesn't exist, clear stale ID
+      if (err?.statusCode === 404 || err?.error?.code === 'BAD_REQUEST_ERROR') {
+        await this.prisma.therapistProfile.update({
+          where: { userId: therapistUserId },
+          data: { razorpayFundAccountId: null },
+        });
+        return null;
+      }
+      throw new ServiceError(
+        `Failed to fetch bank details from Razorpay: ${this.safeErrorMessage(err)}`,
+        502,
+      );
+    }
+
+    return {
+      contactId: profile.razorpayContactId ?? (fundAccount.contact_id as string),
+      fundAccountId: profile.razorpayFundAccountId,
+      accountHolderName: fundAccount.bank_account?.name ?? '',
+      accountNumberLast4: maskAccountNumber(fundAccount.bank_account?.account_number ?? ''),
+      ifscCode: fundAccount.bank_account?.ifsc ?? '',
+      bankName: fundAccount.bank_account?.bank_name,
+      active: fundAccount.active ?? true,
+    };
+  }
+
+  /**
+   * Update bank details.
+   *
+   * Since fund accounts are IMMUTABLE in Razorpay, this:
+   *  1. Deactivates the existing fund account via PATCH.
+   *  2. Creates a new fund account under the SAME contact.
+   *  3. Updates the stored fund_account_id.
+   */
+  async updateBankDetails(
+    therapistUserId: number,
+    input: BankDetailsInput,
+  ): Promise<BankDetailsResponse> {
+    const profile = await this.prisma.therapistProfile.findUnique({
+      where: { userId: therapistUserId },
+      select: { razorpayContactId: true, razorpayFundAccountId: true },
+    });
+
+    if (!profile) {
+      throw new ServiceError('Therapist profile not found', 404);
+    }
+
+    if (!profile.razorpayFundAccountId || !profile.razorpayContactId) {
+      throw new ServiceError(
+        'No existing bank details found. Use POST to add bank details first.',
+        404,
+      );
+    }
+
+    // 1. Deactivate the current fund account
+    try {
+      await this.deactivateFundAccount(profile.razorpayFundAccountId);
+    } catch (err: any) {
+      // If already inactive or not found, continue with creating the new one
+      if (err?.statusCode !== 404) {
+        throw new ServiceError(
+          `Failed to deactivate existing fund account: ${this.safeErrorMessage(err)}`,
+          502,
+        );
+      }
+    }
+
+    // 2. Create new fund account under the same contact
+    const fundAccount = await this.createRazorpayFundAccount(
+      profile.razorpayContactId,
+      input.accountHolderName,
+      input.ifscCode.toUpperCase(),
+      input.accountNumber,
+    );
+
+    const newFundAccountId = fundAccount.id as string;
+
+    // 3. Update DB with new fund_account_id
+    await this.prisma.therapistProfile.update({
+      where: { userId: therapistUserId },
+      data: { razorpayFundAccountId: newFundAccountId },
+    });
+
+    return {
+      contactId: profile.razorpayContactId,
+      fundAccountId: newFundAccountId,
+      accountHolderName: fundAccount.bank_account?.name ?? input.accountHolderName,
+      accountNumberLast4: maskAccountNumber(fundAccount.bank_account?.account_number ?? input.accountNumber),
+      ifscCode: fundAccount.bank_account?.ifsc ?? input.ifscCode.toUpperCase(),
+      bankName: fundAccount.bank_account?.bank_name,
+      active: fundAccount.active ?? true,
+    };
+  }
+
+  /**
+   * Delete (deactivate) bank details.
+   *
+   * Deactivates the fund account on Razorpay and clears the reference from DB.
+   * The contactId is KEPT — it can be reused when new bank details are added.
+   */
+  async deleteBankDetails(therapistUserId: number): Promise<void> {
+    const profile = await this.prisma.therapistProfile.findUnique({
+      where: { userId: therapistUserId },
+      select: { razorpayFundAccountId: true },
+    });
+
+    if (!profile) {
+      throw new ServiceError('Therapist profile not found', 404);
+    }
+
+    if (!profile.razorpayFundAccountId) {
+      throw new ServiceError('No bank details found to delete.', 404);
+    }
+
+    // Deactivate on Razorpay (fund accounts cannot be deleted — only deactivated)
+    try {
+      await this.deactivateFundAccount(profile.razorpayFundAccountId);
+    } catch (err: any) {
+      // If Razorpay says 404, proceed with clearing DB anyway (stale reference)
+      if (err?.statusCode !== 404) {
+        throw new ServiceError(
+          `Failed to deactivate fund account on Razorpay: ${this.safeErrorMessage(err)}`,
+          502,
+        );
+      }
+    }
+
+    // Clear fund_account_id from DB — keep contact_id for future reuse
+    await this.prisma.therapistProfile.update({
+      where: { userId: therapistUserId },
+      data: { razorpayFundAccountId: null },
+    });
+  }
+
+  // ─────────────────────────────────────────────
+  // Private helpers
+  // ─────────────────────────────────────────────
+
+  private async createRazorpayContact(
+    therapistUserId: number,
+    name: string,
+    email: string,
+    phone?: string,
+  ): Promise<any> {
+    try {
+      return await this.razorpay.contacts.create({
+        name,
+        email,
+        ...(phone ? { contact: phone } : {}),
+        type: 'vendor',                        // Therapists are service providers (vendors)
+        reference_id: `therapist_${therapistUserId}`, // Stable identifier — max 40 chars
+        notes: {
+          platform: 'mindhelpbyus',
+          entity_type: 'therapist',
+        },
+      });
+    } catch (err: any) {
+      throw new ServiceError(
+        `Failed to create Razorpay contact: ${this.safeErrorMessage(err)}`,
+        502,
+      );
+    }
+  }
+
+  private async createRazorpayFundAccount(
+    contactId: string,
+    name: string,
+    ifsc: string,
+    accountNumber: string,
+  ): Promise<any> {
+    try {
+      return await this.razorpay.fundAccount.create({
+        contact_id: contactId,
+        account_type: 'bank_account',
+        bank_account: {
+          name,
+          ifsc,
+          account_number: accountNumber,
+        },
+      });
+    } catch (err: any) {
+      throw new ServiceError(
+        `Failed to create Razorpay fund account: ${this.safeErrorMessage(err)}`,
+        502,
+      );
+    }
+  }
+
+  /**
+   * Deactivates a fund account on Razorpay.
+   * Uses razorpay.request() since the SDK lacks a dedicated deactivate helper.
+   */
+  private async deactivateFundAccount(fundAccountId: string): Promise<void> {
+    try {
+      await this.razorpay.request({
+        method: 'PATCH',
+        url: `/fund_accounts/${fundAccountId}`,
+        data: { active: false },
+      });
+    } catch (err: any) {
+      throw err; // Re-throw raw — callers decide how to handle
+    }
+  }
+
+  /**
+   * Extracts a safe (non-sensitive) error message from a Razorpay SDK error.
+   * Never includes user-supplied data (account numbers, etc.) in the message.
+   */
+  private safeErrorMessage(err: any): string {
+    if (err?.error?.description) return err.error.description;
+    if (err?.message) return err.message;
+    return 'Unknown Razorpay error';
+  }
+}
+
+/**
+ * Typed service error with HTTP status code.
+ */
+export class ServiceError extends Error {
+  constructor(
+    message: string,
+    public readonly statusCode: number,
+  ) {
+    super(message);
+    this.name = 'ServiceError';
+  }
+}

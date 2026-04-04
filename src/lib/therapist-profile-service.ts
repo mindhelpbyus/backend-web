@@ -44,6 +44,8 @@ export interface UpdateTherapistProfileInput {
   acceptingNewClients?: boolean;
   timezone?: string;
   weeklySchedule?: any;
+  razorpayContactId?: string;
+  razorpayFundAccountId?: string | null;  // null = cleared on delete
 }
 
 export class TherapistProfileService {

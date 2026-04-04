@@ -2,6 +2,7 @@ import { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from "aws-lambda";
 import { createErrorHandler, withCorsHeaders } from "../../../shared/error-handling";
 import { createLogger, PerformanceMonitor } from "../../../shared/logger";
 import { v4 as uuidv4 } from "uuid";
+import Razorpay from 'razorpay';
 import {
   TherapistProfile,
   TherapistUpdateRequest
@@ -19,16 +20,33 @@ import {
   validateUpdateRequest,
   validateReviewCreateRequest,
   validateReviewUpdateRequest,
-  validateReviewDuplication
+  validateReviewDuplication,
+  validateBankDetailsRequest
 } from "./validation";
 import { getPrisma } from "../../../lib/prisma-service";
 import { TherapistProfileService } from "../../../lib/therapist-profile-service";
+import { RazorpayBankDetailsService, ServiceError } from "../../../lib/razorpay-bank-details-service";
 
 const SERVICE_NAME = 'therapist-extended-profile';
 const logger = createLogger(SERVICE_NAME);
 const errorHandler = createErrorHandler(SERVICE_NAME);
 const prisma = getPrisma();
 const therapistProfileService = new TherapistProfileService(prisma);
+
+// Razorpay lazy-singleton — same pattern as appointments handler
+let razorpayInstance: Razorpay | null = null;
+
+function getRazorpayInstance(): Razorpay {
+  if (!razorpayInstance) {
+    const keyId = process.env.RAZORPAY_KEY_ID;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    if (!keyId || !keySecret) {
+      throw new Error('RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET environment variables are required');
+    }
+    razorpayInstance = new Razorpay({ key_id: keyId, key_secret: keySecret });
+  }
+  return razorpayInstance;
+}
 
 /**
  * Convert camelCase keys to snake_case for API responses
@@ -638,6 +656,201 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
             }
           );
           return jsonResponse(errorResponse.statusCode, JSON.parse(errorResponse.body));
+        }
+      }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Bank Details Routes — /therapists/{therapistId}/bank-details
+    // Integrates with RazorpayX Contacts + Fund Accounts APIs.
+    // Security: account numbers are NEVER logged or returned in full.
+    // ─────────────────────────────────────────────────────────────
+    const bankDetailsMatch = path.match(/^\/therapists\/([^\/]+)\/bank-details$/);
+    if (bankDetailsMatch) {
+      const therapistId = decodeURIComponent(bankDetailsMatch[1]);
+      const therapistContext = { ...logContext, therapistId };
+
+      // Authorization: verify the calling user owns this therapist profile
+      // (or is admin). Read Cognito sub from JWT authorizer context.
+      const callerSub = (event.requestContext as any)?.authorizer?.jwt?.claims?.sub;
+      if (callerSub) {
+        const targetUser = await prisma.user.findUnique({
+          where: { id: parseInt(therapistId) },
+          select: { cognitoId: true, role: true },
+        });
+        if (targetUser && targetUser.role !== 'admin' && targetUser.cognitoId !== callerSub) {
+          logger.warn('Unauthorized bank details access attempt', { ...therapistContext, callerSub });
+          return jsonResponse(403, { error: 'Forbidden: cannot manage another therapist\'s bank details' });
+        }
+      }
+
+      const razorpay = getRazorpayInstance();
+      const bankDetailsService = new RazorpayBankDetailsService(prisma, razorpay);
+
+      // ── POST — Create bank details ──────────────────────────────
+      if (method === 'POST') {
+        const monitor = new PerformanceMonitor(logger, 'create_bank_details', therapistContext);
+        const body = event.body ? JSON.parse(event.body) : {};
+
+        const validationErrors = validateBankDetailsRequest(body);
+        if (validationErrors.length > 0) {
+          logger.logValidationError(validationErrors, therapistContext);
+          monitor.end(false);
+          const errResp = errorHandler.handleValidationError(validationErrors, requestId, {
+            operation: 'create_bank_details', ...therapistContext
+          });
+          return jsonResponse(errResp.statusCode, JSON.parse(errResp.body));
+        }
+
+        logger.info('Creating bank details for therapist', {
+          ...therapistContext,
+          ifscCode: body.ifsc_code,
+          // NOTE: account_holder_name and account_number intentionally omitted from logs
+        });
+
+        try {
+          const result = await bankDetailsService.createBankDetails(
+            parseInt(therapistId),
+            {
+              accountHolderName: body.account_holder_name,
+              accountNumber: body.account_number,
+              ifscCode: body.ifsc_code,
+            },
+          );
+
+          logger.logBusinessLogic('bank_details_created', true, {
+            contactId: result.contactId,
+            fundAccountId: result.fundAccountId,
+            ifscCode: result.ifscCode,
+          }, therapistContext);
+          monitor.end(true, { fundAccountId: result.fundAccountId });
+
+          const successResponse = errorHandler.formatSuccessResponse(
+            toSnakeCase(result), requestId, 'Bank details added successfully'
+          );
+          return jsonResponse(201, JSON.parse(successResponse.body));
+        } catch (error) {
+          monitor.end(false);
+          if (error instanceof ServiceError) {
+            return jsonResponse(error.statusCode, { error: error.message });
+          }
+          logger.error('Error creating bank details', { ...therapistContext, error });
+          const errResp = errorHandler.handleInternalError(requestId,
+            error instanceof Error ? error : new Error(String(error)),
+            { operation: 'create_bank_details', ...therapistContext });
+          return jsonResponse(errResp.statusCode, JSON.parse(errResp.body));
+        }
+      }
+
+      // ── GET — Retrieve bank details ─────────────────────────────
+      if (method === 'GET') {
+        const monitor = new PerformanceMonitor(logger, 'get_bank_details', therapistContext);
+        logger.info('Fetching bank details for therapist', therapistContext);
+
+        try {
+          const result = await bankDetailsService.getBankDetails(parseInt(therapistId));
+
+          if (!result) {
+            monitor.end(false);
+            return jsonResponse(404, { error: 'No bank details found for this therapist' });
+          }
+
+          monitor.end(true);
+          const successResponse = errorHandler.formatSuccessResponse(
+            toSnakeCase(result), requestId
+          );
+          return jsonResponse(200, JSON.parse(successResponse.body));
+        } catch (error) {
+          monitor.end(false);
+          if (error instanceof ServiceError) {
+            return jsonResponse(error.statusCode, { error: error.message });
+          }
+          logger.error('Error fetching bank details', { ...therapistContext, error });
+          const errResp = errorHandler.handleInternalError(requestId,
+            error instanceof Error ? error : new Error(String(error)),
+            { operation: 'get_bank_details', ...therapistContext });
+          return jsonResponse(errResp.statusCode, JSON.parse(errResp.body));
+        }
+      }
+
+      // ── PUT — Update bank details (deactivate old, create new) ──
+      if (method === 'PUT') {
+        const monitor = new PerformanceMonitor(logger, 'update_bank_details', therapistContext);
+        const body = event.body ? JSON.parse(event.body) : {};
+
+        const validationErrors = validateBankDetailsRequest(body);
+        if (validationErrors.length > 0) {
+          logger.logValidationError(validationErrors, therapistContext);
+          monitor.end(false);
+          const errResp = errorHandler.handleValidationError(validationErrors, requestId, {
+            operation: 'update_bank_details', ...therapistContext
+          });
+          return jsonResponse(errResp.statusCode, JSON.parse(errResp.body));
+        }
+
+        logger.info('Updating bank details for therapist', {
+          ...therapistContext,
+          ifscCode: body.ifsc_code,
+          // account_number intentionally omitted from logs
+        });
+
+        try {
+          const result = await bankDetailsService.updateBankDetails(
+            parseInt(therapistId),
+            {
+              accountHolderName: body.account_holder_name,
+              accountNumber: body.account_number,
+              ifscCode: body.ifsc_code,
+            },
+          );
+
+          logger.logBusinessLogic('bank_details_updated', true, {
+            fundAccountId: result.fundAccountId,
+            ifscCode: result.ifscCode,
+          }, therapistContext);
+          monitor.end(true, { fundAccountId: result.fundAccountId });
+
+          const successResponse = errorHandler.formatSuccessResponse(
+            toSnakeCase(result), requestId, 'Bank details updated successfully'
+          );
+          return jsonResponse(200, JSON.parse(successResponse.body));
+        } catch (error) {
+          monitor.end(false);
+          if (error instanceof ServiceError) {
+            return jsonResponse(error.statusCode, { error: error.message });
+          }
+          logger.error('Error updating bank details', { ...therapistContext, error });
+          const errResp = errorHandler.handleInternalError(requestId,
+            error instanceof Error ? error : new Error(String(error)),
+            { operation: 'update_bank_details', ...therapistContext });
+          return jsonResponse(errResp.statusCode, JSON.parse(errResp.body));
+        }
+      }
+
+      // ── DELETE — Deactivate bank details ────────────────────────
+      if (method === 'DELETE') {
+        const monitor = new PerformanceMonitor(logger, 'delete_bank_details', therapistContext);
+        logger.info('Deleting bank details for therapist', therapistContext);
+
+        try {
+          await bankDetailsService.deleteBankDetails(parseInt(therapistId));
+
+          logger.logBusinessLogic('bank_details_deleted', true, {
+            therapistId,
+          }, therapistContext);
+          monitor.end(true);
+
+          return jsonResponse(204, {});
+        } catch (error) {
+          monitor.end(false);
+          if (error instanceof ServiceError) {
+            return jsonResponse(error.statusCode, { error: error.message });
+          }
+          logger.error('Error deleting bank details', { ...therapistContext, error });
+          const errResp = errorHandler.handleInternalError(requestId,
+            error instanceof Error ? error : new Error(String(error)),
+            { operation: 'delete_bank_details', ...therapistContext });
+          return jsonResponse(errResp.statusCode, JSON.parse(errResp.body));
         }
       }
     }

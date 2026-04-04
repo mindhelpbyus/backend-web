@@ -379,3 +379,53 @@ export function validateReviewDuplication(reviewerName: string, reviews: any[], 
 
   return errors;
 }
+
+/**
+ * Validates bank details input against Razorpay's documented field requirements.
+ * We validate locally before calling Razorpay to catch obvious errors early and
+ * avoid unnecessary API calls.
+ *
+ * Rules sourced from:
+ *  - Contacts API: name 3–50 chars, specific allowed characters
+ *  - Fund Accounts API: IFSC exactly 11 chars, account number 9–18 digits
+ */
+export function validateBankDetailsRequest(data: any): string[] {
+  const errors: string[] = [];
+
+  // ── Account holder name (maps to Razorpay contact.name + bank_account.name) ──
+  // Razorpay rules: 3–50 chars, case-sensitive
+  // Allowed: a-z A-Z 0-9 space ' - _ / ( ) .
+  // Cannot end with a special character except .
+  if (!data.account_holder_name || typeof data.account_holder_name !== 'string') {
+    errors.push('account_holder_name is required');
+  } else {
+    const name = data.account_holder_name.trim();
+    if (name.length < 3) {
+      errors.push('account_holder_name must be at least 3 characters');
+    } else if (name.length > 50) {
+      errors.push('account_holder_name must not exceed 50 characters');
+    } else if (!/^[a-zA-Z0-9\s'\-_\/().]+$/.test(name)) {
+      errors.push("account_holder_name contains invalid characters (allowed: a-z A-Z 0-9 space ' - _ / ( ) .)");
+    } else if (/[^a-zA-Z0-9.]$/.test(name)) {
+      errors.push('account_holder_name cannot end with a special character (except .)');
+    }
+  }
+
+  // ── Account number ──
+  // Razorpay accepts 9–18 digit numeric strings
+  if (!data.account_number || typeof data.account_number !== 'string') {
+    errors.push('account_number is required');
+  } else if (!/^\d{9,18}$/.test(data.account_number)) {
+    errors.push('account_number must be 9–18 digits (numeric only)');
+  }
+
+  // ── IFSC code ──
+  // Razorpay requires exactly 11 chars: first 4 alpha, 5th char '0', last 6 alphanumeric
+  if (!data.ifsc_code || typeof data.ifsc_code !== 'string') {
+    errors.push('ifsc_code is required');
+  } else if (!/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/.test(data.ifsc_code.trim())) {
+    errors.push('ifsc_code must be 11 characters in format ABCD0XXXXXX (e.g., HDFC0001234)');
+  }
+
+  return errors;
+}
