@@ -195,38 +195,45 @@ export class RazorpayBankDetailsService {
       try {
         // Step 1: Recover contactId if missing
         if (!contactId) {
+          // RazorpayX Contacts API: GET /contacts?reference_id=...
           const contactResp = await this.razorpay.api.get({
-            url: `/contacts?reference_id=therapist_${therapistUserId}`
+            url: `/contacts?reference_id=therapist_${therapistUserId}`,
           });
-          const contacts = contactResp?.items || [];
+          const contacts = (contactResp as any)?.items || [];
           if (contacts.length > 0) {
-            contactId = contacts[0].id;
+            contactId = contacts[0].id as string;
             await this.prisma.therapistProfile.update({
               where: { userId: therapistUserId },
               data: { razorpayContactId: contactId },
             });
+            console.info(`[BankDetails] Auto-recovered contactId=${contactId} for therapist ${therapistUserId}`);
           }
         }
 
         // Step 2: Recover fundAccountId if missing (and we now have contactId)
         if (!fundAccountId && contactId) {
+          // RazorpayX Fund Accounts API: GET /fund_accounts?contact_id=...
           const fundResp = await this.razorpay.api.get({
-            url: `/fund_accounts?contact_id=${contactId}`
+            url: `/fund_accounts?contact_id=${contactId}`,
           });
-          const items = fundResp?.items || [];
-          // Find the active account, fallback to the first one if all inactive
+          const items = (fundResp as any)?.items || [];
+          // Prefer active account; fallback to most recent if all inactive
           const activeAccount = items.find((fa: any) => fa.active) || items[0];
 
           if (activeAccount) {
-            fundAccountId = activeAccount.id;
+            fundAccountId = activeAccount.id as string;
             await this.prisma.therapistProfile.update({
               where: { userId: therapistUserId },
               data: { razorpayFundAccountId: fundAccountId },
             });
+            console.info(`[BankDetails] Auto-recovered fundAccountId=${fundAccountId} for therapist ${therapistUserId}`);
           }
         }
-      } catch (err) {
-        // Ignore auto-recovery failures
+      } catch (recoveryErr: any) {
+        // Log but don't throw — fall through to null return below
+        console.error(
+          `[BankDetails] Auto-recovery failed for therapist ${therapistUserId}: ${this.safeErrorMessage(recoveryErr)}`,
+        );
       }
     }
 
@@ -236,10 +243,17 @@ export class RazorpayBankDetailsService {
 
     let fundAccount: any;
     try {
-      fundAccount = await this.razorpay.fundAccount.fetch(fundAccountId);
+      // ✅ Correct API: GET /fund_accounts/{id}  (NOT fundAccount.fetch which uses customer_id)
+      // razorpay.fundAccount.fetch() is broken for RazorpayX — it calls
+      // /fund_accounts?customer_id=... instead of /fund_accounts/{id}
+      fundAccount = await this.razorpay.api.get({
+        url: `/fund_accounts/${fundAccountId}`,
+      });
     } catch (err: any) {
-      // If Razorpay says the fund account doesn't exist, clear stale ID
-      if (err?.statusCode === 404 || err?.error?.code === 'BAD_REQUEST_ERROR') {
+      // If Razorpay says the fund account doesn't exist, clear stale ID from DB
+      const is404 = err?.statusCode === 404 || err?.error?.code === 'BAD_REQUEST_ERROR';
+      if (is404) {
+        console.warn(`[BankDetails] Fund account ${fundAccountId} not found on Razorpay — clearing stale DB reference for therapist ${therapistUserId}`);
         await this.prisma.therapistProfile.update({
           where: { userId: therapistUserId },
           data: { razorpayFundAccountId: null },
@@ -457,13 +471,19 @@ export class RazorpayBankDetailsService {
     accountNumber: string,
   ): Promise<any> {
     try {
-      return await this.razorpay.fundAccount.create({
-        contact_id: contactId,
-        account_type: 'bank_account',
-        bank_account: {
-          name,
-          ifsc,
-          account_number: accountNumber,
+      // ✅ Use razorpay.api.post directly — razorpay.fundAccount.create() uses
+      // customer_id in its SDK signature but RazorpayX requires contact_id.
+      // Calling via api.post ensures the payload reaches Razorpay unmodified.
+      return await this.razorpay.api.post({
+        url: '/fund_accounts',
+        data: {
+          contact_id: contactId,
+          account_type: 'bank_account',
+          bank_account: {
+            name,
+            ifsc,
+            account_number: accountNumber,
+          },
         },
       });
     } catch (err: any) {
