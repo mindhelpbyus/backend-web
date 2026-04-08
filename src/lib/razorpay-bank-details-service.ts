@@ -188,15 +188,55 @@ export class RazorpayBankDetailsService {
       throw new ServiceError('Therapist profile not found', 404);
     }
 
-    if (!profile.razorpayFundAccountId) {
+    let fundAccountId = profile.razorpayFundAccountId;
+    let contactId = profile.razorpayContactId;
+
+    if (!contactId || !fundAccountId) {
+      try {
+        // Step 1: Recover contactId if missing
+        if (!contactId) {
+          const contactResp = await this.razorpay.api.get({
+            url: `/contacts?reference_id=therapist_${therapistUserId}`
+          });
+          const contacts = contactResp?.items || [];
+          if (contacts.length > 0) {
+            contactId = contacts[0].id;
+            await this.prisma.therapistProfile.update({
+              where: { userId: therapistUserId },
+              data: { razorpayContactId: contactId },
+            });
+          }
+        }
+
+        // Step 2: Recover fundAccountId if missing (and we now have contactId)
+        if (!fundAccountId && contactId) {
+          const fundResp = await this.razorpay.api.get({
+            url: `/fund_accounts?contact_id=${contactId}`
+          });
+          const items = fundResp?.items || [];
+          // Find the active account, fallback to the first one if all inactive
+          const activeAccount = items.find((fa: any) => fa.active) || items[0];
+
+          if (activeAccount) {
+            fundAccountId = activeAccount.id;
+            await this.prisma.therapistProfile.update({
+              where: { userId: therapistUserId },
+              data: { razorpayFundAccountId: fundAccountId },
+            });
+          }
+        }
+      } catch (err) {
+        // Ignore auto-recovery failures
+      }
+    }
+
+    if (!fundAccountId) {
       return null;
     }
 
     let fundAccount: any;
     try {
-      fundAccount = await this.razorpay.fundAccount.fetch(
-        profile.razorpayFundAccountId,
-      );
+      fundAccount = await this.razorpay.fundAccount.fetch(fundAccountId);
     } catch (err: any) {
       // If Razorpay says the fund account doesn't exist, clear stale ID
       if (err?.statusCode === 404 || err?.error?.code === 'BAD_REQUEST_ERROR') {
@@ -213,8 +253,8 @@ export class RazorpayBankDetailsService {
     }
 
     return {
-      contactId: profile.razorpayContactId ?? (fundAccount.contact_id as string),
-      fundAccountId: profile.razorpayFundAccountId,
+      contactId: contactId ?? (fundAccount.contact_id as string),
+      fundAccountId: fundAccountId,
       accountHolderName: fundAccount.bank_account?.name ?? '',
       accountNumberLast4: maskAccountNumber(fundAccount.bank_account?.account_number ?? ''),
       ifscCode: fundAccount.bank_account?.ifsc ?? '',
