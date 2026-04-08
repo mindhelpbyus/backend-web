@@ -116,12 +116,42 @@ export class RazorpayBankDetailsService {
     }
 
     // 5. Create Razorpay Fund Account
-    const fundAccount = await this.createRazorpayFundAccount(
-      contactId,
-      input.accountHolderName,
-      input.ifscCode.toUpperCase(),
-      input.accountNumber,
-    );
+    let fundAccount;
+    try {
+      fundAccount = await this.createRazorpayFundAccount(
+        contactId,
+        input.accountHolderName,
+        input.ifscCode.toUpperCase(),
+        input.accountNumber,
+      );
+    } catch (err: any) {
+      if (err instanceof ServiceError && err.message.includes('inactive contact')) {
+        // The contact was deactivated on the Razorpay Dashboard. Recreate it.
+        const contact = await this.createRazorpayContact(
+          therapistUserId,
+          contactName,
+          user.email,
+          user.phone ?? undefined,
+          true // generate new reference ID
+        );
+        contactId = contact.id as string;
+        
+        await this.prisma.therapistProfile.update({
+          where: { userId: therapistUserId },
+          data: { razorpayContactId: contactId },
+        });
+
+        // Try again with new contact
+        fundAccount = await this.createRazorpayFundAccount(
+          contactId,
+          input.accountHolderName,
+          input.ifscCode.toUpperCase(),
+          input.accountNumber,
+        );
+      } else {
+        throw err;
+      }
+    }
 
     const fundAccountId = fundAccount.id as string;
 
@@ -235,12 +265,53 @@ export class RazorpayBankDetailsService {
     }
 
     // 2. Create new fund account under the same contact
-    const fundAccount = await this.createRazorpayFundAccount(
-      profile.razorpayContactId,
-      input.accountHolderName,
-      input.ifscCode.toUpperCase(),
-      input.accountNumber,
-    );
+    let contactId = profile.razorpayContactId;
+    let fundAccount;
+    
+    try {
+      fundAccount = await this.createRazorpayFundAccount(
+        contactId,
+        input.accountHolderName,
+        input.ifscCode.toUpperCase(),
+        input.accountNumber,
+      );
+    } catch (err: any) {
+      if (err instanceof ServiceError && err.message.includes('inactive contact')) {
+        // Fetch user data to recreate contact
+        const user = await this.prisma.user.findUnique({
+          where: { id: therapistUserId },
+          select: { firstName: true, lastName: true, email: true, phone: true },
+        });
+
+        if (!user) {
+          throw new ServiceError('User record not found', 404);
+        }
+
+        const contactName = `${user.firstName} ${user.lastName || ''}`.trim();
+        const contact = await this.createRazorpayContact(
+          therapistUserId,
+          contactName,
+          user.email,
+          user.phone ?? undefined,
+          true // generate new reference ID
+        );
+        contactId = contact.id as string;
+
+        await this.prisma.therapistProfile.update({
+          where: { userId: therapistUserId },
+          data: { razorpayContactId: contactId },
+        });
+
+        fundAccount = await this.createRazorpayFundAccount(
+          contactId,
+          input.accountHolderName,
+          input.ifscCode.toUpperCase(),
+          input.accountNumber,
+        );
+      } else {
+        throw err;
+      }
+    }
 
     const newFundAccountId = fundAccount.id as string;
 
@@ -310,8 +381,13 @@ export class RazorpayBankDetailsService {
     name: string,
     email: string,
     phone?: string,
+    generateNewReference: boolean = false,
   ): Promise<any> {
     try {
+      const referenceId = generateNewReference 
+        ? `therapist_${therapistUserId}_${Date.now()}` 
+        : `therapist_${therapistUserId}`;
+        
       return await this.razorpay.api.post({
         url: '/contacts',
         data: {
@@ -319,7 +395,7 @@ export class RazorpayBankDetailsService {
           email,
           ...(phone ? { contact: phone } : {}),
           type: 'vendor',                        // Therapists are service providers (vendors)
-          reference_id: `therapist_${therapistUserId}`, // Stable identifier — max 40 chars
+          reference_id: referenceId, // Stable identifier — max 40 chars
           notes: {
             platform: 'mindhelpbyus',
             entity_type: 'therapist',
