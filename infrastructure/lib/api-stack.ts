@@ -875,11 +875,13 @@ export class ApiStack extends cdk.Stack {
       path: '/files',
       methods: [apigateway.HttpMethod.POST, apigateway.HttpMethod.GET],
       integration: fileUploadIntegration,
+      authorizer: cognitoAuthorizer,
     });
     this.httpApi.addRoutes({
       path: '/files/{id}',
       methods: [apigateway.HttpMethod.GET, apigateway.HttpMethod.DELETE],
       integration: fileUploadIntegration,
+      authorizer: cognitoAuthorizer,
     });
 
   }
