@@ -11,16 +11,15 @@ import {
   ReviewUpdateRequest
 } from './types';
 
-// Common medical specialties for validation
+// Clinical specializations — what the therapist treats
 const VALID_SPECIALTIES = [
-  'cardiology', 'dermatology', 'endocrinology', 'gastroenterology', 'hematology',
-  'infectious disease', 'nephrology', 'neurology', 'oncology', 'pulmonology',
-  'rheumatology', 'psychiatry', 'psychology', 'clinical psychology', 'counseling',
-  'family medicine', 'internal medicine', 'pediatrics', 'geriatrics', 'emergency medicine',
-  'anesthesiology', 'radiology', 'pathology', 'surgery', 'orthopedics', 'urology',
-  'gynecology', 'obstetrics', 'ophthalmology', 'otolaryngology', 'plastic surgery',
-  'anxiety', 'depression', 'cognitive therapy', 'behavioral therapy', 'trauma therapy',
-  'addiction counseling', 'couples therapy', 'family therapy', 'group therapy'
+  'Anxiety', 'Depression', 'PTSD', 'Stress', 'Trauma', 'OCD',
+  'Relationship Issues', 'Grief & Loss', 'Self-Esteem', 'Anger Management', 'Addiction',
+];
+
+// Therapeutic modalities — how the therapist treats
+const VALID_MODALITIES = [
+  'CBT', 'DBT', 'ACT', 'EMDR', 'Psychodynamic', 'IFS', 'Mindfulness', 'Somatic',
 ];
 
 // Common educational qualification patterns

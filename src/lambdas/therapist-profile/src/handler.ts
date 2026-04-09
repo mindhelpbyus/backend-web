@@ -281,7 +281,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           // Create therapist profile in Prisma with native format
           const therapistProfileData: Partial<TherapistProfile> = {
             clinicalSpecialties: body.specialties || [],
-            therapeuticModalities: [],
+            therapeuticModalities: body.modalities || [],
             languagesSpoken: [],
             sessionLengthsOffered: [],
             acceptedInsurances: [],
@@ -370,6 +370,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           // Build update data in native Prisma format
           const therapistUpdateData: Partial<TherapistProfile> = {};
           if (body.specialties) therapistUpdateData.clinicalSpecialties = body.specialties;
+          if (body.modalities) therapistUpdateData.therapeuticModalities = body.modalities;
           if (body.bio) therapistUpdateData.bio = body.bio;
 
           const updated = await therapistProfileService.updateProfile(

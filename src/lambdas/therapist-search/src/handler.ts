@@ -97,6 +97,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       const npi = queryParams.npi || '';
       const gender = queryParams.gender || '';
       const languages = queryParams.languages ? queryParams.languages.split(',') : [];
+      const modalities = queryParams.modalities ? queryParams.modalities.split(',') : [];
       const maxPrice = queryParams.maxPrice ? parseInt(queryParams.maxPrice) : undefined;
       const availableDays = queryParams.availableDays ? queryParams.availableDays.split(',') : [];
       const limit = Math.min(parseInt(queryParams.limit || "20"), 100);
@@ -146,6 +147,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
               select: {
                 title: true,
                 clinicalSpecialties: true,
+                therapeuticModalities: true,
                 languagesSpoken: true,
                 sessionFees: true,
                 weeklySchedule: true,
@@ -174,6 +176,14 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
 
           if (specialty && !profile.clinicalSpecialties?.some(s =>
             s.toLowerCase().includes(specialty.toLowerCase())
+          )) {
+            return false;
+          }
+
+          if (modalities.length > 0 && !modalities.some((m: string) =>
+            (profile.therapeuticModalities as string[])?.some((tm: string) =>
+              tm.toLowerCase() === m.toLowerCase()
+            )
           )) {
             return false;
           }
@@ -256,7 +266,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
         const countTime = Date.now() - countStart;
         logger.logDatabaseOperation('count', 'therapist', true, countTime, logContext);
 
-        // Return only basic info (without therapistProfile)
+        // Return basic info including specialties and modalities for client-side filtering
         const basicInfoResults = filtered.map(t => ({
           id: t.id,
           email: t.email,
@@ -271,6 +281,11 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           location: t.therapistProfile?.location,
           rating: t.therapistProfile?.rating,
           yearsOfExperience: t.therapistProfile?.yearsOfExperience,
+          sessionFees: t.therapistProfile?.sessionFees,
+          clinicalSpecialties: t.therapistProfile?.clinicalSpecialties ?? [],
+          therapeuticModalities: t.therapistProfile?.therapeuticModalities ?? [],
+          weeklySchedule: t.therapistProfile?.weeklySchedule,
+          languagesSpoken: t.therapistProfile?.languagesSpoken ?? [],
           createdAt: t.createdAt,
           updatedAt: t.updatedAt
         }));
