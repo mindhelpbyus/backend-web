@@ -212,7 +212,9 @@ export class RazorpayBankDetailsService {
     let fundAccountId = profile.razorpayFundAccountId;
     let contactId = profile.razorpayContactId;
 
-    if (!contactId || !fundAccountId) {
+    // Auto-recovery: attempt to recover IDs from Razorpay if missing from DB.
+    // Only possible when Razorpay keys are configured.
+    if ((!contactId || !fundAccountId) && this.razorpay) {
       try {
         // Step 1: Recover contactId if missing
         if (!contactId) {
@@ -259,26 +261,30 @@ export class RazorpayBankDetailsService {
     }
 
     if (!fundAccountId) {
+      // No fund account on record — therapist has not added bank details yet.
+      // Also covers the case where Razorpay keys are absent and recovery is impossible.
       return null;
+    }
+
+    // If Razorpay keys are missing, fall back to DB state immediately.
+    // This handles environments without live Razorpay credentials (e.g. staging).
+    if (!this.razorpay) {
+      console.warn(`[BankDetails] Razorpay keys missing — returning DB state for therapist ${therapistUserId}`);
+      return {
+        contactId: contactId || '',
+        fundAccountId: fundAccountId,
+        accountHolderName: profile.bankRegisteredName || 'Verified Account',
+        accountNumberLast4: '****', // We don't have the full number to mask
+        ifscCode: '',
+        active: true,
+        bankVerified: profile.bankVerified ?? false,
+        bankRegisteredName: profile.bankRegisteredName ?? undefined,
+        favStatus: profile.bankVerified ? 'completed' : 'created',
+      };
     }
 
     let fundAccount: any;
     try {
-      if (!this.razorpay) {
-        console.warn(`[BankDetails] Razorpay keys missing — returning DB state for therapist ${therapistUserId}`);
-        return {
-          contactId: contactId || '',
-          fundAccountId: fundAccountId,
-          accountHolderName: profile.bankRegisteredName || 'Verified Account',
-          accountNumberLast4: '****', // We don't have the full number to mask
-          ifscCode: '',
-          active: true,
-          bankVerified: profile.bankVerified ?? false,
-          bankRegisteredName: profile.bankRegisteredName ?? undefined,
-          favStatus: profile.bankVerified ? 'completed' : 'created',
-        };
-      }
-
       // ✅ Correct API: GET /fund_accounts/{id}
       fundAccount = await this.razorpay.api.get({
         url: `/fund_accounts/${fundAccountId}`,
