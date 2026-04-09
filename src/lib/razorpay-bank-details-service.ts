@@ -264,9 +264,22 @@ export class RazorpayBankDetailsService {
 
     let fundAccount: any;
     try {
-      // ✅ Correct API: GET /fund_accounts/{id}  (NOT fundAccount.fetch which uses customer_id)
-      // razorpay.fundAccount.fetch() is broken for RazorpayX — it calls
-      // /fund_accounts?customer_id=... instead of /fund_accounts/{id}
+      if (!this.razorpay) {
+        console.warn(`[BankDetails] Razorpay keys missing — returning DB state for therapist ${therapistUserId}`);
+        return {
+          contactId: contactId || '',
+          fundAccountId: fundAccountId,
+          accountHolderName: profile.bankRegisteredName || 'Verified Account',
+          accountNumberLast4: '****', // We don't have the full number to mask
+          ifscCode: '',
+          active: true,
+          bankVerified: profile.bankVerified ?? false,
+          bankRegisteredName: profile.bankRegisteredName ?? undefined,
+          favStatus: profile.bankVerified ? 'completed' : 'created',
+        };
+      }
+
+      // ✅ Correct API: GET /fund_accounts/{id}
       fundAccount = await this.razorpay.api.get({
         url: `/fund_accounts/${fundAccountId}`,
       });
