@@ -53,10 +53,13 @@ export const handler = async (event: any): Promise<APIGatewayProxyResultV2 | any
       .filter(f => fs.statSync(path.join(migrationsDir, f)).isDirectory())
       .sort();
 
+    console.log(`Found ${allMigrationFolders.length} migration folders in ${migrationsDir}:`, allMigrationFolders);
+    
     let appliedCount = 0;
 
     for (const folder of allMigrationFolders) {
       if (applied.has(folder)) {
+        console.log(`Migration ${folder} already applied. Skipping.`);
         continue;
       }
 
