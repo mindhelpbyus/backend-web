@@ -379,7 +379,7 @@ export class ApiStack extends cdk.Stack {
     });
 
     // Add routes
-    this.addHttpApiRoutes();
+    this.addHttpApiRoutes(cognitoAuthorizer);
 
     // $default stage — URLs are clean with no path prefix, e.g.:
     //   https://{api-id}.execute-api.us-east-1.amazonaws.com/therapists   ✅
@@ -515,7 +515,7 @@ export class ApiStack extends cdk.Stack {
   // -------------------------------------------------------
   // HTTP API Routes — aligned to SAM template.yaml paths
   // -------------------------------------------------------
-  private addHttpApiRoutes(): void {
+  private addHttpApiRoutes(cognitoAuthorizer: authorizers.HttpJwtAuthorizer): void {
     // Create integrations
     const clientsIntegration = new integrations.HttpLambdaIntegration(
       'ClientsIntegration', this.clientsFunction
