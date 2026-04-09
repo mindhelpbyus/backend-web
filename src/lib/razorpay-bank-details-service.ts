@@ -34,6 +34,9 @@ export interface BankDetailsResponse {
   ifscCode: string;
   bankName?: string;               // Resolved by Razorpay (e.g. "HDFC Bank")
   active: boolean;
+  bankVerified: boolean;           // true = FAV completed + account_status=active
+  bankRegisteredName?: string;     // Account holder name as returned by the bank via FAV
+  favStatus?: string;              // 'created' | 'completed' | 'failed' | null
 }
 
 /**
@@ -155,13 +158,23 @@ export class RazorpayBankDetailsService {
 
     const fundAccountId = fundAccount.id as string;
 
-    // 6. Persist fundAccountId
+    // 6. Persist fundAccountId and reset FAV state
     await this.prisma.therapistProfile.update({
       where: { userId: therapistUserId },
-      data: { razorpayFundAccountId: fundAccountId },
+      data: {
+        razorpayFundAccountId: fundAccountId,
+        razorpayFavId: null,
+        bankVerified: false,
+        bankRegisteredName: null,
+      },
     });
 
-    // 7. Return masked response — NEVER return the full account number
+    // 7. Fire-and-forget FAV — does not block the create response
+    this.triggerValidation(therapistUserId, fundAccountId).catch((favErr) =>
+      console.warn(`[BankDetails] FAV trigger failed for therapist ${therapistUserId}: ${this.safeErrorMessage(favErr)}`),
+    );
+
+    // 8. Return masked response — NEVER return the full account number
     return {
       contactId,
       fundAccountId,
@@ -170,6 +183,8 @@ export class RazorpayBankDetailsService {
       ifscCode: fundAccount.bank_account?.ifsc ?? input.ifscCode.toUpperCase(),
       bankName: fundAccount.bank_account?.bank_name,
       active: fundAccount.active ?? true,
+      bankVerified: false,
+      favStatus: 'created',
     };
   }
 
@@ -181,7 +196,13 @@ export class RazorpayBankDetailsService {
   async getBankDetails(therapistUserId: number): Promise<BankDetailsResponse | null> {
     const profile = await this.prisma.therapistProfile.findUnique({
       where: { userId: therapistUserId },
-      select: { razorpayContactId: true, razorpayFundAccountId: true },
+      select: {
+        razorpayContactId: true,
+        razorpayFundAccountId: true,
+        razorpayFavId: true,
+        bankVerified: true,
+        bankRegisteredName: true,
+      },
     });
 
     if (!profile) {
@@ -266,6 +287,22 @@ export class RazorpayBankDetailsService {
       );
     }
 
+    // Lazy-check FAV status if still "created" (pending)
+    let favStatus: string | undefined = profile.razorpayFavId
+      ? (profile.bankVerified ? 'completed' : 'created')
+      : undefined;
+
+    if (profile.razorpayFavId && !profile.bankVerified) {
+      // Check if Razorpay has completed the validation since we last checked
+      try {
+        const favResult = await this.checkValidationStatus(therapistUserId, profile.razorpayFavId);
+        favStatus = favResult;
+      } catch (favErr: any) {
+        // Non-fatal — return cached state
+        console.warn(`[BankDetails] FAV status check failed for therapist ${therapistUserId}: ${this.safeErrorMessage(favErr)}`);
+      }
+    }
+
     return {
       contactId: contactId ?? (fundAccount.contact_id as string),
       fundAccountId: fundAccountId,
@@ -274,6 +311,9 @@ export class RazorpayBankDetailsService {
       ifscCode: fundAccount.bank_account?.ifsc ?? '',
       bankName: fundAccount.bank_account?.bank_name,
       active: fundAccount.active ?? true,
+      bankVerified: profile.bankVerified ?? false,
+      bankRegisteredName: profile.bankRegisteredName ?? undefined,
+      favStatus,
     };
   }
 
@@ -369,11 +409,21 @@ export class RazorpayBankDetailsService {
 
     const newFundAccountId = fundAccount.id as string;
 
-    // 3. Update DB with new fund_account_id
+    // 3. Update DB with new fund_account_id and reset FAV state
     await this.prisma.therapistProfile.update({
       where: { userId: therapistUserId },
-      data: { razorpayFundAccountId: newFundAccountId },
+      data: {
+        razorpayFundAccountId: newFundAccountId,
+        razorpayFavId: null,
+        bankVerified: false,
+        bankRegisteredName: null,
+      },
     });
+
+    // 4. Fire-and-forget FAV for the new fund account
+    this.triggerValidation(therapistUserId, newFundAccountId).catch((favErr) =>
+      console.warn(`[BankDetails] FAV trigger failed for therapist ${therapistUserId}: ${this.safeErrorMessage(favErr)}`),
+    );
 
     return {
       contactId: profile.razorpayContactId,
@@ -383,6 +433,8 @@ export class RazorpayBankDetailsService {
       ifscCode: fundAccount.bank_account?.ifsc ?? input.ifscCode.toUpperCase(),
       bankName: fundAccount.bank_account?.bank_name,
       active: fundAccount.active ?? true,
+      bankVerified: false,
+      favStatus: 'created',
     };
   }
 
@@ -419,11 +471,91 @@ export class RazorpayBankDetailsService {
       }
     }
 
-    // Clear fund_account_id from DB — keep contact_id for future reuse
+    // Clear fund_account_id and all FAV state from DB — keep contact_id for future reuse
     await this.prisma.therapistProfile.update({
       where: { userId: therapistUserId },
-      data: { razorpayFundAccountId: null },
+      data: {
+        razorpayFundAccountId: null,
+        razorpayFavId: null,
+        bankVerified: false,
+        bankRegisteredName: null,
+      },
     });
+  }
+
+  // ─────────────────────────────────────────────
+  // Fund Account Validation (FAV)
+  // ─────────────────────────────────────────────
+
+  /**
+   * Triggers a Fund Account Validation (FAV) for the given fund account.
+   * Uses the RazorpayX account_number (Customer Identifier) from env vars.
+   *
+   * This is fire-and-forget — callers must not await this for create/update flows.
+   * The FAV result is async; call checkValidationStatus() to poll the result.
+   */
+  async triggerValidation(therapistUserId: number, fundAccountId: string): Promise<string> {
+    const accountNumber = process.env.RAZORPAY_ACCOUNT_NUMBER;
+    if (!accountNumber) {
+      throw new ServiceError('RAZORPAY_ACCOUNT_NUMBER env var not set — cannot trigger FAV', 500);
+    }
+
+    const favResp = await this.razorpay.api.post({
+      url: '/fund_accounts/validations',
+      data: {
+        account_number: accountNumber,
+        fund_account: { id: fundAccountId },
+        amount: 100,       // ₹1 in paise
+        currency: 'INR',
+        notes: {
+          therapist_id: String(therapistUserId),
+          platform: 'mindhelpbyus',
+        },
+      },
+    });
+
+    const favId = (favResp as any).id as string;
+
+    // Persist FAV ID immediately so we can poll it later
+    await this.prisma.therapistProfile.update({
+      where: { userId: therapistUserId },
+      data: { razorpayFavId: favId },
+    });
+
+    console.info(`[BankDetails] FAV triggered: favId=${favId} for therapist ${therapistUserId}`);
+    return favId;
+  }
+
+  /**
+   * Polls the FAV result from Razorpay and updates the DB accordingly.
+   * Returns the FAV status: 'created' | 'completed' | 'failed'.
+   */
+  async checkValidationStatus(therapistUserId: number, favId: string): Promise<string> {
+    const favResp = await this.razorpay.api.get({
+      url: `/fund_accounts/validations/${favId}`,
+    });
+
+    const status = (favResp as any).status as string;          // 'created' | 'completed' | 'failed'
+    const results = (favResp as any).results ?? {};
+    const accountStatus = results.account_status as string;    // 'active' | 'invalid'
+    const registeredName = results.registered_name as string;  // e.g. "PRIYA SHARMA"
+
+    if (status === 'completed' && accountStatus === 'active') {
+      await this.prisma.therapistProfile.update({
+        where: { userId: therapistUserId },
+        data: { bankVerified: true, bankRegisteredName: registeredName || null },
+      });
+      console.info(`[BankDetails] FAV completed ✔ for therapist ${therapistUserId}, registeredName=${registeredName}`);
+    } else if (status === 'failed' || (status === 'completed' && accountStatus !== 'active')) {
+      await this.prisma.therapistProfile.update({
+        where: { userId: therapistUserId },
+        data: { bankVerified: false, bankRegisteredName: null },
+      });
+      console.warn(`[BankDetails] FAV failed/invalid for therapist ${therapistUserId}: status=${status} accountStatus=${accountStatus}`);
+    }
+    // If 'created', do nothing — still pending
+
+    return status;
   }
 
   // ─────────────────────────────────────────────

@@ -111,6 +111,9 @@ model TherapistProfile {
   verifiedAt            DateTime? // Timestamp of verification
   razorpayContactId     String?   // RazorpayX Contact ID (cont_...) — used for payout routing
   razorpayFundAccountId String?   // RazorpayX Fund Account ID (fa_...) — bank account reference
+  razorpayFavId         String?   // RazorpayX Fund Account Validation ID (fav_...)
+  bankVerified          Boolean   @default(false) // true after FAV completed with account_status=active
+  bankRegisteredName    String?   // Account holder name as returned by the bank via FAV
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 

@@ -855,6 +855,66 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
       }
     }
 
+    // ─────────────────────────────────────────────────────────────
+    // Bank Validation Route — POST /therapists/{id}/bank-details/validate
+    // Re-triggers Fund Account Validation (FAV) for existing bank details.
+    // ─────────────────────────────────────────────────────────────
+    const bankValidateMatch = path.match(/^\/therapists\/([^\/]+)\/bank-details\/validate$/);
+    if (bankValidateMatch) {
+      const therapistId = decodeURIComponent(bankValidateMatch[1]);
+      const therapistContext = { ...logContext, therapistId };
+
+      const callerSub = (event.requestContext as any)?.authorizer?.jwt?.claims?.sub;
+      if (callerSub) {
+        const targetUser = await prisma.user.findUnique({
+          where: { id: parseInt(therapistId) },
+          select: { cognitoId: true, role: true },
+        });
+        if (targetUser && targetUser.cognitoId !== callerSub && targetUser.role !== 'admin') {
+          return jsonResponse(403, { error: 'Forbidden — you can only manage your own bank details' });
+        }
+      }
+
+      const razorpay = getRazorpayInstance();
+      const bankDetailsService = new RazorpayBankDetailsService(prisma, razorpay);
+
+      if (method === 'POST') {
+        logger.info('Re-triggering bank account validation for therapist', therapistContext);
+
+        try {
+          const profile = await prisma.therapistProfile.findUnique({
+            where: { userId: parseInt(therapistId) },
+            select: { razorpayFundAccountId: true },
+          });
+
+          if (!profile?.razorpayFundAccountId) {
+            return jsonResponse(404, { error: 'No bank details found — add bank details first' });
+          }
+
+          const favId = await bankDetailsService.triggerValidation(
+            parseInt(therapistId),
+            profile.razorpayFundAccountId,
+          );
+
+          logger.logBusinessLogic('bank_fav_retriggered', true, { therapistId, favId }, therapistContext);
+
+          const successResponse = errorHandler.formatSuccessResponse(
+            { fav_id: favId, status: 'created' }, requestId, 'Bank account validation started'
+          );
+          return jsonResponse(201, JSON.parse(successResponse.body));
+        } catch (error) {
+          if (error instanceof ServiceError) {
+            return jsonResponse(error.statusCode, { error: error.message });
+          }
+          logger.error('Error triggering bank validation', { ...therapistContext, error });
+          const errResp = errorHandler.handleInternalError(requestId,
+            error instanceof Error ? error : new Error(String(error)),
+            { operation: 'trigger_bank_validation', ...therapistContext });
+          return jsonResponse(errResp.statusCode, JSON.parse(errResp.body));
+        }
+      }
+    }
+
     // 404 for unmatched routes
     return jsonResponse(404, { error: 'Not found' });
   } catch (error) {

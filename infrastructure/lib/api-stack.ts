@@ -93,7 +93,7 @@ export class ApiStack extends cdk.Stack {
       description: 'Third-party API keys (Razorpay, Twilio, SendGrid)',
       generateSecretString: {
         secretStringTemplate: JSON.stringify({
-          razorpayKeyId: '', razorpayKeySecret: '',
+          razorpayKeyId: '', razorpayKeySecret: '', razorpayAccountNumber: '',
           twilioAccountSid: '', twilioAuthToken: '',
           sendgridApiKey: '',
         }),
@@ -234,6 +234,7 @@ export class ApiStack extends cdk.Stack {
         SERVICE_NAME: 'therapist-profile',
         RAZORPAY_KEY_ID: `{{resolve:secretsmanager:${thirdPartySecret.secretArn}:SecretString:razorpayKeyId}}`,
         RAZORPAY_KEY_SECRET: `{{resolve:secretsmanager:${thirdPartySecret.secretArn}:SecretString:razorpayKeySecret}}`,
+        RAZORPAY_ACCOUNT_NUMBER: `{{resolve:secretsmanager:${thirdPartySecret.secretArn}:SecretString:razorpayAccountNumber}}`,
       },
       vpcConfig, prismaLayer,
     );
