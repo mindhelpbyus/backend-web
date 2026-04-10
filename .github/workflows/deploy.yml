@@ -85,18 +85,28 @@ jobs:
         working-directory: infrastructure
         run: npx cdk bootstrap --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
 
-      - name: Disable EarlyValidation hook
+      - name: Wait for stacks to stabilize
         run: |
-          aws cloudformation set-type-configuration \
-            --type HOOK \
-            --type-name AWS::EarlyValidation::ResourceExistenceCheck \
-            --configuration '{"CloudFormationConfiguration":{"HookConfiguration":{"TargetStacks":"NONE","FailureMode":"WARN"}}}' \
-            --region ${{ env.AWS_REGION }} 2>/dev/null || \
-          aws cloudformation deactivate-type \
-            --type HOOK \
-            --type-name AWS::EarlyValidation::ResourceExistenceCheck \
-            --region ${{ env.AWS_REGION }} 2>/dev/null || \
-          echo "EarlyValidation hook not found — no action needed"
+          wait_for_stack() {
+            local STACK=$1
+            local MAX_WAIT=1200
+            local ELAPSED=0
+            while [ $ELAPSED -lt $MAX_WAIT ]; do
+              STATUS=$(aws cloudformation describe-stacks --stack-name "$STACK" --region ${{ env.AWS_REGION }} --query 'Stacks[0].StackStatus' --output text 2>/dev/null || echo "DOES_NOT_EXIST")
+              if [[ "$STATUS" != *"_IN_PROGRESS" ]]; then
+                echo "$STACK: $STATUS"
+                return 0
+              fi
+              echo "$STACK: $STATUS — waiting 30s..."
+              sleep 30
+              ELAPSED=$((ELAPSED + 30))
+            done
+            echo "::error::Timed out waiting for $STACK to stabilize after ${MAX_WAIT}s"
+            return 1
+          }
+          for STACK in telehealth-dev-bootstrap telehealth-dev-prisma-layer telehealth-dev-database telehealth-dev-auth telehealth-dev-api telehealth-dev-community telehealth-dev-monitoring; do
+            wait_for_stack "$STACK"
+          done
 
       - name: CDK Deploy — all stacks
         working-directory: infrastructure
@@ -195,18 +205,28 @@ jobs:
         working-directory: infrastructure
         run: npx cdk bootstrap --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
 
-      - name: Disable EarlyValidation hook
+      - name: Wait for stacks to stabilize
         run: |
-          aws cloudformation set-type-configuration \
-            --type HOOK \
-            --type-name AWS::EarlyValidation::ResourceExistenceCheck \
-            --configuration '{"CloudFormationConfiguration":{"HookConfiguration":{"TargetStacks":"NONE","FailureMode":"WARN"}}}' \
-            --region ${{ env.AWS_REGION }} 2>/dev/null || \
-          aws cloudformation deactivate-type \
-            --type HOOK \
-            --type-name AWS::EarlyValidation::ResourceExistenceCheck \
-            --region ${{ env.AWS_REGION }} 2>/dev/null || \
-          echo "EarlyValidation hook not found — no action needed"
+          wait_for_stack() {
+            local STACK=$1
+            local MAX_WAIT=1200
+            local ELAPSED=0
+            while [ $ELAPSED -lt $MAX_WAIT ]; do
+              STATUS=$(aws cloudformation describe-stacks --stack-name "$STACK" --region ${{ env.AWS_REGION }} --query 'Stacks[0].StackStatus' --output text 2>/dev/null || echo "DOES_NOT_EXIST")
+              if [[ "$STATUS" != *"_IN_PROGRESS" ]]; then
+                echo "$STACK: $STATUS"
+                return 0
+              fi
+              echo "$STACK: $STATUS — waiting 30s..."
+              sleep 30
+              ELAPSED=$((ELAPSED + 30))
+            done
+            echo "::error::Timed out waiting for $STACK to stabilize after ${MAX_WAIT}s"
+            return 1
+          }
+          for STACK in telehealth-staging-bootstrap telehealth-staging-prisma-layer telehealth-staging-database telehealth-staging-auth telehealth-staging-api telehealth-staging-community telehealth-staging-monitoring; do
+            wait_for_stack "$STACK"
+          done
 
       - name: CDK Deploy — all stacks
         working-directory: infrastructure
@@ -286,18 +306,28 @@ jobs:
         working-directory: infrastructure
         run: npx cdk bootstrap --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
 
-      - name: Disable EarlyValidation hook
+      - name: Wait for stacks to stabilize
         run: |
-          aws cloudformation set-type-configuration \
-            --type HOOK \
-            --type-name AWS::EarlyValidation::ResourceExistenceCheck \
-            --configuration '{"CloudFormationConfiguration":{"HookConfiguration":{"TargetStacks":"NONE","FailureMode":"WARN"}}}' \
-            --region ${{ env.AWS_REGION }} 2>/dev/null || \
-          aws cloudformation deactivate-type \
-            --type HOOK \
-            --type-name AWS::EarlyValidation::ResourceExistenceCheck \
-            --region ${{ env.AWS_REGION }} 2>/dev/null || \
-          echo "EarlyValidation hook not found — no action needed"
+          wait_for_stack() {
+            local STACK=$1
+            local MAX_WAIT=1200
+            local ELAPSED=0
+            while [ $ELAPSED -lt $MAX_WAIT ]; do
+              STATUS=$(aws cloudformation describe-stacks --stack-name "$STACK" --region ${{ env.AWS_REGION }} --query 'Stacks[0].StackStatus' --output text 2>/dev/null || echo "DOES_NOT_EXIST")
+              if [[ "$STATUS" != *"_IN_PROGRESS" ]]; then
+                echo "$STACK: $STATUS"
+                return 0
+              fi
+              echo "$STACK: $STATUS — waiting 30s..."
+              sleep 30
+              ELAPSED=$((ELAPSED + 30))
+            done
+            echo "::error::Timed out waiting for $STACK to stabilize after ${MAX_WAIT}s"
+            return 1
+          }
+          for STACK in telehealth-prod-bootstrap telehealth-prod-prisma-layer telehealth-prod-database telehealth-prod-auth telehealth-prod-api telehealth-prod-community telehealth-prod-monitoring; do
+            wait_for_stack "$STACK"
+          done
 
       - name: CDK Deploy — all stacks
         working-directory: infrastructure

@@ -284,6 +284,20 @@ export class CommunityStack extends cdk.Stack {
       projectionType: dynamodb.ProjectionType.ALL,
     });
 
+    // QuickNotesTable — therapist personal scratch-pad notes (DynamoDB)
+    // PK: therapistId, SK: noteId. GSI for reverse-chronological listing.
+    const quickNotesTable = new dynamodb.Table(this, 'QuickNotesTable', {
+      partitionKey: { name: 'therapistId', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'noteId', type: dynamodb.AttributeType.STRING },
+      ...tableProps,
+    });
+    quickNotesTable.addGlobalSecondaryIndex({
+      indexName: 'CreatedAtIndex',
+      partitionKey: { name: 'therapistId', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'createdAt', type: dynamodb.AttributeType.NUMBER },
+      projectionType: dynamodb.ProjectionType.ALL,
+    });
+
     // ─── S3 Attachments Bucket ────────────────────────────────────────────────
     // CDK auto-generates the bucket name (no bucketName prop) to avoid 409
     // conflicts when stacks are deleted and recreated. However, CDK derives the
@@ -477,6 +491,21 @@ export class CommunityStack extends cdk.Stack {
       conditions: { StringEquals: { 'cloudwatch:namespace': 'PushNotifications' } },
     }));
     communityKey.grantDecrypt(deviceTokenStorageRole);
+
+    // Quick Notes Role
+    const quickNotesRole = new iam.Role(this, 'QuickNotesRole', {
+      assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+      managedPolicies: [
+        iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole'),
+      ],
+    });
+    quickNotesRole.addToPolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:PutItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
+      resources: [
+        quickNotesTable.tableArn, `${quickNotesTable.tableArn}/index/*`,
+      ],
+    }));
+    communityKey.grantDecrypt(quickNotesRole);
 
     // ─── Common Lambda Properties ─────────────────────────────────────────────
     const memorySize = isProd ? 512 : 256;
@@ -773,6 +802,51 @@ export class CommunityStack extends cdk.Stack {
         apiId: httpApiId,
         routeKey: `${method} ${path}`,
         target: `integrations/${cfnIntegration.ref}`,
+      });
+    });
+
+    // ─── Quick Notes Lambda (therapist scratch-pad, DynamoDB-backed) ──────────
+    const quickNotesFn = new lambda.Function(this, 'QuickNotesFunction', {
+      functionName: `${prefix}-quick-notes`,
+      runtime: lambda.Runtime.NODEJS_20_X,
+      handler: 'index.handler',
+      code: lambda.Code.fromAsset('../src/lambdas/quick-notes'),
+      role: quickNotesRole,
+      memorySize,
+      timeout: cdk.Duration.seconds(30),
+      environment: {
+        ...commonEnv,
+        QUICK_NOTES_TABLE: quickNotesTable.tableName,
+      },
+      logRetention,
+      tracing: config.lambda.enableXRay ? lambda.Tracing.ACTIVE : lambda.Tracing.DISABLED,
+    });
+
+    // API Gateway routes for quick-notes
+    const quickNotesIntegration = new apigwv2.CfnIntegration(this, 'QuickNotesIntegration', {
+      apiId: httpApiId,
+      integrationType: 'AWS_PROXY',
+      integrationUri: quickNotesFn.functionArn,
+      payloadFormatVersion: '2.0',
+    });
+
+    quickNotesFn.addPermission('ApiGatewayInvoke', {
+      principal: new iam.ServicePrincipal('apigateway.amazonaws.com'),
+      sourceArn: `arn:aws:execute-api:${this.region}:${this.account}:${httpApiId}/*/*/quick-notes*`,
+    });
+
+    const quickNotesRouteConfigs: Array<{ id: string; method: string; path: string }> = [
+      { id: 'QuickNotesGet', method: 'GET', path: '/quick-notes' },
+      { id: 'QuickNotesPost', method: 'POST', path: '/quick-notes' },
+      { id: 'QuickNotesPut', method: 'PUT', path: '/quick-notes/{noteId}' },
+      { id: 'QuickNotesDelete', method: 'DELETE', path: '/quick-notes/{noteId}' },
+    ];
+
+    quickNotesRouteConfigs.forEach(({ id, method, path }) => {
+      new apigwv2.CfnRoute(this, id, {
+        apiId: httpApiId,
+        routeKey: `${method} ${path}`,
+        target: `integrations/${quickNotesIntegration.ref}`,
       });
     });
 
