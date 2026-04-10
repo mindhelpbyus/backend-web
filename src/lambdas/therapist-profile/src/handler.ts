@@ -33,14 +33,37 @@ const errorHandler = createErrorHandler(SERVICE_NAME);
 const prisma = getPrisma();
 const therapistProfileService = new TherapistProfileService(prisma);
 
+import { getSecretsManagerService } from "../../../lib/secrets-manager-service";
+
 // Razorpay lazy-singleton — same pattern as appointments handler
 let razorpayInstance: Razorpay | null = null;
 
-function getRazorpayInstance(): Razorpay | null {
+async function getRazorpayInstance(): Promise<Razorpay | null> {
   if (!razorpayInstance) {
-    const keyId = process.env.RAZORPAY_KEY_ID;
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
-    if (!keyId || !keySecret) {
+    let keyId = process.env.RAZORPAY_KEY_ID;
+    let keySecret = process.env.RAZORPAY_KEY_SECRET;
+
+    const isMissingOrTemplate = (val?: string) => !val || val === '' || val.includes('{{resolve:');
+    
+    if (isMissingOrTemplate(keyId) || isMissingOrTemplate(keySecret)) {
+      const secretName = process.env.THIRD_PARTY_SECRET_NAME;
+      if (secretName) {
+        try {
+          const secretsManager = getSecretsManagerService();
+          const secretStr = await secretsManager.getSecret(secretName);
+          const secretObj = JSON.parse(secretStr);
+          keyId = secretObj.razorpayKeyId;
+          keySecret = secretObj.razorpayKeySecret;
+          if (secretObj.razorpayAccountNumber) {
+             process.env.RAZORPAY_ACCOUNT_NUMBER = secretObj.razorpayAccountNumber;
+          }
+        } catch (error) {
+          logger.warn('Failed to dynamically load secrets from Secrets Manager');
+        }
+      }
+    }
+
+    if (!keyId || !keySecret || keyId === '' || keySecret === '') {
       return null;
     }
     razorpayInstance = new Razorpay({ key_id: keyId, key_secret: keySecret });
@@ -685,7 +708,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
         }
       }
 
-      const razorpay = getRazorpayInstance();
+      const razorpay = await getRazorpayInstance();
       const bankDetailsService = new RazorpayBankDetailsService(prisma, razorpay);
 
       // ── POST — Create bank details ──────────────────────────────
@@ -876,7 +899,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
         }
       }
 
-      const razorpay = getRazorpayInstance();
+      const razorpay = await getRazorpayInstance();
       const bankDetailsService = new RazorpayBankDetailsService(prisma, razorpay);
 
       if (method === 'POST') {
