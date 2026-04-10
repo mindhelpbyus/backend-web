@@ -2,7 +2,6 @@ import * as cdk from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
-import * as sns from 'aws-cdk-lib/aws-sns';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -366,12 +365,6 @@ export class CommunityStack extends cdk.Stack {
       queueName: this.tokenManagerDlqName,
       encryptionMasterKey: communityKey,
       retentionPeriod: cdk.Duration.days(14),
-    });
-
-    // ─── SNS Push Notification Events Topic ───────────────────────────────────
-    new sns.Topic(this, 'PushNotificationEventsTopic', {
-      masterKey: communityKey,
-      displayName: `Telehealth Push Notification Events - ${environment.toUpperCase()}`,
     });
 
     // ─── IAM Roles ────────────────────────────────────────────────────────────
@@ -1042,7 +1035,7 @@ export class CommunityStack extends cdk.Stack {
         `arn:aws:mobiletargeting:${this.region}:${this.account}:apps/${this.pinpointAppId}/*`,
       ],
     }));
-    // AppSync Events: connect + subscribe on chat/notifications channels
+    // AppSync Events: connect + subscribe on chat channels (notifications/ is backend-only now)
     authenticatedRole.addToPolicy(new iam.PolicyStatement({
       sid: 'AppSyncSubscribe',
       actions: ['appsync:EventConnect', 'appsync:EventSubscribe'],

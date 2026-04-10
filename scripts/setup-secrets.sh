@@ -84,6 +84,34 @@ else
     "placeholder-configure-later"
   echo -e "${YELLOW}[NOTE]${NC} Created with placeholder — update when ready"
 fi
+# -------------------------------------------------------
+# 3. Razorpay API Keys
+# -------------------------------------------------------
+echo -e "${BLUE}[INFO]${NC} 3/4 — Razorpay API Keys"
+read -p "  Enter Razorpay Key ID (or press Enter to skip): " RAZORPAY_KEY
+read -p "  Enter Razorpay Key Secret (or press Enter to skip): " RAZORPAY_SECRET
+
+if [ -n "$RAZORPAY_KEY" ] && [ -n "$RAZORPAY_SECRET" ]; then
+  # Fetch existing if any to preserve other fields
+  EXISTING=$(aws secretsmanager get-secret-value --secret-id "telehealth/${ENVIRONMENT}/api-keys/third-party" --region "$REGION" --query SecretString --output text 2>/dev/null || echo "{}")
+  # Update JSON
+  UPDATED_JSON=$(node -e "
+    let data = {};
+    try { data = JSON.parse('$EXISTING'); } catch(e) {}
+    data.razorpayKeyId = '$RAZORPAY_KEY';
+    data.razorpayKeySecret = '$RAZORPAY_SECRET';
+    // Remove newlines and single quotes just in case
+    console.log(JSON.stringify(data));
+  ")
+  
+  create_or_update_secret \
+    "telehealth/${ENVIRONMENT}/api-keys/third-party" \
+    "Third-party API keys (Razorpay, Twilio, SendGrid)" \
+    "$UPDATED_JSON"
+else
+  echo -e "${YELLOW}[NOTE]${NC} Skipping Razorpay keys update"
+fi
+
 
 # -------------------------------------------------------
 # 3. Database credentials (created by CDK, but verify)

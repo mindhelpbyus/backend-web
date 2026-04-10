@@ -1,8 +1,8 @@
 /******/ (() => { // webpackBootstrap
 /******/ 	var __webpack_modules__ = ({
 
-/***/ 0
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 0:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -68,10 +68,496 @@ const resolveRegionConfig = (input) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 100
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 19:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  $: () => (/* binding */ NodeHttpHandler)
+});
+
+// UNUSED EXPORTS: DEFAULT_REQUEST_TIMEOUT
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/httpResponse.js
+var dist_es_httpResponse = __webpack_require__(156);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-uri-escape/dist-es/escape-uri.js
+var escape_uri = __webpack_require__(8065);
+;// ../../../node_modules/@smithy/querystring-builder/dist-es/index.js
+
+function buildQueryString(query) {
+    const parts = [];
+    for (let key of Object.keys(query).sort()) {
+        const value = query[key];
+        key = (0,escape_uri/* escapeUri */.o)(key);
+        if (Array.isArray(value)) {
+            for (let i = 0, iLen = value.length; i < iLen; i++) {
+                parts.push(`${key}=${(0,escape_uri/* escapeUri */.o)(value[i])}`);
+            }
+        }
+        else {
+            let qsEntry = key;
+            if (value || typeof value === "string") {
+                qsEntry += `=${(0,escape_uri/* escapeUri */.o)(value)}`;
+            }
+            parts.push(qsEntry);
+        }
+    }
+    return parts.join("&");
+}
+
+// EXTERNAL MODULE: external "http"
+var external_http_ = __webpack_require__(8611);
+;// external "https"
+const external_https_namespaceObject = require("https");
+;// ../../../node_modules/@smithy/node-http-handler/dist-es/build-abort-error.js
+function buildAbortError(abortSignal) {
+    const reason = abortSignal && typeof abortSignal === "object" && "reason" in abortSignal
+        ? abortSignal.reason
+        : undefined;
+    if (reason) {
+        if (reason instanceof Error) {
+            return reason;
+        }
+        const abortError = new Error(String(reason));
+        abortError.name = "AbortError";
+        return abortError;
+    }
+    const abortError = new Error("Request aborted");
+    abortError.name = "AbortError";
+    return abortError;
+}
+
+;// ../../../node_modules/@smithy/node-http-handler/dist-es/constants.js
+const NODEJS_TIMEOUT_ERROR_CODES = ["ECONNRESET", "EPIPE", "ETIMEDOUT"];
+
+;// ../../../node_modules/@smithy/node-http-handler/dist-es/get-transformed-headers.js
+const getTransformedHeaders = (headers) => {
+    const transformedHeaders = {};
+    for (const name of Object.keys(headers)) {
+        const headerValues = headers[name];
+        transformedHeaders[name] = Array.isArray(headerValues) ? headerValues.join(",") : headerValues;
+    }
+    return transformedHeaders;
+};
+
+
+;// ../../../node_modules/@smithy/node-http-handler/dist-es/timing.js
+const timing = {
+    setTimeout: (cb, ms) => setTimeout(cb, ms),
+    clearTimeout: (timeoutId) => clearTimeout(timeoutId),
+};
+
+;// ../../../node_modules/@smithy/node-http-handler/dist-es/set-connection-timeout.js
+
+const DEFER_EVENT_LISTENER_TIME = 1000;
+const setConnectionTimeout = (request, reject, timeoutInMs = 0) => {
+    if (!timeoutInMs) {
+        return -1;
+    }
+    const registerTimeout = (offset) => {
+        const timeoutId = timing.setTimeout(() => {
+            request.destroy();
+            reject(Object.assign(new Error(`@smithy/node-http-handler - the request socket did not establish a connection with the server within the configured timeout of ${timeoutInMs} ms.`), {
+                name: "TimeoutError",
+            }));
+        }, timeoutInMs - offset);
+        const doWithSocket = (socket) => {
+            if (socket?.connecting) {
+                socket.on("connect", () => {
+                    timing.clearTimeout(timeoutId);
+                });
+            }
+            else {
+                timing.clearTimeout(timeoutId);
+            }
+        };
+        if (request.socket) {
+            doWithSocket(request.socket);
+        }
+        else {
+            request.on("socket", doWithSocket);
+        }
+    };
+    if (timeoutInMs < 2000) {
+        registerTimeout(0);
+        return 0;
+    }
+    return timing.setTimeout(registerTimeout.bind(null, DEFER_EVENT_LISTENER_TIME), DEFER_EVENT_LISTENER_TIME);
+};
+
+;// ../../../node_modules/@smithy/node-http-handler/dist-es/set-request-timeout.js
+
+const setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger) => {
+    if (timeoutInMs) {
+        return timing.setTimeout(() => {
+            let msg = `@smithy/node-http-handler - [${throwOnRequestTimeout ? "ERROR" : "WARN"}] a request has exceeded the configured ${timeoutInMs} ms requestTimeout.`;
+            if (throwOnRequestTimeout) {
+                const error = Object.assign(new Error(msg), {
+                    name: "TimeoutError",
+                    code: "ETIMEDOUT",
+                });
+                req.destroy(error);
+                reject(error);
+            }
+            else {
+                msg += ` Init client requestHandler with throwOnRequestTimeout=true to turn this into an error.`;
+                logger?.warn?.(msg);
+            }
+        }, timeoutInMs);
+    }
+    return -1;
+};
+
+;// ../../../node_modules/@smithy/node-http-handler/dist-es/set-socket-keep-alive.js
+
+const set_socket_keep_alive_DEFER_EVENT_LISTENER_TIME = 3000;
+const setSocketKeepAlive = (request, { keepAlive, keepAliveMsecs }, deferTimeMs = set_socket_keep_alive_DEFER_EVENT_LISTENER_TIME) => {
+    if (keepAlive !== true) {
+        return -1;
+    }
+    const registerListener = () => {
+        if (request.socket) {
+            request.socket.setKeepAlive(keepAlive, keepAliveMsecs || 0);
+        }
+        else {
+            request.on("socket", (socket) => {
+                socket.setKeepAlive(keepAlive, keepAliveMsecs || 0);
+            });
+        }
+    };
+    if (deferTimeMs === 0) {
+        registerListener();
+        return 0;
+    }
+    return timing.setTimeout(registerListener, deferTimeMs);
+};
+
+;// ../../../node_modules/@smithy/node-http-handler/dist-es/set-socket-timeout.js
+
+const set_socket_timeout_DEFER_EVENT_LISTENER_TIME = 3000;
+const setSocketTimeout = (request, reject, timeoutInMs = 0) => {
+    const registerTimeout = (offset) => {
+        const timeout = timeoutInMs - offset;
+        const onTimeout = () => {
+            request.destroy();
+            reject(Object.assign(new Error(`@smithy/node-http-handler - the request socket timed out after ${timeoutInMs} ms of inactivity (configured by client requestHandler).`), { name: "TimeoutError" }));
+        };
+        if (request.socket) {
+            request.socket.setTimeout(timeout, onTimeout);
+            request.on("close", () => request.socket?.removeListener("timeout", onTimeout));
+        }
+        else {
+            request.setTimeout(timeout, onTimeout);
+        }
+    };
+    if (0 < timeoutInMs && timeoutInMs < 6000) {
+        registerTimeout(0);
+        return 0;
+    }
+    return timing.setTimeout(registerTimeout.bind(null, timeoutInMs === 0 ? 0 : set_socket_timeout_DEFER_EVENT_LISTENER_TIME), set_socket_timeout_DEFER_EVENT_LISTENER_TIME);
+};
+
+// EXTERNAL MODULE: external "stream"
+var external_stream_ = __webpack_require__(2203);
+;// ../../../node_modules/@smithy/node-http-handler/dist-es/write-request-body.js
+
+
+const MIN_WAIT_TIME = 6_000;
+async function writeRequestBody(httpRequest, request, maxContinueTimeoutMs = MIN_WAIT_TIME, externalAgent = false) {
+    const headers = request.headers ?? {};
+    const expect = headers.Expect || headers.expect;
+    let timeoutId = -1;
+    let sendBody = true;
+    if (!externalAgent && expect === "100-continue") {
+        sendBody = await Promise.race([
+            new Promise((resolve) => {
+                timeoutId = Number(timing.setTimeout(() => resolve(true), Math.max(MIN_WAIT_TIME, maxContinueTimeoutMs)));
+            }),
+            new Promise((resolve) => {
+                httpRequest.on("continue", () => {
+                    timing.clearTimeout(timeoutId);
+                    resolve(true);
+                });
+                httpRequest.on("response", () => {
+                    timing.clearTimeout(timeoutId);
+                    resolve(false);
+                });
+                httpRequest.on("error", () => {
+                    timing.clearTimeout(timeoutId);
+                    resolve(false);
+                });
+            }),
+        ]);
+    }
+    if (sendBody) {
+        writeBody(httpRequest, request.body);
+    }
+}
+function writeBody(httpRequest, body) {
+    if (body instanceof external_stream_.Readable) {
+        body.pipe(httpRequest);
+        return;
+    }
+    if (body) {
+        const isBuffer = Buffer.isBuffer(body);
+        const isString = typeof body === "string";
+        if (isBuffer || isString) {
+            if (isBuffer && body.byteLength === 0) {
+                httpRequest.end();
+            }
+            else {
+                httpRequest.end(body);
+            }
+            return;
+        }
+        const uint8 = body;
+        if (typeof uint8 === "object" &&
+            uint8.buffer &&
+            typeof uint8.byteOffset === "number" &&
+            typeof uint8.byteLength === "number") {
+            httpRequest.end(Buffer.from(uint8.buffer, uint8.byteOffset, uint8.byteLength));
+            return;
+        }
+        httpRequest.end(Buffer.from(body));
+        return;
+    }
+    httpRequest.end();
+}
+
+;// ../../../node_modules/@smithy/node-http-handler/dist-es/node-http-handler.js
+
+
+
+
+
+
+
+
+
+
+
+
+
+const DEFAULT_REQUEST_TIMEOUT = 0;
+class NodeHttpHandler {
+    config;
+    configProvider;
+    socketWarningTimestamp = 0;
+    externalAgent = false;
+    metadata = { handlerProtocol: "http/1.1" };
+    static create(instanceOrOptions) {
+        if (typeof instanceOrOptions?.handle === "function") {
+            return instanceOrOptions;
+        }
+        return new NodeHttpHandler(instanceOrOptions);
+    }
+    static checkSocketUsage(agent, socketWarningTimestamp, logger = console) {
+        const { sockets, requests, maxSockets } = agent;
+        if (typeof maxSockets !== "number" || maxSockets === Infinity) {
+            return socketWarningTimestamp;
+        }
+        const interval = 15_000;
+        if (Date.now() - interval < socketWarningTimestamp) {
+            return socketWarningTimestamp;
+        }
+        if (sockets && requests) {
+            for (const origin in sockets) {
+                const socketsInUse = sockets[origin]?.length ?? 0;
+                const requestsEnqueued = requests[origin]?.length ?? 0;
+                if (socketsInUse >= maxSockets && requestsEnqueued >= 2 * maxSockets) {
+                    logger?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
+See https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/node-configuring-maxsockets.html
+or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler config.`);
+                    return Date.now();
+                }
+            }
+        }
+        return socketWarningTimestamp;
+    }
+    constructor(options) {
+        this.configProvider = new Promise((resolve, reject) => {
+            if (typeof options === "function") {
+                options()
+                    .then((_options) => {
+                    resolve(this.resolveDefaultConfig(_options));
+                })
+                    .catch(reject);
+            }
+            else {
+                resolve(this.resolveDefaultConfig(options));
+            }
+        });
+    }
+    resolveDefaultConfig(options) {
+        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger, } = options || {};
+        const keepAlive = true;
+        const maxSockets = 50;
+        return {
+            connectionTimeout,
+            requestTimeout,
+            socketTimeout,
+            socketAcquisitionWarningTimeout,
+            throwOnRequestTimeout,
+            httpAgent: (() => {
+                if (httpAgent instanceof external_http_.Agent || typeof httpAgent?.destroy === "function") {
+                    this.externalAgent = true;
+                    return httpAgent;
+                }
+                return new external_http_.Agent({ keepAlive, maxSockets, ...httpAgent });
+            })(),
+            httpsAgent: (() => {
+                if (httpsAgent instanceof external_https_namespaceObject.Agent || typeof httpsAgent?.destroy === "function") {
+                    this.externalAgent = true;
+                    return httpsAgent;
+                }
+                return new external_https_namespaceObject.Agent({ keepAlive, maxSockets, ...httpsAgent });
+            })(),
+            logger,
+        };
+    }
+    destroy() {
+        this.config?.httpAgent?.destroy();
+        this.config?.httpsAgent?.destroy();
+    }
+    async handle(request, { abortSignal, requestTimeout } = {}) {
+        if (!this.config) {
+            this.config = await this.configProvider;
+        }
+        return new Promise((_resolve, _reject) => {
+            const config = this.config;
+            let writeRequestBodyPromise = undefined;
+            const timeouts = [];
+            const resolve = async (arg) => {
+                await writeRequestBodyPromise;
+                timeouts.forEach(timing.clearTimeout);
+                _resolve(arg);
+            };
+            const reject = async (arg) => {
+                await writeRequestBodyPromise;
+                timeouts.forEach(timing.clearTimeout);
+                _reject(arg);
+            };
+            if (abortSignal?.aborted) {
+                const abortError = buildAbortError(abortSignal);
+                reject(abortError);
+                return;
+            }
+            const isSSL = request.protocol === "https:";
+            const headers = request.headers ?? {};
+            const expectContinue = (headers.Expect ?? headers.expect) === "100-continue";
+            let agent = isSSL ? config.httpsAgent : config.httpAgent;
+            if (expectContinue && !this.externalAgent) {
+                agent = new (isSSL ? external_https_namespaceObject.Agent : external_http_.Agent)({
+                    keepAlive: false,
+                    maxSockets: Infinity,
+                });
+            }
+            timeouts.push(timing.setTimeout(() => {
+                this.socketWarningTimestamp = NodeHttpHandler.checkSocketUsage(agent, this.socketWarningTimestamp, config.logger);
+            }, config.socketAcquisitionWarningTimeout ?? (config.requestTimeout ?? 2000) + (config.connectionTimeout ?? 1000)));
+            const queryString = buildQueryString(request.query || {});
+            let auth = undefined;
+            if (request.username != null || request.password != null) {
+                const username = request.username ?? "";
+                const password = request.password ?? "";
+                auth = `${username}:${password}`;
+            }
+            let path = request.path;
+            if (queryString) {
+                path += `?${queryString}`;
+            }
+            if (request.fragment) {
+                path += `#${request.fragment}`;
+            }
+            let hostname = request.hostname ?? "";
+            if (hostname[0] === "[" && hostname.endsWith("]")) {
+                hostname = request.hostname.slice(1, -1);
+            }
+            else {
+                hostname = request.hostname;
+            }
+            const nodeHttpsOptions = {
+                headers: request.headers,
+                host: hostname,
+                method: request.method,
+                path,
+                port: request.port,
+                agent,
+                auth,
+            };
+            const requestFunc = isSSL ? external_https_namespaceObject.request : external_http_.request;
+            const req = requestFunc(nodeHttpsOptions, (res) => {
+                const httpResponse = new dist_es_httpResponse/* HttpResponse */.c({
+                    statusCode: res.statusCode || -1,
+                    reason: res.statusMessage,
+                    headers: getTransformedHeaders(res.headers),
+                    body: res,
+                });
+                resolve({ response: httpResponse });
+            });
+            req.on("error", (err) => {
+                if (NODEJS_TIMEOUT_ERROR_CODES.includes(err.code)) {
+                    reject(Object.assign(err, { name: "TimeoutError" }));
+                }
+                else {
+                    reject(err);
+                }
+            });
+            if (abortSignal) {
+                const onAbort = () => {
+                    req.destroy();
+                    const abortError = buildAbortError(abortSignal);
+                    reject(abortError);
+                };
+                if (typeof abortSignal.addEventListener === "function") {
+                    const signal = abortSignal;
+                    signal.addEventListener("abort", onAbort, { once: true });
+                    req.once("close", () => signal.removeEventListener("abort", onAbort));
+                }
+                else {
+                    abortSignal.onabort = onAbort;
+                }
+            }
+            const effectiveRequestTimeout = requestTimeout ?? config.requestTimeout;
+            timeouts.push(setConnectionTimeout(req, reject, config.connectionTimeout));
+            timeouts.push(setRequestTimeout(req, reject, effectiveRequestTimeout, config.throwOnRequestTimeout, config.logger ?? console));
+            timeouts.push(setSocketTimeout(req, reject, config.socketTimeout));
+            const httpAgent = nodeHttpsOptions.agent;
+            if (typeof httpAgent === "object" && "keepAlive" in httpAgent) {
+                timeouts.push(setSocketKeepAlive(req, {
+                    keepAlive: httpAgent.keepAlive,
+                    keepAliveMsecs: httpAgent.keepAliveMsecs,
+                }));
+            }
+            writeRequestBodyPromise = writeRequestBody(req, request, effectiveRequestTimeout, this.externalAgent).catch((e) => {
+                timeouts.forEach(timing.clearTimeout);
+                return _reject(e);
+            });
+        });
+    }
+    updateHttpClientConfig(key, value) {
+        this.config = undefined;
+        this.configProvider = this.configProvider.then((config) => {
+            return {
+                ...config,
+                [key]: value,
+            };
+        });
+    }
+    httpHandlerConfigs() {
+        return this.config ?? {};
+    }
+}
+
+
+/***/ }),
+
+/***/ 100:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -105,10 +591,10 @@ const loadConfigsForDefaultMode = (mode) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 150
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 150:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -140,10 +626,10 @@ LazyJsonString.from = (object) => {
 LazyJsonString.fromObject = LazyJsonString.from;
 
 
-/***/ },
+/***/ }),
 
-/***/ 156
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 156:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -169,18 +655,18 @@ class HttpResponse {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 181
-(module) {
+/***/ 181:
+/***/ ((module) => {
 
 "use strict";
 module.exports = require("buffer");
 
-/***/ },
+/***/ }),
 
-/***/ 242
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 242:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -236,10 +722,10 @@ const collectBody = async (streamBody = new Uint8Array(), context) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 243
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 243:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -297,10 +783,10 @@ class EndpointCache {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 269
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 269:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -331,18 +817,18 @@ class UnionSerde {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 290
-(module) {
+/***/ 290:
+/***/ ((module) => {
 
 "use strict";
 module.exports = require("async_hooks");
 
-/***/ },
+/***/ }),
 
-/***/ 565
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 565:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -350,23 +836,29 @@ module.exports = require("async_hooks");
 /* harmony export */ });
 /* harmony import */ var _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(3680);
 /* harmony import */ var _smithy_core_schema__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(5711);
-/* harmony import */ var _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(4274);
-/* harmony import */ var _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(156);
-/* harmony import */ var _SerdeContext__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(7957);
+/* harmony import */ var _smithy_core_schema__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(4420);
+/* harmony import */ var _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(4274);
+/* harmony import */ var _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(156);
+/* harmony import */ var _SerdeContext__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(7957);
 
 
 
-class HttpProtocol extends _SerdeContext__WEBPACK_IMPORTED_MODULE_4__/* .SerdeContext */ .f {
+class HttpProtocol extends _SerdeContext__WEBPACK_IMPORTED_MODULE_5__/* .SerdeContext */ .f {
     options;
+    compositeErrorRegistry;
     constructor(options) {
         super();
         this.options = options;
+        this.compositeErrorRegistry = _smithy_core_schema__WEBPACK_IMPORTED_MODULE_2__/* .TypeRegistry */ .O.for(options.defaultNamespace);
+        for (const etr of options.errorTypeRegistries ?? []) {
+            this.compositeErrorRegistry.copyFrom(etr);
+        }
     }
     getRequestType() {
-        return _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_2__/* .HttpRequest */ .K;
+        return _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_3__/* .HttpRequest */ .K;
     }
     getResponseType() {
-        return _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_3__/* .HttpResponse */ .c;
+        return _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_4__/* .HttpResponse */ .c;
     }
     setSerdeContext(serdeContext) {
         this.serdeContext = serdeContext;
@@ -480,10 +972,10 @@ class HttpProtocol extends _SerdeContext__WEBPACK_IMPORTED_MODULE_4__/* .SerdeCo
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 596
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 596:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -548,10 +1040,10 @@ async function collectReadableStream(stream) {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 669
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 669:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -657,10 +1149,10 @@ class RpcProtocol extends _HttpProtocol__WEBPACK_IMPORTED_MODULE_3__/* .HttpProt
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 671
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 671:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -687,10 +1179,10 @@ function determineTimestampFormat(ns, settings) {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 677
-(module, __unused_webpack_exports, __webpack_require__) {
+/***/ 677:
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
 
 "use strict";
 var eu=Object.create;var Nr=Object.defineProperty;var tu=Object.getOwnPropertyDescriptor;var ru=Object.getOwnPropertyNames;var nu=Object.getPrototypeOf,iu=Object.prototype.hasOwnProperty;var Z=(e,t)=>()=>(t||e((t={exports:{}}).exports,t),t.exports),Ut=(e,t)=>{for(var r in t)Nr(e,r,{get:t[r],enumerable:!0})},ho=(e,t,r,n)=>{if(t&&typeof t=="object"||typeof t=="function")for(let i of ru(t))!iu.call(e,i)&&i!==r&&Nr(e,i,{get:()=>t[i],enumerable:!(n=tu(t,i))||n.enumerable});return e};var k=(e,t,r)=>(r=e!=null?eu(nu(e)):{},ho(t||!e||!e.__esModule?Nr(r,"default",{value:e,enumerable:!0}):r,e)),ou=e=>ho(Nr({},"__esModule",{value:!0}),e);var jo=Z((pf,Zn)=>{"use strict";var v=Zn.exports;Zn.exports.default=v;var D="\x1B[",Ht="\x1B]",ft="\x07",Jr=";",qo=process.env.TERM_PROGRAM==="Apple_Terminal";v.cursorTo=(e,t)=>{if(typeof e!="number")throw new TypeError("The `x` argument is required");return typeof t!="number"?D+(e+1)+"G":D+(t+1)+";"+(e+1)+"H"};v.cursorMove=(e,t)=>{if(typeof e!="number")throw new TypeError("The `x` argument is required");let r="";return e<0?r+=D+-e+"D":e>0&&(r+=D+e+"C"),t<0?r+=D+-t+"A":t>0&&(r+=D+t+"B"),r};v.cursorUp=(e=1)=>D+e+"A";v.cursorDown=(e=1)=>D+e+"B";v.cursorForward=(e=1)=>D+e+"C";v.cursorBackward=(e=1)=>D+e+"D";v.cursorLeft=D+"G";v.cursorSavePosition=qo?"\x1B7":D+"s";v.cursorRestorePosition=qo?"\x1B8":D+"u";v.cursorGetPosition=D+"6n";v.cursorNextLine=D+"E";v.cursorPrevLine=D+"F";v.cursorHide=D+"?25l";v.cursorShow=D+"?25h";v.eraseLines=e=>{let t="";for(let r=0;r<e;r++)t+=v.eraseLine+(r<e-1?v.cursorUp():"");return e&&(t+=v.cursorLeft),t};v.eraseEndLine=D+"K";v.eraseStartLine=D+"1K";v.eraseLine=D+"2K";v.eraseDown=D+"J";v.eraseUp=D+"1J";v.eraseScreen=D+"2J";v.scrollUp=D+"S";v.scrollDown=D+"T";v.clearScreen="\x1Bc";v.clearTerminal=process.platform==="win32"?`${v.eraseScreen}${D}0f`:`${v.eraseScreen}${D}3J${D}H`;v.beep=ft;v.link=(e,t)=>[Ht,"8",Jr,Jr,t,ft,e,Ht,"8",Jr,Jr,ft].join("");v.image=(e,t={})=>{let r=`${Ht}1337;File=inline=1`;return t.width&&(r+=`;width=${t.width}`),t.height&&(r+=`;height=${t.height}`),t.preserveAspectRatio===!1&&(r+=";preserveAspectRatio=0"),r+":"+e.toString("base64")+ft};v.iTerm={setCwd:(e=process.cwd())=>`${Ht}50;CurrentDir=${e}${ft}`,annotation:(e,t={})=>{let r=`${Ht}1337;`,n=typeof t.x<"u",i=typeof t.y<"u";if((n||i)&&!(n&&i&&typeof t.length<"u"))throw new Error("`x`, `y` and `length` must be defined when `x` or `y` is defined");return e=e.replace(/\|/g,""),r+=t.isHidden?"AddHiddenAnnotation=":"AddAnnotation=",t.length>0?r+=(n?[e,t.length,t.x,t.y]:[t.length,e]).join("|"):r+=e,r+ft}}});var Xn=Z((df,Vo)=>{"use strict";Vo.exports=(e,t=process.argv)=>{let r=e.startsWith("-")?"":e.length===1?"-":"--",n=t.indexOf(r+e),i=t.indexOf("--");return n!==-1&&(i===-1||n<i)}});var Go=Z((mf,Uo)=>{"use strict";var Gu=__webpack_require__(857),Bo=__webpack_require__(2018),de=Xn(),{env:Q}=process,Qe;de("no-color")||de("no-colors")||de("color=false")||de("color=never")?Qe=0:(de("color")||de("colors")||de("color=true")||de("color=always"))&&(Qe=1);"FORCE_COLOR"in Q&&(Q.FORCE_COLOR==="true"?Qe=1:Q.FORCE_COLOR==="false"?Qe=0:Qe=Q.FORCE_COLOR.length===0?1:Math.min(parseInt(Q.FORCE_COLOR,10),3));function ei(e){return e===0?!1:{level:e,hasBasic:!0,has256:e>=2,has16m:e>=3}}function ti(e,t){if(Qe===0)return 0;if(de("color=16m")||de("color=full")||de("color=truecolor"))return 3;if(de("color=256"))return 2;if(e&&!t&&Qe===void 0)return 0;let r=Qe||0;if(Q.TERM==="dumb")return r;if(process.platform==="win32"){let n=Gu.release().split(".");return Number(n[0])>=10&&Number(n[2])>=10586?Number(n[2])>=14931?3:2:1}if("CI"in Q)return["TRAVIS","CIRCLECI","APPVEYOR","GITLAB_CI","GITHUB_ACTIONS","BUILDKITE"].some(n=>n in Q)||Q.CI_NAME==="codeship"?1:r;if("TEAMCITY_VERSION"in Q)return/^(9\.(0*[1-9]\d*)\.|\d{2,}\.)/.test(Q.TEAMCITY_VERSION)?1:0;if(Q.COLORTERM==="truecolor")return 3;if("TERM_PROGRAM"in Q){let n=parseInt((Q.TERM_PROGRAM_VERSION||"").split(".")[0],10);switch(Q.TERM_PROGRAM){case"iTerm.app":return n>=3?3:2;case"Apple_Terminal":return 2}}return/-256(color)?$/i.test(Q.TERM)?2:/^screen|^xterm|^vt100|^vt220|^rxvt|color|ansi|cygwin|linux/i.test(Q.TERM)||"COLORTERM"in Q?1:r}function Qu(e){let t=ti(e,e&&e.isTTY);return ei(t)}Uo.exports={supportsColor:Qu,stdout:ei(ti(!0,Bo.isatty(1))),stderr:ei(ti(!0,Bo.isatty(2)))}});var Wo=Z((ff,Jo)=>{"use strict";var Ju=Go(),gt=Xn();function Qo(e){if(/^\d{3,4}$/.test(e)){let r=/(\d{1,2})(\d{2})/.exec(e);return{major:0,minor:parseInt(r[1],10),patch:parseInt(r[2],10)}}let t=(e||"").split(".").map(r=>parseInt(r,10));return{major:t[0],minor:t[1],patch:t[2]}}function ri(e){let{env:t}=process;if("FORCE_HYPERLINK"in t)return!(t.FORCE_HYPERLINK.length>0&&parseInt(t.FORCE_HYPERLINK,10)===0);if(gt("no-hyperlink")||gt("no-hyperlinks")||gt("hyperlink=false")||gt("hyperlink=never"))return!1;if(gt("hyperlink=true")||gt("hyperlink=always")||"NETLIFY"in t)return!0;if(!Ju.supportsColor(e)||e&&!e.isTTY||process.platform==="win32"||"CI"in t||"TEAMCITY_VERSION"in t)return!1;if("TERM_PROGRAM"in t){let r=Qo(t.TERM_PROGRAM_VERSION);switch(t.TERM_PROGRAM){case"iTerm.app":return r.major===3?r.minor>=1:r.major>3;case"WezTerm":return r.major>=20200620;case"vscode":return r.major>1||r.major===1&&r.minor>=72}}if("VTE_VERSION"in t){if(t.VTE_VERSION==="0.50.0")return!1;let r=Qo(t.VTE_VERSION);return r.major>0||r.minor>=50}return!1}Jo.exports={supportsHyperlink:ri,stdout:ri(process.stdout),stderr:ri(process.stderr)}});var Ko=Z((gf,Kt)=>{"use strict";var Wu=jo(),ni=Wo(),Ho=(e,t,{target:r="stdout",...n}={})=>ni[r]?Wu.link(e,t):n.fallback===!1?e:typeof n.fallback=="function"?n.fallback(e,t):`${e} (\u200B${t}\u200B)`;Kt.exports=(e,t,r={})=>Ho(e,t,r);Kt.exports.stderr=(e,t,r={})=>Ho(e,t,{target:"stderr",...r});Kt.exports.isSupported=ni.stdout;Kt.exports.stderr.isSupported=ni.stderr});var oi=Z((Rf,Hu)=>{Hu.exports={name:"@prisma/engines-version",version:"5.22.0-44.605197351a3c8bdd595af2d2a9bc3025bca48ea2",main:"index.js",types:"index.d.ts",license:"Apache-2.0",author:"Tim Suchanek <suchanek@prisma.io>",prisma:{enginesVersion:"605197351a3c8bdd595af2d2a9bc3025bca48ea2"},repository:{type:"git",url:"https://github.com/prisma/engines-wrapper.git",directory:"packages/engines-version"},devDependencies:{"@types/node":"18.19.34",typescript:"4.9.5"},files:["index.js","index.d.ts"],scripts:{build:"tsc -d"}}});var si=Z(Wr=>{"use strict";Object.defineProperty(Wr,"__esModule",{value:!0});Wr.enginesVersion=void 0;Wr.enginesVersion=oi().prisma.enginesVersion});var Xo=Z((Gf,Yu)=>{Yu.exports={name:"dotenv",version:"16.0.3",description:"Loads environment variables from .env file",main:"lib/main.js",types:"lib/main.d.ts",exports:{".":{require:"./lib/main.js",types:"./lib/main.d.ts",default:"./lib/main.js"},"./config":"./config.js","./config.js":"./config.js","./lib/env-options":"./lib/env-options.js","./lib/env-options.js":"./lib/env-options.js","./lib/cli-options":"./lib/cli-options.js","./lib/cli-options.js":"./lib/cli-options.js","./package.json":"./package.json"},scripts:{"dts-check":"tsc --project tests/types/tsconfig.json",lint:"standard","lint-readme":"standard-markdown",pretest:"npm run lint && npm run dts-check",test:"tap tests/*.js --100 -Rspec",prerelease:"npm test",release:"standard-version"},repository:{type:"git",url:"git://github.com/motdotla/dotenv.git"},keywords:["dotenv","env",".env","environment","variables","config","settings"],readmeFilename:"README.md",license:"BSD-2-Clause",devDependencies:{"@types/node":"^17.0.9",decache:"^4.6.1",dtslint:"^3.7.0",sinon:"^12.0.1",standard:"^16.0.4","standard-markdown":"^7.1.0","standard-version":"^9.3.2",tap:"^15.1.6",tar:"^6.1.11",typescript:"^4.5.4"},engines:{node:">=12"}}});var ts=Z((Qf,Kr)=>{"use strict";var Zu=__webpack_require__(9896),es=__webpack_require__(6928),Xu=__webpack_require__(857),ec=Xo(),tc=ec.version,rc=/(?:^|^)\s*(?:export\s+)?([\w.-]+)(?:\s*=\s*?|:\s+?)(\s*'(?:\\'|[^'])*'|\s*"(?:\\"|[^"])*"|\s*`(?:\\`|[^`])*`|[^#\r\n]+)?\s*(?:#.*)?(?:$|$)/mg;function nc(e){let t={},r=e.toString();r=r.replace(/\r\n?/mg,`
@@ -848,10 +1340,10 @@ decimal.js/decimal.mjs:
 //# sourceMappingURL=library.js.map
 
 
-/***/ },
+/***/ }),
 
-/***/ 682
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 682:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -866,10 +1358,10 @@ function setCredentialFeature(credentials, feature, value) {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 837
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 837:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -1119,18 +1611,18 @@ const getEndpointPlugin = (config, instructions) => ({
 });
 
 
-/***/ },
+/***/ }),
 
-/***/ 857
-(module) {
+/***/ 857:
+/***/ ((module) => {
 
 "use strict";
 module.exports = require("os");
 
-/***/ },
+/***/ }),
 
-/***/ 858
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 858:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -1149,10 +1641,10 @@ const toUint8Array = (data) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 1071
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 1071:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -1203,10 +1695,10 @@ function castSourceData(toCast, encoding) {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 1221
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 1221:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -1243,10 +1735,10 @@ const calculateBodyLength = (body) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 1317
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 1317:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -1260,259 +1752,10 @@ const emitWarningIfUnsupportedVersion = (version) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 1324
-(__unused_webpack_module, exports, __webpack_require__) {
-
-"use strict";
-
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.DatabaseOperationLogger = exports.DatabaseOperationType = void 0;
-exports.getDatabaseOperationLogger = getDatabaseOperationLogger;
-const logger_1 = __webpack_require__(8682);
-/**
- * Database operation types
- */
-var DatabaseOperationType;
-(function (DatabaseOperationType) {
-    DatabaseOperationType["CREATE"] = "CREATE";
-    DatabaseOperationType["READ"] = "READ";
-    DatabaseOperationType["UPDATE"] = "UPDATE";
-    DatabaseOperationType["DELETE"] = "DELETE";
-    DatabaseOperationType["QUERY"] = "QUERY";
-    DatabaseOperationType["TRANSACTION"] = "TRANSACTION";
-    DatabaseOperationType["BATCH"] = "BATCH";
-})(DatabaseOperationType || (exports.DatabaseOperationType = DatabaseOperationType = {}));
-/**
- * Database operation logger for Prisma operations
- * Provides consistent logging for all database operations with performance metrics
- */
-class DatabaseOperationLogger {
-    constructor(service = 'DatabaseOperations') {
-        this.performanceMonitor = null;
-        this.logger = new logger_1.Logger(service);
-    }
-    /**
-     * Start logging a database operation
-     */
-    startOperation(operation, model, context) {
-        const operationContext = {
-            ...context,
-            operation: `db_${operation.toLowerCase()}`,
-            model,
-        };
-        this.performanceMonitor = new logger_1.PerformanceMonitor(this.logger, `${operation}_${model}`, operationContext);
-        return this.performanceMonitor;
-    }
-    /**
-     * Log successful database operation
-     */
-    logSuccess(operation, model, duration, rowsAffected, context) {
-        const logContext = {
-            ...context,
-            operation: `db_${operation.toLowerCase()}`,
-            model,
-            duration,
-            success: true,
-            ...(rowsAffected !== undefined && { rowsAffected }),
-        };
-        this.logger.info(`Database ${operation} on ${model} completed successfully in ${duration}ms`, logContext);
-    }
-    /**
-     * Log failed database operation
-     */
-    logError(operation, model, duration, error, context) {
-        const logContext = {
-            ...context,
-            operation: `db_${operation.toLowerCase()}`,
-            model,
-            duration,
-            success: false,
-            errorCode: error.code,
-            errorMessage: error.message,
-        };
-        this.logger.error(`Database ${operation} on ${model} failed after ${duration}ms`, logContext, error);
-    }
-    /**
-     * Log query performance metrics
-     */
-    logQueryMetrics(query, duration, rowsReturned, context) {
-        const logContext = {
-            ...context,
-            operation: 'db_query',
-            duration,
-            ...(rowsReturned !== undefined && { rowsReturned }),
-            queryLength: query.length,
-        };
-        // Log slow queries at WARN level
-        if (duration > 1000) {
-            this.logger.warn(`Slow query detected: ${duration}ms - ${query.substring(0, 100)}...`, logContext);
-        }
-        else {
-            this.logger.debug(`Query executed in ${duration}ms`, logContext);
-        }
-    }
-    /**
-     * Log connection pool metrics
-     */
-    logConnectionPoolMetrics(activeConnections, idleConnections, totalConnections, context) {
-        const logContext = {
-            ...context,
-            operation: 'db_connection_pool',
-            activeConnections,
-            idleConnections,
-            totalConnections,
-            utilizationPercent: Math.round((activeConnections / totalConnections) * 100),
-        };
-        this.logger.debug('Connection pool metrics', logContext);
-    }
-    /**
-     * Log transaction start
-     */
-    logTransactionStart(transactionId, context) {
-        const logContext = {
-            ...context,
-            operation: 'db_transaction_start',
-            transactionId,
-        };
-        this.logger.info(`Transaction started: ${transactionId}`, logContext);
-    }
-    /**
-     * Log transaction commit
-     */
-    logTransactionCommit(transactionId, duration, context) {
-        const logContext = {
-            ...context,
-            operation: 'db_transaction_commit',
-            transactionId,
-            duration,
-        };
-        this.logger.info(`Transaction committed: ${transactionId} in ${duration}ms`, logContext);
-    }
-    /**
-     * Log transaction rollback
-     */
-    logTransactionRollback(transactionId, duration, reason, context) {
-        const logContext = {
-            ...context,
-            operation: 'db_transaction_rollback',
-            transactionId,
-            duration,
-            reason,
-        };
-        this.logger.warn(`Transaction rolled back: ${transactionId} after ${duration}ms`, logContext);
-    }
-    /**
-     * Log batch operation
-     */
-    logBatchOperation(operation, model, itemCount, duration, success, context) {
-        const logContext = {
-            ...context,
-            operation: `db_batch_${operation.toLowerCase()}`,
-            model,
-            itemCount,
-            duration,
-            success,
-            itemsPerSecond: Math.round((itemCount / duration) * 1000),
-        };
-        if (success) {
-            this.logger.info(`Batch ${operation} on ${model}: ${itemCount} items in ${duration}ms`, logContext);
-        }
-        else {
-            this.logger.error(`Batch ${operation} on ${model} failed: ${itemCount} items in ${duration}ms`, logContext);
-        }
-    }
-    /**
-     * Log data validation
-     */
-    logDataValidation(model, isValid, errors, context) {
-        const logContext = {
-            ...context,
-            operation: 'db_validation',
-            model,
-            isValid,
-            ...(errors && { errors, errorCount: errors.length }),
-        };
-        if (isValid) {
-            this.logger.debug(`Data validation passed for ${model}`, logContext);
-        }
-        else {
-            this.logger.warn(`Data validation failed for ${model}`, logContext);
-        }
-    }
-    /**
-     * Log constraint violation
-     */
-    logConstraintViolation(model, constraint, value, context) {
-        const logContext = {
-            ...context,
-            operation: 'db_constraint_violation',
-            model,
-            constraint,
-            value: typeof value === 'object' ? JSON.stringify(value) : value,
-        };
-        this.logger.warn(`Constraint violation on ${model}: ${constraint}`, logContext);
-    }
-    /**
-     * Log connection error
-     */
-    logConnectionError(error, context) {
-        const logContext = {
-            ...context,
-            operation: 'db_connection_error',
-            errorCode: error.code,
-            errorMessage: error.message,
-        };
-        this.logger.error('Database connection error', logContext, error);
-    }
-    /**
-     * Log authentication error
-     */
-    logAuthenticationError(reason, context) {
-        const logContext = {
-            ...context,
-            operation: 'db_authentication_error',
-            reason,
-        };
-        this.logger.error('Database authentication failed', logContext);
-    }
-    /**
-     * Log SSL/TLS connection
-     */
-    logSSLConnection(protocol, cipher, context) {
-        const logContext = {
-            ...context,
-            operation: 'db_ssl_connection',
-            protocol,
-            cipher,
-        };
-        this.logger.info('Secure database connection established', logContext);
-    }
-    /**
-     * Get logger instance for direct use
-     */
-    getLogger() {
-        return this.logger;
-    }
-}
-exports.DatabaseOperationLogger = DatabaseOperationLogger;
-/**
- * Create a singleton instance of DatabaseOperationLogger
- */
-let dbOperationLogger;
-function getDatabaseOperationLogger() {
-    if (!dbOperationLogger) {
-        dbOperationLogger = new DatabaseOperationLogger();
-    }
-    return dbOperationLogger;
-}
-
-
-/***/ },
-
-/***/ 1374
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 1374:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -1645,10 +1888,10 @@ class ProtocolLib {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 1486
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 1486:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -1747,10 +1990,10 @@ const getHttpAuthSchemeEndpointRuleSetPlugin = (config, { httpAuthSchemeParamete
 });
 
 
-/***/ },
+/***/ }),
 
-/***/ 1564
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 1564:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 // ESM COMPAT FLAG
@@ -2333,8 +2576,8 @@ const NODE_REQUEST_MIN_COMPRESSION_SIZE_BYTES_CONFIG_OPTIONS = {
 
 // EXTERNAL MODULE: ../../../node_modules/@smithy/node-config-provider/dist-es/configLoader.js + 5 modules
 var configLoader = __webpack_require__(2851);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/node-http-handler.js + 10 modules
-var node_http_handler = __webpack_require__(6403);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/node-http-handler.js + 11 modules
+var node_http_handler = __webpack_require__(19);
 // EXTERNAL MODULE: ../../../node_modules/@smithy/node-http-handler/dist-es/stream-collector/index.js + 1 modules
 var stream_collector = __webpack_require__(596);
 // EXTERNAL MODULE: ../../../node_modules/@smithy/smithy-client/dist-es/emitWarningIfUnsupportedVersion.js
@@ -2711,9 +2954,8 @@ class CloudWatchClient extends client/* Client */.K {
 }
 
 ;// ../../../node_modules/@smithy/smithy-client/dist-es/create-aggregated-client.js
-const createAggregatedClient = (commands, Client) => {
-    for (const command of Object.keys(commands)) {
-        const CommandCtor = commands[command];
+const createAggregatedClient = (commands, Client, options) => {
+    for (const [command, CommandCtor] of Object.entries(commands)) {
         const methodImpl = async function (args, optionsOrCb, cb) {
             const command = new CommandCtor(args);
             if (typeof optionsOrCb === "function") {
@@ -2730,6 +2972,33 @@ const createAggregatedClient = (commands, Client) => {
         };
         const methodName = (command[0].toLowerCase() + command.slice(1)).replace(/Command$/, "");
         Client.prototype[methodName] = methodImpl;
+    }
+    const { paginators = {}, waiters = {} } = options ?? {};
+    for (const [paginatorName, paginatorFn] of Object.entries(paginators)) {
+        if (Client.prototype[paginatorName] === void 0) {
+            Client.prototype[paginatorName] = function (commandInput = {}, paginationConfiguration, ...rest) {
+                return paginatorFn({
+                    ...paginationConfiguration,
+                    client: this,
+                }, commandInput, ...rest);
+            };
+        }
+    }
+    for (const [waiterName, waiterFn] of Object.entries(waiters)) {
+        if (Client.prototype[waiterName] === void 0) {
+            Client.prototype[waiterName] = async function (commandInput = {}, waiterConfiguration, ...rest) {
+                let config = waiterConfiguration;
+                if (typeof waiterConfiguration === "number") {
+                    config = {
+                        maxWaitTime: waiterConfiguration,
+                    };
+                }
+                return waiterFn({
+                    ...config,
+                    client: this,
+                }, commandInput, ...rest);
+            };
+        }
     }
 };
 
@@ -5333,7 +5602,7 @@ const createMessageFromResponse = (reason) => {
     }
     if (reason?.$metadata?.httpStatusCode) {
         if (reason.$response || reason.message) {
-            return `${reason.$response.statusCode ?? reason.$metadata.httpStatusCode ?? "Unknown"}: ${reason.message}`;
+            return `${reason.$response?.statusCode ?? reason.$metadata.httpStatusCode ?? "Unknown"}: ${reason.message}`;
         }
         return `${reason.$metadata.httpStatusCode}: OK`;
     }
@@ -5592,10 +5861,10 @@ const RecentlyActive = {
 
 
 
-/***/ },
+/***/ }),
 
-/***/ 1652
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 1652:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -6021,10 +6290,10 @@ class JsonCodec extends ConfigurableSerdeContext/* SerdeContextConfig */.B {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 1873
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 1873:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -6337,10 +6606,10 @@ const NODE_RETRY_MODE_CONFIG_OPTIONS = {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 1881
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 1881:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -6526,26 +6795,26 @@ const toEndpointV1 = (endpoint) => parseUrl(endpoint.url);
 
 
 
-/***/ },
+/***/ }),
 
-/***/ 1943
-(module) {
+/***/ 1943:
+/***/ ((module) => {
 
 "use strict";
 module.exports = require("fs/promises");
 
-/***/ },
+/***/ }),
 
-/***/ 2018
-(module) {
+/***/ 2018:
+/***/ ((module) => {
 
 "use strict";
 module.exports = require("tty");
 
-/***/ },
+/***/ }),
 
-/***/ 2154
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 2154:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -6565,18 +6834,18 @@ const NODE_USE_DUALSTACK_ENDPOINT_CONFIG_OPTIONS = {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 2203
-(module) {
+/***/ 2203:
+/***/ ((module) => {
 
 "use strict";
 module.exports = require("stream");
 
-/***/ },
+/***/ }),
 
-/***/ 2228
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 2228:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -6637,10 +6906,10 @@ const createDefaultUserAgentProvider = ({ serviceId, clientVersion }) => {
 const defaultUserAgent = (/* unused pure expression or super */ null && (createDefaultUserAgentProvider));
 
 
-/***/ },
+/***/ }),
 
-/***/ 2269
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 2269:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -6659,10 +6928,10 @@ function setFeature(context, feature, value) {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 2284
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 2284:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -6679,10 +6948,10 @@ const booleanSelector = (obj, key, type) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 2317
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 2317:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -6971,10 +7240,10 @@ const priorityWeights = {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 2443
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 2443:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -7780,10 +8049,10 @@ function bindCallerConfig(config, credentialsProvider) {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 2447
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 2447:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -7832,10 +8101,10 @@ const getContentLengthPlugin = (options) => ({
 });
 
 
-/***/ },
+/***/ }),
 
-/***/ 2524
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 2524:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -7991,10 +8260,10 @@ const getRetryAfterHint = (response) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 2540
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 2540:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8024,10 +8293,589 @@ const chain = (...providers) => async () => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 2778
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 2556:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.withLogging = exports.PerformanceMonitor = exports.createLogger = exports.Logger = exports.LogLevel = void 0;
+var LogLevel;
+(function (LogLevel) {
+    LogLevel[LogLevel["DEBUG"] = 0] = "DEBUG";
+    LogLevel[LogLevel["INFO"] = 1] = "INFO";
+    LogLevel[LogLevel["WARN"] = 2] = "WARN";
+    LogLevel[LogLevel["ERROR"] = 3] = "ERROR";
+})(LogLevel || (exports.LogLevel = LogLevel = {}));
+class Logger {
+    constructor(service, environment = "production" || 0) {
+        this.service = service;
+        this.environment = environment;
+        this.logLevel = this.getLogLevel();
+    }
+    getLogLevel() {
+        const level = process.env.LOG_LEVEL?.toUpperCase() || 'INFO';
+        switch (level) {
+            case 'DEBUG': return LogLevel.DEBUG;
+            case 'INFO': return LogLevel.INFO;
+            case 'WARN': return LogLevel.WARN;
+            case 'ERROR': return LogLevel.ERROR;
+            default: return LogLevel.INFO;
+        }
+    }
+    shouldLog(level) {
+        return level >= this.logLevel;
+    }
+    createLogEntry(level, message, context, error) {
+        const entry = {
+            timestamp: new Date().toISOString(),
+            level,
+            message,
+            service: this.service,
+            environment: this.environment
+        };
+        if (context) {
+            entry.context = context;
+        }
+        if (error) {
+            entry.error = {
+                name: error.name,
+                message: error.message,
+                stack: error.stack
+            };
+        }
+        return entry;
+    }
+    log(level, levelName, message, context, error) {
+        if (!this.shouldLog(level))
+            return;
+        const entry = this.createLogEntry(levelName, message, context, error);
+        // In production, use structured JSON logging
+        if (this.environment === 'production') {
+            console.log(JSON.stringify(entry));
+        }
+        else {
+            // In development, use more readable format
+            const contextStr = context ? ` | Context: ${JSON.stringify(context)}` : '';
+            const errorStr = error ? ` | Error: ${error.message}` : '';
+            console.log(`[${entry.timestamp}] ${levelName}: ${message}${contextStr}${errorStr}`);
+        }
+    }
+    debug(message, context) {
+        this.log(LogLevel.DEBUG, 'DEBUG', message, context);
+    }
+    info(message, context) {
+        this.log(LogLevel.INFO, 'INFO', message, context);
+    }
+    warn(message, context, error) {
+        this.log(LogLevel.WARN, 'WARN', message, context, error);
+    }
+    error(message, context, error) {
+        this.log(LogLevel.ERROR, 'ERROR', message, context, error);
+    }
+    // Convenience methods for common operations
+    logRequest(method, path, context) {
+        this.info(`Incoming ${method} request`, {
+            ...context,
+            method,
+            path,
+            operation: 'request_start'
+        });
+    }
+    logResponse(method, path, statusCode, duration, context) {
+        const message = `${method} ${path} - ${statusCode}`;
+        const logContext = {
+            ...context,
+            method,
+            path,
+            statusCode,
+            duration,
+            operation: 'request_complete'
+        };
+        if (statusCode >= 400) {
+            this.error(message, logContext);
+        }
+        else if (statusCode >= 300) {
+            this.warn(message, logContext);
+        }
+        else {
+            this.info(message, logContext);
+        }
+    }
+    logDatabaseOperation(operation, table, success, duration, context) {
+        const message = `Database ${operation} on ${table} - ${success ? 'SUCCESS' : 'FAILED'}`;
+        const logContext = {
+            ...context,
+            operation: `db_${operation}`,
+            table,
+            duration,
+            success
+        };
+        if (success) {
+            this.info(message, logContext);
+        }
+        else {
+            this.error(message, logContext);
+        }
+    }
+    logAuthentication(success, userId, reason, context) {
+        const message = success ? 'Authentication successful' : `Authentication failed: ${reason}`;
+        const logContext = {
+            ...context,
+            userId,
+            operation: 'authentication',
+            success,
+            reason
+        };
+        if (success) {
+            this.info(message, logContext);
+        }
+        else {
+            this.warn(message, logContext);
+        }
+    }
+    logValidationError(errors, context) {
+        this.warn('Validation failed', {
+            ...context,
+            operation: 'validation',
+            errors
+        });
+    }
+    logBusinessLogic(operation, success, details, context) {
+        const message = `Business operation: ${operation} - ${success ? 'SUCCESS' : 'FAILED'}`;
+        const logContext = {
+            ...context,
+            operation: `business_${operation}`,
+            success,
+            details
+        };
+        if (success) {
+            this.info(message, logContext);
+        }
+        else {
+            this.error(message, logContext);
+        }
+    }
+}
+exports.Logger = Logger;
+// Create service-specific loggers
+const createLogger = (service) => {
+    return new Logger(service);
+};
+exports.createLogger = createLogger;
+// Performance monitoring utility
+class PerformanceMonitor {
+    constructor(logger, operation, context = {}) {
+        this.logger = logger;
+        this.operation = operation;
+        this.context = context;
+        this.startTime = Date.now();
+        this.logger.debug(`Starting operation: ${operation}`, {
+            ...context,
+            operation: `${operation}_start`
+        });
+    }
+    end(success = true, additionalContext) {
+        const duration = Date.now() - this.startTime;
+        const message = `Operation ${this.operation} completed in ${duration}ms - ${success ? 'SUCCESS' : 'FAILED'}`;
+        const logContext = {
+            ...this.context,
+            ...additionalContext,
+            operation: `${this.operation}_complete`,
+            duration,
+            success
+        };
+        if (success) {
+            this.logger.info(message, logContext);
+        }
+        else {
+            this.logger.error(message, logContext);
+        }
+        return duration;
+    }
+    endWithError(error, additionalContext) {
+        const duration = Date.now() - this.startTime;
+        this.logger.error(`Operation ${this.operation} failed after ${duration}ms`, {
+            ...this.context,
+            ...additionalContext,
+            operation: `${this.operation}_error`,
+            duration
+        }, error);
+        return duration;
+    }
+}
+exports.PerformanceMonitor = PerformanceMonitor;
+// Middleware for Lambda request/response logging
+const withLogging = (handler, logger) => {
+    return async (event, context) => {
+        const requestId = context.awsRequestId;
+        const startTime = Date.now();
+        // Extract request information
+        const method = event.requestContext?.http?.method || 'UNKNOWN';
+        const path = event.rawPath || event.requestContext?.http?.path || 'UNKNOWN';
+        const userAgent = event.headers?.['user-agent'] || 'UNKNOWN';
+        const ip = event.requestContext?.http?.sourceIp || 'UNKNOWN';
+        const logContext = {
+            requestId,
+            method,
+            path,
+            userAgent,
+            ip
+        };
+        logger.logRequest(method, path, logContext);
+        try {
+            const result = await handler(event, context);
+            const duration = Date.now() - startTime;
+            logger.logResponse(method, path, result.statusCode || 200, duration, {
+                ...logContext,
+                responseSize: result.body ? result.body.length : 0
+            });
+            return result;
+        }
+        catch (error) {
+            const duration = Date.now() - startTime;
+            logger.error('Unhandled error in Lambda handler', {
+                ...logContext,
+                duration
+            }, error);
+            // Re-throw the error to maintain original behavior
+            throw error;
+        }
+    };
+};
+exports.withLogging = withLogging;
+
+
+/***/ }),
+
+/***/ 2698:
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.metricsService = exports.CloudWatchMetricsService = void 0;
+const client_cloudwatch_1 = __webpack_require__(1564);
+/**
+ * CloudWatch Metrics Service
+ * Handles publishing custom metrics to CloudWatch for monitoring and alerting
+ */
+class CloudWatchMetricsService {
+    constructor(region = process.env.AWS_REGION || "us-east-1") {
+        this.namespace = "BedrockHealth";
+        this.cloudwatch = new client_cloudwatch_1.CloudWatchClient({ region });
+    }
+    /**
+     * Record database operation metrics
+     */
+    async recordDatabaseOperation(operation, duration, success, recordCount) {
+        const metricData = {
+            Namespace: `${this.namespace}/Database`,
+            MetricData: [
+                {
+                    MetricName: "OperationDuration",
+                    Value: duration,
+                    Unit: "Milliseconds",
+                    Timestamp: new Date(),
+                    Dimensions: [
+                        { Name: "Operation", Value: operation },
+                        { Name: "Status", Value: success ? "Success" : "Failure" }
+                    ]
+                },
+                {
+                    MetricName: "OperationCount",
+                    Value: 1,
+                    Unit: "Count",
+                    Timestamp: new Date(),
+                    Dimensions: [
+                        { Name: "Operation", Value: operation },
+                        { Name: "Status", Value: success ? "Success" : "Failure" }
+                    ]
+                }
+            ]
+        };
+        if (recordCount !== undefined) {
+            metricData.MetricData?.push({
+                MetricName: "RecordsProcessed",
+                Value: recordCount,
+                Unit: "Count",
+                Timestamp: new Date(),
+                Dimensions: [{ Name: "Operation", Value: operation }]
+            });
+        }
+        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand(metricData));
+    }
+    /**
+     * Record data transformation metrics
+     */
+    async recordTransformationOperation(transformationType, duration, recordCount, success = true) {
+        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
+            Namespace: `${this.namespace}/Transformation`,
+            MetricData: [
+                {
+                    MetricName: "TransformationDuration",
+                    Value: duration,
+                    Unit: "Milliseconds",
+                    Timestamp: new Date(),
+                    Dimensions: [
+                        { Name: "Type", Value: transformationType },
+                        { Name: "Status", Value: success ? "Success" : "Failure" }
+                    ]
+                },
+                {
+                    MetricName: "RecordsTransformed",
+                    Value: recordCount,
+                    Unit: "Count",
+                    Timestamp: new Date(),
+                    Dimensions: [
+                        { Name: "Type", Value: transformationType },
+                        { Name: "Status", Value: success ? "Success" : "Failure" }
+                    ]
+                }
+            ]
+        }));
+    }
+    /**
+     * Record API error metrics
+     */
+    async recordApiError(endpoint, statusCode, errorType) {
+        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
+            Namespace: `${this.namespace}/API`,
+            MetricData: [
+                {
+                    MetricName: "ApiError",
+                    Value: 1,
+                    Unit: "Count",
+                    Timestamp: new Date(),
+                    Dimensions: [
+                        { Name: "Endpoint", Value: endpoint },
+                        { Name: "StatusCode", Value: statusCode.toString() },
+                        { Name: "ErrorType", Value: errorType }
+                    ]
+                }
+            ]
+        }));
+    }
+    /**
+     * Record API request metrics
+     */
+    async recordApiRequest(endpoint, method, statusCode, duration) {
+        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
+            Namespace: `${this.namespace}/API`,
+            MetricData: [
+                {
+                    MetricName: "RequestCount",
+                    Value: 1,
+                    Unit: "Count",
+                    Timestamp: new Date(),
+                    Dimensions: [
+                        { Name: "Endpoint", Value: endpoint },
+                        { Name: "Method", Value: method },
+                        { Name: "StatusCode", Value: statusCode.toString() }
+                    ]
+                },
+                {
+                    MetricName: "RequestDuration",
+                    Value: duration,
+                    Unit: "Milliseconds",
+                    Timestamp: new Date(),
+                    Dimensions: [
+                        { Name: "Endpoint", Value: endpoint },
+                        { Name: "Method", Value: method }
+                    ]
+                }
+            ]
+        }));
+    }
+    /**
+     * Record connection pool metrics
+     */
+    async recordConnectionPoolMetrics(activeConnections, idleConnections, maxConnections) {
+        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
+            Namespace: `${this.namespace}/ConnectionPool`,
+            MetricData: [
+                {
+                    MetricName: "ActiveConnections",
+                    Value: activeConnections,
+                    Unit: "Count",
+                    Timestamp: new Date()
+                },
+                {
+                    MetricName: "IdleConnections",
+                    Value: idleConnections,
+                    Unit: "Count",
+                    Timestamp: new Date()
+                },
+                {
+                    MetricName: "PoolUtilization",
+                    Value: (activeConnections / maxConnections) * 100,
+                    Unit: "Percent",
+                    Timestamp: new Date()
+                }
+            ]
+        }));
+    }
+    /**
+     * Record query performance metrics
+     */
+    async recordQueryPerformance(queryType, duration, rowsAffected, success = true) {
+        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
+            Namespace: `${this.namespace}/Query`,
+            MetricData: [
+                {
+                    MetricName: "QueryDuration",
+                    Value: duration,
+                    Unit: "Milliseconds",
+                    Timestamp: new Date(),
+                    Dimensions: [
+                        { Name: "QueryType", Value: queryType },
+                        { Name: "Status", Value: success ? "Success" : "Failure" }
+                    ]
+                },
+                {
+                    MetricName: "RowsAffected",
+                    Value: rowsAffected,
+                    Unit: "Count",
+                    Timestamp: new Date(),
+                    Dimensions: [{ Name: "QueryType", Value: queryType }]
+                }
+            ]
+        }));
+    }
+    /**
+     * Record data validation metrics
+     */
+    async recordDataValidation(validationType, recordsChecked, recordsValid, recordsInvalid) {
+        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
+            Namespace: `${this.namespace}/DataValidation`,
+            MetricData: [
+                {
+                    MetricName: "RecordsChecked",
+                    Value: recordsChecked,
+                    Unit: "Count",
+                    Timestamp: new Date(),
+                    Dimensions: [{ Name: "ValidationType", Value: validationType }]
+                },
+                {
+                    MetricName: "RecordsValid",
+                    Value: recordsValid,
+                    Unit: "Count",
+                    Timestamp: new Date(),
+                    Dimensions: [{ Name: "ValidationType", Value: validationType }]
+                },
+                {
+                    MetricName: "RecordsInvalid",
+                    Value: recordsInvalid,
+                    Unit: "Count",
+                    Timestamp: new Date(),
+                    Dimensions: [{ Name: "ValidationType", Value: validationType }]
+                },
+                {
+                    MetricName: "ValidationSuccessRate",
+                    Value: (recordsValid / recordsChecked) * 100,
+                    Unit: "Percent",
+                    Timestamp: new Date(),
+                    Dimensions: [{ Name: "ValidationType", Value: validationType }]
+                }
+            ]
+        }));
+    }
+    /**
+     * Record migration metrics
+     */
+    async recordMigrationProgress(recordsProcessed, recordsTotal, duration, success = true) {
+        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
+            Namespace: `${this.namespace}/Migration`,
+            MetricData: [
+                {
+                    MetricName: "RecordsProcessed",
+                    Value: recordsProcessed,
+                    Unit: "Count",
+                    Timestamp: new Date()
+                },
+                {
+                    MetricName: "RecordsTotal",
+                    Value: recordsTotal,
+                    Unit: "Count",
+                    Timestamp: new Date()
+                },
+                {
+                    MetricName: "ProgressPercentage",
+                    Value: (recordsProcessed / recordsTotal) * 100,
+                    Unit: "Percent",
+                    Timestamp: new Date()
+                },
+                {
+                    MetricName: "MigrationDuration",
+                    Value: duration,
+                    Unit: "Seconds",
+                    Timestamp: new Date(),
+                    Dimensions: [
+                        { Name: "Status", Value: success ? "Success" : "Failure" }
+                    ]
+                }
+            ]
+        }));
+    }
+    /**
+     * Record error metrics
+     */
+    async recordError(errorType, errorMessage, context) {
+        const dimensions = [{ Name: "ErrorType", Value: errorType }];
+        if (context?.endpoint) {
+            dimensions.push({ Name: "Endpoint", Value: context.endpoint });
+        }
+        if (context?.operation) {
+            dimensions.push({ Name: "Operation", Value: context.operation });
+        }
+        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
+            Namespace: `${this.namespace}/Errors`,
+            MetricData: [
+                {
+                    MetricName: "ErrorCount",
+                    Value: 1,
+                    Unit: "Count",
+                    Timestamp: new Date(),
+                    Dimensions: dimensions
+                }
+            ]
+        }));
+    }
+    /**
+     * Record custom metric
+     */
+    async recordCustomMetric(metricName, value, unit = "None", dimensions) {
+        const metricDimensions = dimensions
+            ? Object.entries(dimensions).map(([name, value]) => ({
+                Name: name,
+                Value: value
+            }))
+            : undefined;
+        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
+            Namespace: this.namespace,
+            MetricData: [
+                {
+                    MetricName: metricName,
+                    Value: value,
+                    Unit: unit,
+                    Timestamp: new Date(),
+                    Dimensions: metricDimensions
+                }
+            ]
+        }));
+    }
+}
+exports.CloudWatchMetricsService = CloudWatchMetricsService;
+// Export singleton instance
+exports.metricsService = new CloudWatchMetricsService();
+
+
+/***/ }),
+
+/***/ 2778:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8049,10 +8897,10 @@ const NODE_REGION_CONFIG_FILE_OPTIONS = {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 2851
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 2851:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -8146,10 +8994,10 @@ const loadConfig = ({ environmentVariableSelector, configFileSelector, default: 
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 2969
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 2969:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8184,10 +9032,10 @@ const resolveEndpointConfig = (input) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 3008
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 3008:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8211,18 +9059,18 @@ More information can be found at: https://a.co/c895JFp`);
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 3024
-(module) {
+/***/ 3024:
+/***/ ((module) => {
 
 "use strict";
 module.exports = require("node:fs");
 
-/***/ },
+/***/ }),
 
-/***/ 3050
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 3050:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8243,10 +9091,10 @@ class DefaultIdentityProviderConfig {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 3070
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 3070:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8288,10 +9136,10 @@ function toHex(bytes) {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 3299
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 3299:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8325,10 +9173,10 @@ function nv(input) {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 3396
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 3396:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8342,10 +9190,10 @@ class SerdeContextConfig {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 3606
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 3606:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8356,10 +9204,10 @@ class SerdeContextConfig {
 const getSmithyContext = (context) => context[_smithy_types__WEBPACK_IMPORTED_MODULE_0__/* .SMITHY_CONTEXT_KEY */ .V] || (context[_smithy_types__WEBPACK_IMPORTED_MODULE_0__/* .SMITHY_CONTEXT_KEY */ .V] = {});
 
 
-/***/ },
+/***/ }),
 
-/***/ 3615
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 3615:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8419,10 +9267,10 @@ class Client {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 3661
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 3661:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8436,10 +9284,10 @@ const fromUtf8 = (input) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 3680
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 3680:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8450,6 +9298,9 @@ const fromUtf8 = (input) => {
 /* harmony import */ var _translateTraits__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(5711);
 
 
+const anno = {
+    it: Symbol.for("@smithy/nor-struct-it"),
+};
 class NormalizedSchema {
     ref;
     memberName;
@@ -8530,7 +9381,7 @@ class NormalizedSchema {
     }
     getSchema() {
         const sc = this.schema;
-        if (sc[0] === 0) {
+        if (Array.isArray(sc) && sc[0] === 0) {
             return sc[4];
         }
         return sc;
@@ -8560,6 +9411,9 @@ class NormalizedSchema {
     }
     isStructSchema() {
         const sc = this.getSchema();
+        if (typeof sc !== "object") {
+            return false;
+        }
         const id = sc[0];
         return (id === 3 ||
             id === -3 ||
@@ -8567,6 +9421,9 @@ class NormalizedSchema {
     }
     isUnionSchema() {
         const sc = this.getSchema();
+        if (typeof sc !== "object") {
+            return false;
+        }
         return sc[0] === 4;
     }
     isBlobSchema() {
@@ -8605,10 +9462,7 @@ class NormalizedSchema {
         return !!streaming || this.getSchema() === 42;
     }
     isIdempotencyToken() {
-        const match = (traits) => (traits & 0b0100) === 0b0100 ||
-            !!traits?.idempotencyToken;
-        const { normalizedTraits, traits, memberTraits } = this;
-        return match(normalizedTraits) || match(traits) || match(memberTraits);
+        return !!this.getMergedTraits().idempotencyToken;
     }
     getMergedTraits() {
         return (this.normalizedTraits ??
@@ -8659,7 +9513,7 @@ class NormalizedSchema {
         if (this.isDocumentSchema()) {
             return member([15, 0], memberName);
         }
-        throw new Error(`@smithy/core/schema - ${this.getName(true)} has no no member=${memberName}.`);
+        throw new Error(`@smithy/core/schema - ${this.getName(true)} has no member=${memberName}.`);
     }
     getMemberSchemas() {
         const buffer = {};
@@ -8689,9 +9543,19 @@ class NormalizedSchema {
             throw new Error("@smithy/core/schema - cannot iterate non-struct schema.");
         }
         const struct = this.getSchema();
-        for (let i = 0; i < struct[4].length; ++i) {
-            yield [struct[4][i], member([struct[5][i], 0], struct[4][i])];
+        const z = struct[4].length;
+        let it = struct[anno.it];
+        if (it && z === it.length) {
+            yield* it;
+            return;
         }
+        it = Array(z);
+        for (let i = 0; i < z; ++i) {
+            const k = struct[4][i];
+            const v = member([struct[5][i], 0], k);
+            yield (it[i] = [k, v]);
+        }
+        struct[anno.it] = it;
     }
 }
 function member(memberSchema, memberName) {
@@ -8708,10 +9572,10 @@ const isMemberSchema = (sc) => Array.isArray(sc) && sc.length === 2;
 const isStaticSchema = (sc) => Array.isArray(sc) && sc.length >= 5;
 
 
-/***/ },
+/***/ }),
 
-/***/ 3881
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 3881:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8728,10 +9592,10 @@ const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_RETRY_MODE = RETRY_MODES.STANDARD;
 
 
-/***/ },
+/***/ }),
 
-/***/ 4024
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4024:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8750,10 +9614,10 @@ const toUtf8 = (input) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 4042
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4042:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8769,10 +9633,10 @@ const ENV_CONFIG_PATH = "AWS_CONFIG_FILE";
 const getConfigFilepath = () => process.env[ENV_CONFIG_PATH] || (0,path__WEBPACK_IMPORTED_MODULE_0__.join)((0,_getHomeDir__WEBPACK_IMPORTED_MODULE_1__/* .getHomeDir */ .R)(), ".aws", "config");
 
 
-/***/ },
+/***/ }),
 
-/***/ 4244
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4244:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -8950,10 +9814,10 @@ class ClassBuilder {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 4272
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4272:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -8978,10 +9842,10 @@ const toBase64 = (_input) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 4274
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4274:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -9053,10 +9917,10 @@ function cloneQuery(query) {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 4291
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4291:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -9111,10 +9975,10 @@ const parseUrl = (url) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 4348
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4348:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -9128,10 +9992,10 @@ var IniSectionType;
 })(IniSectionType || (IniSectionType = {}));
 
 
-/***/ },
+/***/ }),
 
-/***/ 4361
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4361:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -9169,10 +10033,10 @@ function resolveUserAgentConfig(input) {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 4362
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4362:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -9283,10 +10147,10 @@ class AwsSdkSigV4Signer {
 const AWSSDKSigV4Signer = (/* unused pure expression or super */ null && (AwsSdkSigV4Signer));
 
 
-/***/ },
+/***/ }),
 
-/***/ 4420
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4420:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -9308,10 +10172,24 @@ class TypeRegistry {
         }
         return TypeRegistry.registries.get(namespace);
     }
+    copyFrom(other) {
+        const { schemas, exceptions } = this;
+        for (const [k, v] of other.schemas) {
+            if (!schemas.has(k)) {
+                schemas.set(k, v);
+            }
+        }
+        for (const [k, v] of other.exceptions) {
+            if (!exceptions.has(k)) {
+                exceptions.set(k, v);
+            }
+        }
+    }
     register(shapeId, schema) {
         const qualifiedName = this.normalizeShapeId(shapeId);
-        const registry = TypeRegistry.for(qualifiedName.split("#")[0]);
-        registry.schemas.set(qualifiedName, schema);
+        for (const r of [this, TypeRegistry.for(qualifiedName.split("#")[0])]) {
+            r.schemas.set(qualifiedName, schema);
+        }
     }
     getSchema(shapeId) {
         const id = this.normalizeShapeId(shapeId);
@@ -9322,12 +10200,17 @@ class TypeRegistry {
     }
     registerError(es, ctor) {
         const $error = es;
-        const registry = TypeRegistry.for($error[1]);
-        registry.schemas.set($error[1] + "#" + $error[2], $error);
-        registry.exceptions.set($error, ctor);
+        const ns = $error[1];
+        for (const r of [this, TypeRegistry.for(ns)]) {
+            r.schemas.set(ns + "#" + $error[2], $error);
+            r.exceptions.set($error, ctor);
+        }
     }
     getErrorCtor(es) {
         const $error = es;
+        if (this.exceptions.has($error)) {
+            return this.exceptions.get($error);
+        }
         const registry = TypeRegistry.for($error[1]);
         return registry.exceptions.get($error);
     }
@@ -9359,18 +10242,18 @@ class TypeRegistry {
 }
 
 
-/***/ },
+/***/ }),
 
-/***/ 4434
-(module) {
+/***/ 4434:
+/***/ ((module) => {
 
 "use strict";
 module.exports = require("events");
 
-/***/ },
+/***/ }),
 
-/***/ 4636
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4636:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -9379,10 +10262,10 @@ module.exports = require("events");
 const CONFIG_PREFIX_SEPARATOR = ".";
 
 
-/***/ },
+/***/ }),
 
-/***/ 4682
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4682:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -9422,10 +10305,10 @@ const NODE_AUTH_SCHEME_PREFERENCE_OPTIONS = {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 4715
-(__unused_webpack_module, exports, __webpack_require__) {
+/***/ 4715:
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
 
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
@@ -9549,7 +10432,9 @@ exports.Prisma.UserScalarFieldEnum = {
   role: 'role',
   gender: 'gender',
   dateOfBirth: 'dateOfBirth',
+  phone: 'phone',
   profilePhoto: 'profilePhoto',
+  profilePhotoThumbnail: 'profilePhotoThumbnail',
   isActive: 'isActive',
   organizationId: 'organizationId',
   createdAt: 'createdAt',
@@ -9569,6 +10454,8 @@ exports.Prisma.TherapistProfileScalarFieldEnum = {
   sessionLengthsOffered: 'sessionLengthsOffered',
   acceptedInsurances: 'acceptedInsurances',
   sessionFees: 'sessionFees',
+  introFee: 'introFee',
+  regularFee: 'regularFee',
   bio: 'bio',
   yearsOfExperience: 'yearsOfExperience',
   location: 'location',
@@ -9576,6 +10463,13 @@ exports.Prisma.TherapistProfileScalarFieldEnum = {
   acceptingNewClients: 'acceptingNewClients',
   weeklySchedule: 'weeklySchedule',
   timezone: 'timezone',
+  isVerified: 'isVerified',
+  verifiedAt: 'verifiedAt',
+  razorpayContactId: 'razorpayContactId',
+  razorpayFundAccountId: 'razorpayFundAccountId',
+  razorpayFavId: 'razorpayFavId',
+  bankVerified: 'bankVerified',
+  bankRegisteredName: 'bankRegisteredName',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -9587,12 +10481,16 @@ exports.Prisma.ClientProfileScalarFieldEnum = {
   treatmentPlan: 'treatmentPlan',
   safetyRiskLevel: 'safetyRiskLevel',
   safetyRiskAssessment: 'safetyRiskAssessment',
-  emergencyContact: 'emergencyContact',
+  emergencyContactName: 'emergencyContactName',
+  emergencyContactPhone: 'emergencyContactPhone',
   insuranceProvider: 'insuranceProvider',
   insurancePolicyNumber: 'insurancePolicyNumber',
   insuranceGroupNumber: 'insuranceGroupNumber',
   preferredSessionLength: 'preferredSessionLength',
   preferredTherapyType: 'preferredTherapyType',
+  favoriteTherapistIds: 'favoriteTherapistIds',
+  location: 'location',
+  preferredLanguages: 'preferredLanguages',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -9612,6 +10510,10 @@ exports.Prisma.AppointmentScalarFieldEnum = {
   serviceCharge: 'serviceCharge',
   totalFees: 'totalFees',
   paymentTransactionId: 'paymentTransactionId',
+  refundTransactionId: 'refundTransactionId',
+  sessionCategory: 'sessionCategory',
+  aiConsentGiven: 'aiConsentGiven',
+  actualDuration: 'actualDuration',
   notes: 'notes',
   videoRoomUrl: 'videoRoomUrl',
   videoRoomId: 'videoRoomId',
@@ -9655,6 +10557,112 @@ exports.Prisma.ReviewScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.JournalEntryScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  content: 'content',
+  mood: 'mood',
+  tags: 'tags',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.DailyMoodScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  mood: 'mood',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.NotificationLogScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  channel: 'channel',
+  templateId: 'templateId',
+  recipient: 'recipient',
+  subject: 'subject',
+  status: 'status',
+  externalMsgId: 'externalMsgId',
+  errorMessage: 'errorMessage',
+  metadata: 'metadata',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.NotificationTemplateScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  channel: 'channel',
+  subject: 'subject',
+  bodyHtml: 'bodyHtml',
+  bodyText: 'bodyText',
+  variables: 'variables',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.HomeworkScalarFieldEnum = {
+  id: 'id',
+  clientId: 'clientId',
+  therapistId: 'therapistId',
+  appointmentId: 'appointmentId',
+  title: 'title',
+  instructions: 'instructions',
+  category: 'category',
+  status: 'status',
+  assignedDate: 'assignedDate',
+  dueDate: 'dueDate',
+  completedDate: 'completedDate',
+  clientResponse: 'clientResponse',
+  therapistFeedback: 'therapistFeedback',
+  templateId: 'templateId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.IntakeFormScalarFieldEnum = {
+  id: 'id',
+  clientId: 'clientId',
+  therapistId: 'therapistId',
+  appointmentId: 'appointmentId',
+  presentingConcerns: 'presentingConcerns',
+  treatmentGoals: 'treatmentGoals',
+  emergencyContactName: 'emergencyContactName',
+  emergencyContactPhone: 'emergencyContactPhone',
+  referralSource: 'referralSource',
+  medications: 'medications',
+  medicalHistory: 'medicalHistory',
+  treatmentNotes: 'treatmentNotes',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.FileRecordScalarFieldEnum = {
+  id: 'id',
+  s3Key: 's3Key',
+  url: 'url',
+  thumbnailUrl: 'thumbnailUrl',
+  mimeType: 'mimeType',
+  sizeBytes: 'sizeBytes',
+  context: 'context',
+  uploaderId: 'uploaderId',
+  linkedEntityId: 'linkedEntityId',
+  linkedEntityType: 'linkedEntityType',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.TherapistLeaveScalarFieldEnum = {
+  id: 'id',
+  therapistId: 'therapistId',
+  startDate: 'startDate',
+  endDate: 'endDate',
+  reason: 'reason',
+  leaveType: 'leaveType',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -9689,7 +10697,15 @@ exports.Prisma.ModelName = {
   ClientProfile: 'ClientProfile',
   Appointment: 'Appointment',
   ClinicalNote: 'ClinicalNote',
-  Review: 'Review'
+  Review: 'Review',
+  JournalEntry: 'JournalEntry',
+  DailyMood: 'DailyMood',
+  NotificationLog: 'NotificationLog',
+  NotificationTemplate: 'NotificationTemplate',
+  Homework: 'Homework',
+  IntakeForm: 'IntakeForm',
+  FileRecord: 'FileRecord',
+  TherapistLeave: 'TherapistLeave'
 };
 /**
  * Create the Client
@@ -9727,8 +10743,7 @@ const config = {
     "sourceFilePath": "/Users/prabuv/MentalHealthProject/backend-initial/prisma/schema.prisma"
   },
   "relativeEnvPaths": {
-    "rootEnvPath": null,
-    "schemaEnvPath": "../../../.env"
+    "rootEnvPath": null
   },
   "relativePath": "../../../prisma",
   "clientVersion": "5.22.0",
@@ -9746,8 +10761,8 @@ const config = {
       }
     }
   },
-  "inlineSchema": "// This is your Prisma schema file,\n// learn more about it in the docs: https://pris.ly/d/prisma-schema\n\ngenerator client {\n  provider      = \"prisma-client-js\"\n  binaryTargets = [\"native\", \"rhel-openssl-1.0.x\", \"linux-musl\"]\n}\n\ndatasource db {\n  provider = \"postgresql\"\n  url      = env(\"DATABASE_URL\")\n}\n\n// Organization model for multi-tenant support\nmodel Organization {\n  id          Int      @id @default(autoincrement())\n  name        String   @unique\n  slug        String   @unique\n  description String?\n  logo        String?\n  website     String?\n  phone       String?\n  email       String?\n  address     String?\n  city        String?\n  state       String?\n  zipCode     String?\n  country     String?\n  timezone    String   @default(\"UTC\")\n  isActive    Boolean  @default(true)\n  createdAt   DateTime @default(now())\n  updatedAt   DateTime @updatedAt\n\n  // Relations\n  users         User[]\n  clinicalNotes ClinicalNote[]\n  appointments  Appointment[]\n\n  @@index([slug])\n  @@index([isActive])\n}\n\n// User model - unified for therapists, clients, and admins\nmodel User {\n  id             Int       @id @default(autoincrement())\n  cognitoId      String?   @unique // AWS Cognito User ID (sub)\n  email          String    @unique\n  firstName      String\n  lastName       String\n  role           String // 'therapist', 'client', 'admin'\n  gender         String? // 'male', 'female', 'non-binary', 'prefer_not_to_say', etc.\n  dateOfBirth    DateTime? // Date of birth\n  profilePhoto   String? // Profile photo URL - common for both therapist and client\n  isActive       Boolean   @default(true)\n  organizationId Int?\n  createdAt      DateTime  @default(now())\n  updatedAt      DateTime  @updatedAt\n\n  // Relations\n  organization            Organization?     @relation(fields: [organizationId], references: [id])\n  therapistProfile        TherapistProfile?\n  clientProfile           ClientProfile?\n  appointmentsAsTherapist Appointment[]     @relation(\"therapist\")\n  appointmentsAsClient    Appointment[]     @relation(\"client\")\n  clinicalNotes           ClinicalNote[]\n  reviewsAsTherapist      Review[]          @relation(\"therapistReviews\")\n  reviewsAsClient         Review[]          @relation(\"clientReviews\")\n\n  @@index([email])\n  @@index([cognitoId])\n  @@index([role])\n  @@index([organizationId])\n  @@index([isActive])\n}\n\n// Therapist Profile model\nmodel TherapistProfile {\n  userId                Int       @id // Primary key AND foreign key\n  title                 String? // Professional title (e.g., Clinical Psychologist, Licensed Therapist)\n  licenseNumber         String?\n  licenseState          String?\n  licenseExpiration     DateTime?\n  npi                   String? // National Provider Identifier\n  clinicalSpecialties   String[]  @default([]) // JSON array of specialties\n  therapeuticModalities String[]  @default([]) // JSON array of modalities\n  languagesSpoken       String[]  @default([]) // JSON array of languages\n  sessionLengthsOffered Int[]     @default([]) // Array of session lengths in minutes\n  acceptedInsurances    String[]  @default([]) // JSON array of insurance providers\n  sessionFees           Float? // Session fees in currency units\n  bio                   String?\n  yearsOfExperience     Int?\n  location              String? // City, state or full address\n  rating                Float? // Average rating (e.g., 4.5)\n  acceptingNewClients   Boolean   @default(true)\n  weeklySchedule        Json? // JSON object for weekly availability\n  timezone              String    @default(\"UTC\")\n  createdAt             DateTime  @default(now())\n  updatedAt             DateTime  @updatedAt\n\n  // Relations\n  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)\n  clientProfiles ClientProfile[] @relation(\"assignedTherapist\")\n\n  @@index([acceptingNewClients])\n}\n\n// Client Profile model\nmodel ClientProfile {\n  userId                 Int      @id // Primary key AND foreign key\n  assignedTherapistId    Int?\n  medicalHistory         Json? // JSON object for medical history\n  treatmentPlan          Json? // JSON object for treatment plan\n  safetyRiskLevel        String? // 'low', 'medium', 'high'\n  safetyRiskAssessment   Json? // JSON object for safety assessment\n  emergencyContact       Json? // JSON object with name, phone, relationship\n  insuranceProvider      String?\n  insurancePolicyNumber  String?\n  insuranceGroupNumber   String?\n  preferredSessionLength Int? // in minutes\n  preferredTherapyType   String? // e.g., 'individual', 'couples', 'family'\n  createdAt              DateTime @default(now())\n  updatedAt              DateTime @updatedAt\n\n  // Relations\n  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)\n  assignedTherapist TherapistProfile? @relation(\"assignedTherapist\", fields: [assignedTherapistId], references: [userId])\n\n  @@index([assignedTherapistId])\n  @@index([safetyRiskLevel])\n}\n\n// Appointment model\nmodel Appointment {\n  id                   Int       @id @default(autoincrement())\n  organizationId       Int?\n  therapistId          Int\n  clientId             Int?\n  startTime            DateTime\n  endTime              DateTime\n  type                 String // 'individual', 'couples', 'family', 'group'\n  status               String    @default(\"scheduled\") // 'scheduled', 'confirmed', 'completed', 'cancelled', 'no-show'\n  consultingReason     String? // Reason for consultation\n  sessionFees          Float? // Session fees in currency units\n  gst                  Float? // GST (Goods and Services Tax)\n  serviceCharge        Float? // Service charge\n  totalFees            Float? // Total fees (sessionFees + gst + serviceCharge)\n  paymentTransactionId String? // Razorpay payment transaction ID (set after successful payment)\n  notes                String?\n  videoRoomUrl         String?\n  videoRoomId          String?\n  cancelledAt          DateTime?\n  cancelledBy          Int?\n  cancellationReason   String?\n  createdAt            DateTime  @default(now())\n  updatedAt            DateTime  @updatedAt\n\n  // Relations\n  organization  Organization?  @relation(fields: [organizationId], references: [id])\n  therapist     User           @relation(\"therapist\", fields: [therapistId], references: [id])\n  client        User?          @relation(\"client\", fields: [clientId], references: [id])\n  clinicalNotes ClinicalNote[]\n  reviews       Review[]\n\n  @@index([therapistId])\n  @@index([clientId])\n  @@index([organizationId])\n  @@index([startTime])\n  @@index([status])\n}\n\n// Clinical Note model\nmodel ClinicalNote {\n  id             Int       @id @default(autoincrement())\n  organizationId Int?\n  appointmentId  Int?\n  therapistId    Int\n  clientId       Int?\n  noteType       String // 'SOAP', 'DAP', 'progress_note'\n  subjective     String? // Patient's report\n  objective      String? // Clinician's observations\n  assessment     String? // Clinical assessment\n  plan           String? // Treatment plan\n  diagnoses      String[]  @default([]) // ICD-10 codes\n  isSigned       Boolean   @default(false)\n  signedAt       DateTime?\n  signedBy       Int?\n  addendums      Json[]    @default([]) // Array of addendum objects\n  createdAt      DateTime  @default(now())\n  updatedAt      DateTime  @updatedAt\n\n  // Relations\n  organization Organization? @relation(fields: [organizationId], references: [id])\n  appointment  Appointment?  @relation(fields: [appointmentId], references: [id])\n  therapist    User          @relation(fields: [therapistId], references: [id])\n\n  @@index([organizationId])\n  @@index([appointmentId])\n  @@index([therapistId])\n  @@index([isSigned])\n}\n\n// Review model\nmodel Review {\n  id            Int      @id @default(autoincrement())\n  therapistId   Int\n  clientId      Int?\n  appointmentId Int?\n  reviewerName  String\n  rating        Float\n  comment       String?\n  isAnonymous   Boolean  @default(false)\n  createdAt     DateTime @default(now())\n  updatedAt     DateTime @updatedAt\n\n  // Relations\n  therapist   User         @relation(\"therapistReviews\", fields: [therapistId], references: [id])\n  client      User?        @relation(\"clientReviews\", fields: [clientId], references: [id])\n  appointment Appointment? @relation(fields: [appointmentId], references: [id])\n\n  @@index([therapistId])\n  @@index([clientId])\n  @@index([rating])\n}\n",
-  "inlineSchemaHash": "a3ca515c37adc67a4374d511545149fc02deb848df0362ab127275c183f9035c",
+  "inlineSchema": "// This is your Prisma schema file,\n// learn more about it in the docs: https://pris.ly/d/prisma-schema\n\ngenerator client {\n  provider      = \"prisma-client-js\"\n  binaryTargets = [\"native\", \"rhel-openssl-1.0.x\", \"linux-musl\"]\n}\n\ndatasource db {\n  provider = \"postgresql\"\n  url      = env(\"DATABASE_URL\")\n}\n\n// Organization model for multi-tenant support\nmodel Organization {\n  id          Int      @id @default(autoincrement())\n  name        String   @unique\n  slug        String   @unique\n  description String?\n  logo        String?\n  website     String?\n  phone       String?\n  email       String?\n  address     String?\n  city        String?\n  state       String?\n  zipCode     String?\n  country     String?\n  timezone    String   @default(\"UTC\")\n  isActive    Boolean  @default(true)\n  createdAt   DateTime @default(now())\n  updatedAt   DateTime @updatedAt\n\n  // Relations\n  users         User[]\n  clinicalNotes ClinicalNote[]\n  appointments  Appointment[]\n\n  @@index([slug])\n  @@index([isActive])\n}\n\n// User model - unified for therapists, clients, and admins\nmodel User {\n  id                    Int       @id @default(autoincrement())\n  cognitoId             String?   @unique // AWS Cognito User ID (sub)\n  email                 String    @unique\n  firstName             String\n  lastName              String\n  role                  String // 'therapist', 'client', 'admin'\n  gender                String? // 'male', 'female', 'non-binary', 'prefer_not_to_say', etc.\n  dateOfBirth           DateTime? // Date of birth\n  phone                 String? // Phone number (platform use only, never exposed to therapist)\n  profilePhoto          String? // Profile photo URL - common for both therapist and client\n  profilePhotoThumbnail String? // Thumbnail URL for profile photo\n  isActive              Boolean   @default(true)\n  organizationId        Int?\n  createdAt             DateTime  @default(now())\n  updatedAt             DateTime  @updatedAt\n\n  // Relations\n  organization            Organization?     @relation(fields: [organizationId], references: [id])\n  therapistProfile        TherapistProfile?\n  clientProfile           ClientProfile?\n  appointmentsAsTherapist Appointment[]     @relation(\"therapist\")\n  appointmentsAsClient    Appointment[]     @relation(\"client\")\n  clinicalNotes           ClinicalNote[]\n  reviewsAsTherapist      Review[]          @relation(\"therapistReviews\")\n  reviewsAsClient         Review[]          @relation(\"clientReviews\")\n  journalEntries          JournalEntry[]\n  dailyMoods              DailyMood[]\n  notifications           NotificationLog[]\n  homeworkAsClient        Homework[]        @relation(\"clientHomework\")\n  homeworkAsTherapist     Homework[]        @relation(\"therapistHomework\")\n  intakeFormsAsClient     IntakeForm[]      @relation(\"clientIntakeForms\")\n  intakeFormsAsTherapist  IntakeForm[]      @relation(\"therapistIntakeForms\")\n  uploadedFiles           FileRecord[]      @relation(\"uploadedFiles\")\n  therapistLeaves         TherapistLeave[]\n\n  @@index([email])\n  @@index([cognitoId])\n  @@index([role])\n  @@index([organizationId])\n  @@index([isActive])\n}\n\n// Therapist Profile model\nmodel TherapistProfile {\n  userId                Int       @id // Primary key AND foreign key\n  title                 String? // Professional title (e.g., Clinical Psychologist, Licensed Therapist)\n  licenseNumber         String?\n  licenseState          String?\n  licenseExpiration     DateTime?\n  npi                   String? // National Provider Identifier\n  clinicalSpecialties   String[]  @default([]) // JSON array of specialties\n  therapeuticModalities String[]  @default([]) // JSON array of modalities\n  languagesSpoken       String[]  @default([]) // JSON array of languages\n  sessionLengthsOffered Int[]     @default([]) // Array of session lengths in minutes\n  acceptedInsurances    String[]  @default([]) // JSON array of insurance providers\n  sessionFees           Float? // Session fees in currency units\n  introFee              Float? // Introductory session fee\n  regularFee            Float? // Regular session fee\n  bio                   String?\n  yearsOfExperience     Int?\n  location              String? // City, state or full address\n  rating                Float? // Average rating (e.g., 4.5)\n  acceptingNewClients   Boolean   @default(true)\n  weeklySchedule        Json? // JSON object for weekly availability\n  timezone              String    @default(\"UTC\")\n  isVerified            Boolean   @default(false) // Set by admin after credential check\n  verifiedAt            DateTime? // Timestamp of verification\n  razorpayContactId     String? // RazorpayX Contact ID (cont_...) — used for payout routing\n  razorpayFundAccountId String? // RazorpayX Fund Account ID (fa_...) — bank account reference\n  razorpayFavId         String? // RazorpayX Fund Account Validation ID (fav_...)\n  bankVerified          Boolean   @default(false) // true after FAV completed with account_status=active\n  bankRegisteredName    String? // Account holder name as returned by the bank via FAV\n  createdAt             DateTime  @default(now())\n  updatedAt             DateTime  @updatedAt\n\n  // Relations\n  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)\n  clientProfiles ClientProfile[] @relation(\"assignedTherapist\")\n\n  @@index([acceptingNewClients])\n}\n\n// Client Profile model\nmodel ClientProfile {\n  userId                 Int      @id // Primary key AND foreign key\n  assignedTherapistId    Int?\n  medicalHistory         Json? // JSON object for medical history\n  treatmentPlan          Json? // JSON object for treatment plan\n  safetyRiskLevel        String? // 'low', 'medium', 'high'\n  safetyRiskAssessment   Json? // JSON object for safety assessment\n  emergencyContactName   String? // Emergency contact name (replaces emergencyContact Json?)\n  emergencyContactPhone  String? // Emergency contact phone (replaces emergencyContact Json?)\n  insuranceProvider      String?\n  insurancePolicyNumber  String?\n  insuranceGroupNumber   String?\n  preferredSessionLength Int? // in minutes\n  preferredTherapyType   String? // e.g., 'individual', 'couples', 'family'\n  favoriteTherapistIds   Int[]    @default([]) // Client's favourite therapists\n  location               String? // City, state (e.g., \"Chennai, Tamil Nadu\")\n  preferredLanguages     String[] @default([]) // Languages the client speaks\n  createdAt              DateTime @default(now())\n  updatedAt              DateTime @updatedAt\n\n  // Relations\n  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)\n  assignedTherapist TherapistProfile? @relation(\"assignedTherapist\", fields: [assignedTherapistId], references: [userId])\n\n  @@index([assignedTherapistId])\n  @@index([safetyRiskLevel])\n}\n\n// Appointment model\nmodel Appointment {\n  id                   Int       @id @default(autoincrement())\n  organizationId       Int?\n  therapistId          Int\n  clientId             Int?\n  startTime            DateTime\n  endTime              DateTime\n  type                 String // 'individual', 'couples', 'family', 'group'\n  status               String    @default(\"scheduled\") // 'scheduled', 'confirmed', 'completed', 'cancelled', 'no-show'\n  consultingReason     String? // Reason for consultation\n  sessionFees          Float? // Session fees in currency units\n  gst                  Float? // GST (Goods and Services Tax)\n  serviceCharge        Float? // Service charge\n  totalFees            Float? // Total fees (sessionFees + gst + serviceCharge)\n  paymentTransactionId String? // Razorpay payment transaction ID (set after successful payment)\n  refundTransactionId  String? // Razorpay refund transaction ID (set after successful refund in cancellation)\n  sessionCategory      String    @default(\"regular\") // 'intro' or 'regular'\n  aiConsentGiven       Boolean   @default(false) // Client consented to AI session notes\n  actualDuration       Int? // Actual session duration in minutes\n  notes                String?\n  videoRoomUrl         String?\n  videoRoomId          String?\n  cancelledAt          DateTime?\n  cancelledBy          Int?\n  cancellationReason   String?\n  createdAt            DateTime  @default(now())\n  updatedAt            DateTime  @updatedAt\n\n  // Relations\n  organization  Organization?  @relation(fields: [organizationId], references: [id])\n  therapist     User           @relation(\"therapist\", fields: [therapistId], references: [id])\n  client        User?          @relation(\"client\", fields: [clientId], references: [id])\n  clinicalNotes ClinicalNote[]\n  reviews       Review[]\n  homework      Homework[]\n  intakeForms   IntakeForm[]\n\n  @@index([therapistId])\n  @@index([clientId])\n  @@index([organizationId])\n  @@index([startTime])\n  @@index([status])\n}\n\n// Clinical Note model\nmodel ClinicalNote {\n  id             Int       @id @default(autoincrement())\n  organizationId Int?\n  appointmentId  Int?\n  therapistId    Int\n  clientId       Int?\n  noteType       String // 'SOAP', 'DAP', 'progress_note'\n  subjective     String? // Patient's report\n  objective      String? // Clinician's observations\n  assessment     String? // Clinical assessment\n  plan           String? // Treatment plan\n  diagnoses      String[]  @default([]) // ICD-10 codes\n  isSigned       Boolean   @default(false)\n  signedAt       DateTime?\n  signedBy       Int?\n  addendums      Json[]    @default([]) // Array of addendum objects\n  createdAt      DateTime  @default(now())\n  updatedAt      DateTime  @updatedAt\n\n  // Relations\n  organization Organization? @relation(fields: [organizationId], references: [id])\n  appointment  Appointment?  @relation(fields: [appointmentId], references: [id])\n  therapist    User          @relation(fields: [therapistId], references: [id])\n\n  @@index([organizationId])\n  @@index([appointmentId])\n  @@index([therapistId])\n  @@index([isSigned])\n}\n\n// Review model\nmodel Review {\n  id            Int      @id @default(autoincrement())\n  therapistId   Int\n  clientId      Int?\n  appointmentId Int?\n  reviewerName  String\n  rating        Float\n  comment       String?\n  isAnonymous   Boolean  @default(false)\n  createdAt     DateTime @default(now())\n  updatedAt     DateTime @updatedAt\n\n  // Relations\n  therapist   User         @relation(\"therapistReviews\", fields: [therapistId], references: [id])\n  client      User?        @relation(\"clientReviews\", fields: [clientId], references: [id])\n  appointment Appointment? @relation(fields: [appointmentId], references: [id])\n\n  @@index([therapistId])\n  @@index([clientId])\n  @@index([rating])\n}\n\n// Journal Entry model\nmodel JournalEntry {\n  id        Int      @id @default(autoincrement())\n  userId    Int\n  content   String\n  mood      String? // Optional mood string\n  tags      String[] @default([]) // Array of tag strings\n  createdAt DateTime @default(now())\n  updatedAt DateTime @updatedAt\n\n  // Relations\n  user User @relation(fields: [userId], references: [id], onDelete: Cascade)\n\n  @@index([userId])\n  @@index([createdAt])\n  @@index([mood])\n}\n\n// Daily Mood model\nmodel DailyMood {\n  id        Int      @id @default(autoincrement())\n  userId    Int\n  mood      String // Mood string (e.g., \"Happy\", \"Sad\", \"Anxious\")\n  createdAt DateTime @default(now())\n  updatedAt DateTime @updatedAt\n\n  // Relations\n  user User @relation(fields: [userId], references: [id], onDelete: Cascade)\n\n  @@index([userId])\n  @@index([createdAt])\n  @@index([mood])\n}\n\n// ─────────────────────────────────────────────\n// Notification Service Models\n// ─────────────────────────────────────────────\n\n// Audit log for every notification attempt\nmodel NotificationLog {\n  id            Int      @id @default(autoincrement())\n  userId        Int? // Optional: which user this notification is for\n  channel       String // 'email', 'whatsapp', 'sms', etc.\n  templateId    String? // Template id used\n  recipient     String // Email address or phone number (E.164)\n  subject       String? // Subject line (email only)\n  status        String // 'sent', 'failed', 'pending', 'delivered'\n  externalMsgId String? // Provider message id (SES MessageId / WhatsApp msg id)\n  errorMessage  String? // Error detail if status = 'failed'\n  metadata      Json? // Extra context (template variables, etc.)\n  createdAt     DateTime @default(now())\n\n  user User? @relation(fields: [userId], references: [id])\n\n  @@index([userId])\n  @@index([channel])\n  @@index([status])\n  @@index([createdAt])\n}\n\n// Custom (user-created) notification templates stored in the database\nmodel NotificationTemplate {\n  id        String   @id @default(cuid())\n  name      String   @unique // Machine-readable slug, e.g. \"appointment-reminder\"\n  channel   String // 'email', 'whatsapp', 'sms', 'all'\n  subject   String? // Subject template (email only)\n  bodyHtml  String? // HTML body template (email only)\n  bodyText  String // Plain-text / WhatsApp body template\n  variables String[] @default([]) // Expected {{variable}} names\n  isActive  Boolean  @default(true)\n  createdAt DateTime @default(now())\n  updatedAt DateTime @updatedAt\n\n  @@index([channel])\n  @@index([isActive])\n}\n\n// Homework Assignment model\nmodel Homework {\n  id                Int       @id @default(autoincrement())\n  clientId          Int\n  therapistId       Int\n  appointmentId     Int?\n  title             String\n  instructions      String?\n  category          String?\n  status            String    @default(\"assigned\")\n  assignedDate      DateTime  @default(now())\n  dueDate           DateTime?\n  completedDate     DateTime?\n  clientResponse    String?\n  therapistFeedback String?\n  templateId        Int?\n  createdAt         DateTime  @default(now())\n  updatedAt         DateTime  @updatedAt\n\n  client      User         @relation(\"clientHomework\", fields: [clientId], references: [id])\n  therapist   User         @relation(\"therapistHomework\", fields: [therapistId], references: [id])\n  appointment Appointment? @relation(fields: [appointmentId], references: [id])\n\n  @@index([clientId])\n  @@index([therapistId])\n  @@index([status])\n  @@index([assignedDate])\n}\n\n// Intake Form model\nmodel IntakeForm {\n  id                    Int      @id @default(autoincrement())\n  clientId              Int\n  therapistId           Int\n  appointmentId         Int?\n  presentingConcerns    String?\n  treatmentGoals        String?\n  emergencyContactName  String?\n  emergencyContactPhone String?\n  referralSource        String?\n  medications           String?\n  medicalHistory        String?\n  treatmentNotes        String?\n  createdAt             DateTime @default(now())\n  updatedAt             DateTime @updatedAt\n\n  client      User         @relation(\"clientIntakeForms\", fields: [clientId], references: [id])\n  therapist   User         @relation(\"therapistIntakeForms\", fields: [therapistId], references: [id])\n  appointment Appointment? @relation(fields: [appointmentId], references: [id])\n\n  @@index([clientId])\n  @@index([therapistId])\n}\n\n// File Record model for document and image upload service\nmodel FileRecord {\n  id               String   @id @default(cuid())\n  s3Key            String   @unique\n  url              String\n  thumbnailUrl     String?\n  mimeType         String\n  sizeBytes        Int\n  context          String // 'chat_attachment' | 'profile_picture' | 'document_storage'\n  uploaderId       Int\n  linkedEntityId   String?\n  linkedEntityType String?\n  createdAt        DateTime @default(now())\n\n  uploader User @relation(\"uploadedFiles\", fields: [uploaderId], references: [id])\n\n  @@index([uploaderId])\n  @@index([context])\n  @@index([linkedEntityId])\n}\n\n// Therapist Leave model\nmodel TherapistLeave {\n  id          Int      @id @default(autoincrement())\n  therapistId Int\n  startDate   DateTime\n  endDate     DateTime\n  reason      String?\n  leaveType   String?\n  createdAt   DateTime @default(now())\n  updatedAt   DateTime @updatedAt\n\n  therapist User @relation(fields: [therapistId], references: [id], onDelete: Cascade)\n\n  @@index([therapistId])\n  @@index([therapistId, startDate, endDate])\n}\n",
+  "inlineSchemaHash": "d015f1643588fb6e21779c7d7a46f3062fd3c0be6a52acfbce4221139be0ece3",
   "copyEngine": true
 }
 
@@ -9756,8 +10771,8 @@ const fs = __webpack_require__(9896)
 config.dirname = __dirname
 if (!fs.existsSync(path.join(__dirname, 'schema.prisma'))) {
   const alternativePaths = [
-    "node_modules/.prisma/client",
-    ".prisma/client",
+    "../../../node_modules/.prisma/client",
+    "../../node_modules/.prisma/client",
   ]
   
   const alternativePath = alternativePaths.find((altPath) => {
@@ -9768,7 +10783,7 @@ if (!fs.existsSync(path.join(__dirname, 'schema.prisma'))) {
   config.isBundled = true
 }
 
-config.runtimeDataModel = JSON.parse("{\"models\":{\"Organization\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"name\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":true,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"slug\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":true,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"description\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"logo\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"website\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"phone\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"email\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"address\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"city\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"state\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"zipCode\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"country\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"timezone\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":\"UTC\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"isActive\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Boolean\",\"default\":true,\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"users\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"OrganizationToUser\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clinicalNotes\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"ClinicalNote\",\"relationName\":\"ClinicalNoteToOrganization\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointments\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Appointment\",\"relationName\":\"AppointmentToOrganization\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"User\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"cognitoId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":true,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"email\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":true,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"firstName\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"lastName\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"role\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"gender\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"dateOfBirth\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"profilePhoto\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"isActive\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Boolean\",\"default\":true,\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"organizationId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"organization\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Organization\",\"relationName\":\"OrganizationToUser\",\"relationFromFields\":[\"organizationId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapistProfile\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"TherapistProfile\",\"relationName\":\"TherapistProfileToUser\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clientProfile\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"ClientProfile\",\"relationName\":\"ClientProfileToUser\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointmentsAsTherapist\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Appointment\",\"relationName\":\"therapist\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointmentsAsClient\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Appointment\",\"relationName\":\"client\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clinicalNotes\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"ClinicalNote\",\"relationName\":\"ClinicalNoteToUser\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"reviewsAsTherapist\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Review\",\"relationName\":\"therapistReviews\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"reviewsAsClient\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Review\",\"relationName\":\"clientReviews\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"TherapistProfile\":{\"dbName\":null,\"fields\":[{\"name\":\"userId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"title\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"licenseNumber\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"licenseState\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"licenseExpiration\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"npi\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clinicalSpecialties\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapeuticModalities\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"languagesSpoken\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"sessionLengthsOffered\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"acceptedInsurances\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"sessionFees\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"bio\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"yearsOfExperience\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"location\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"rating\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"acceptingNewClients\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Boolean\",\"default\":true,\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"weeklySchedule\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Json\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"timezone\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":\"UTC\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"user\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"TherapistProfileToUser\",\"relationFromFields\":[\"userId\"],\"relationToFields\":[\"id\"],\"relationOnDelete\":\"Cascade\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clientProfiles\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"ClientProfile\",\"relationName\":\"assignedTherapist\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"ClientProfile\":{\"dbName\":null,\"fields\":[{\"name\":\"userId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"assignedTherapistId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"medicalHistory\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Json\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"treatmentPlan\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Json\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"safetyRiskLevel\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"safetyRiskAssessment\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Json\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"emergencyContact\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Json\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"insuranceProvider\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"insurancePolicyNumber\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"insuranceGroupNumber\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"preferredSessionLength\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"preferredTherapyType\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"user\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"ClientProfileToUser\",\"relationFromFields\":[\"userId\"],\"relationToFields\":[\"id\"],\"relationOnDelete\":\"Cascade\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"assignedTherapist\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"TherapistProfile\",\"relationName\":\"assignedTherapist\",\"relationFromFields\":[\"assignedTherapistId\"],\"relationToFields\":[\"userId\"],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"Appointment\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"organizationId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapistId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clientId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"startTime\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"endTime\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"type\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"status\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":\"scheduled\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"consultingReason\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"sessionFees\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"gst\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"serviceCharge\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"totalFees\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"paymentTransactionId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"notes\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"videoRoomUrl\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"videoRoomId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"cancelledAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"cancelledBy\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"cancellationReason\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"organization\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Organization\",\"relationName\":\"AppointmentToOrganization\",\"relationFromFields\":[\"organizationId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapist\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"therapist\",\"relationFromFields\":[\"therapistId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"client\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"client\",\"relationFromFields\":[\"clientId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clinicalNotes\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"ClinicalNote\",\"relationName\":\"AppointmentToClinicalNote\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"reviews\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Review\",\"relationName\":\"AppointmentToReview\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"ClinicalNote\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"organizationId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointmentId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapistId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clientId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"noteType\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"subjective\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"objective\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"assessment\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"plan\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"diagnoses\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"isSigned\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Boolean\",\"default\":false,\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"signedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"signedBy\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"addendums\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Json\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"organization\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Organization\",\"relationName\":\"ClinicalNoteToOrganization\",\"relationFromFields\":[\"organizationId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointment\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Appointment\",\"relationName\":\"AppointmentToClinicalNote\",\"relationFromFields\":[\"appointmentId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapist\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"ClinicalNoteToUser\",\"relationFromFields\":[\"therapistId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"Review\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapistId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clientId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointmentId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"reviewerName\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"rating\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"comment\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"isAnonymous\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Boolean\",\"default\":false,\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"therapist\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"therapistReviews\",\"relationFromFields\":[\"therapistId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"client\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"clientReviews\",\"relationFromFields\":[\"clientId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointment\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Appointment\",\"relationName\":\"AppointmentToReview\",\"relationFromFields\":[\"appointmentId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false}},\"enums\":{},\"types\":{}}")
+config.runtimeDataModel = JSON.parse("{\"models\":{\"Organization\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"name\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":true,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"slug\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":true,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"description\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"logo\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"website\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"phone\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"email\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"address\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"city\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"state\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"zipCode\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"country\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"timezone\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":\"UTC\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"isActive\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Boolean\",\"default\":true,\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"users\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"OrganizationToUser\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clinicalNotes\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"ClinicalNote\",\"relationName\":\"ClinicalNoteToOrganization\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointments\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Appointment\",\"relationName\":\"AppointmentToOrganization\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"User\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"cognitoId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":true,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"email\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":true,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"firstName\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"lastName\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"role\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"gender\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"dateOfBirth\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"phone\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"profilePhoto\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"profilePhotoThumbnail\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"isActive\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Boolean\",\"default\":true,\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"organizationId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"organization\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Organization\",\"relationName\":\"OrganizationToUser\",\"relationFromFields\":[\"organizationId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapistProfile\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"TherapistProfile\",\"relationName\":\"TherapistProfileToUser\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clientProfile\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"ClientProfile\",\"relationName\":\"ClientProfileToUser\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointmentsAsTherapist\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Appointment\",\"relationName\":\"therapist\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointmentsAsClient\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Appointment\",\"relationName\":\"client\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clinicalNotes\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"ClinicalNote\",\"relationName\":\"ClinicalNoteToUser\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"reviewsAsTherapist\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Review\",\"relationName\":\"therapistReviews\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"reviewsAsClient\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Review\",\"relationName\":\"clientReviews\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"journalEntries\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"JournalEntry\",\"relationName\":\"JournalEntryToUser\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"dailyMoods\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DailyMood\",\"relationName\":\"DailyMoodToUser\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"notifications\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"NotificationLog\",\"relationName\":\"NotificationLogToUser\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"homeworkAsClient\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Homework\",\"relationName\":\"clientHomework\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"homeworkAsTherapist\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Homework\",\"relationName\":\"therapistHomework\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"intakeFormsAsClient\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"IntakeForm\",\"relationName\":\"clientIntakeForms\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"intakeFormsAsTherapist\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"IntakeForm\",\"relationName\":\"therapistIntakeForms\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"uploadedFiles\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"FileRecord\",\"relationName\":\"uploadedFiles\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapistLeaves\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"TherapistLeave\",\"relationName\":\"TherapistLeaveToUser\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"TherapistProfile\":{\"dbName\":null,\"fields\":[{\"name\":\"userId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"title\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"licenseNumber\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"licenseState\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"licenseExpiration\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"npi\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clinicalSpecialties\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapeuticModalities\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"languagesSpoken\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"sessionLengthsOffered\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"acceptedInsurances\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"sessionFees\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"introFee\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"regularFee\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"bio\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"yearsOfExperience\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"location\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"rating\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"acceptingNewClients\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Boolean\",\"default\":true,\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"weeklySchedule\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Json\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"timezone\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":\"UTC\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"isVerified\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Boolean\",\"default\":false,\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"verifiedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"razorpayContactId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"razorpayFundAccountId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"razorpayFavId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"bankVerified\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Boolean\",\"default\":false,\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"bankRegisteredName\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"user\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"TherapistProfileToUser\",\"relationFromFields\":[\"userId\"],\"relationToFields\":[\"id\"],\"relationOnDelete\":\"Cascade\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clientProfiles\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"ClientProfile\",\"relationName\":\"assignedTherapist\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"ClientProfile\":{\"dbName\":null,\"fields\":[{\"name\":\"userId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"assignedTherapistId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"medicalHistory\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Json\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"treatmentPlan\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Json\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"safetyRiskLevel\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"safetyRiskAssessment\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Json\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"emergencyContactName\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"emergencyContactPhone\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"insuranceProvider\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"insurancePolicyNumber\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"insuranceGroupNumber\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"preferredSessionLength\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"preferredTherapyType\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"favoriteTherapistIds\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"location\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"preferredLanguages\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"user\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"ClientProfileToUser\",\"relationFromFields\":[\"userId\"],\"relationToFields\":[\"id\"],\"relationOnDelete\":\"Cascade\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"assignedTherapist\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"TherapistProfile\",\"relationName\":\"assignedTherapist\",\"relationFromFields\":[\"assignedTherapistId\"],\"relationToFields\":[\"userId\"],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"Appointment\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"organizationId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapistId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clientId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"startTime\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"endTime\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"type\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"status\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":\"scheduled\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"consultingReason\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"sessionFees\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"gst\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"serviceCharge\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"totalFees\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"paymentTransactionId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"refundTransactionId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"sessionCategory\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":\"regular\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"aiConsentGiven\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Boolean\",\"default\":false,\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"actualDuration\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"notes\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"videoRoomUrl\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"videoRoomId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"cancelledAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"cancelledBy\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"cancellationReason\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"organization\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Organization\",\"relationName\":\"AppointmentToOrganization\",\"relationFromFields\":[\"organizationId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapist\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"therapist\",\"relationFromFields\":[\"therapistId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"client\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"client\",\"relationFromFields\":[\"clientId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clinicalNotes\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"ClinicalNote\",\"relationName\":\"AppointmentToClinicalNote\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"reviews\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Review\",\"relationName\":\"AppointmentToReview\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"homework\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Homework\",\"relationName\":\"AppointmentToHomework\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"intakeForms\",\"kind\":\"object\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"IntakeForm\",\"relationName\":\"AppointmentToIntakeForm\",\"relationFromFields\":[],\"relationToFields\":[],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"ClinicalNote\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"organizationId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointmentId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapistId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clientId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"noteType\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"subjective\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"objective\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"assessment\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"plan\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"diagnoses\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"isSigned\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Boolean\",\"default\":false,\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"signedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"signedBy\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"addendums\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Json\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"organization\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Organization\",\"relationName\":\"ClinicalNoteToOrganization\",\"relationFromFields\":[\"organizationId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointment\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Appointment\",\"relationName\":\"AppointmentToClinicalNote\",\"relationFromFields\":[\"appointmentId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapist\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"ClinicalNoteToUser\",\"relationFromFields\":[\"therapistId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"Review\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapistId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clientId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointmentId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"reviewerName\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"rating\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Float\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"comment\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"isAnonymous\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Boolean\",\"default\":false,\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"therapist\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"therapistReviews\",\"relationFromFields\":[\"therapistId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"client\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"clientReviews\",\"relationFromFields\":[\"clientId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointment\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Appointment\",\"relationName\":\"AppointmentToReview\",\"relationFromFields\":[\"appointmentId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"JournalEntry\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"userId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"content\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"mood\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"tags\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"user\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"JournalEntryToUser\",\"relationFromFields\":[\"userId\"],\"relationToFields\":[\"id\"],\"relationOnDelete\":\"Cascade\",\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"DailyMood\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"userId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"mood\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"user\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"DailyMoodToUser\",\"relationFromFields\":[\"userId\"],\"relationToFields\":[\"id\"],\"relationOnDelete\":\"Cascade\",\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"NotificationLog\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"userId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"channel\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"templateId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"recipient\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"subject\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"status\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"externalMsgId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"errorMessage\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"metadata\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Json\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"user\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"NotificationLogToUser\",\"relationFromFields\":[\"userId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"NotificationTemplate\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":{\"name\":\"cuid\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"name\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":true,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"channel\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"subject\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"bodyHtml\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"bodyText\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"variables\",\"kind\":\"scalar\",\"isList\":true,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":[],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"isActive\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Boolean\",\"default\":true,\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"Homework\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clientId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapistId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointmentId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"title\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"instructions\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"category\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"status\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":\"assigned\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"assignedDate\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"dueDate\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"completedDate\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clientResponse\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapistFeedback\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"templateId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"client\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"clientHomework\",\"relationFromFields\":[\"clientId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapist\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"therapistHomework\",\"relationFromFields\":[\"therapistId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointment\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Appointment\",\"relationName\":\"AppointmentToHomework\",\"relationFromFields\":[\"appointmentId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"IntakeForm\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"clientId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapistId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointmentId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"presentingConcerns\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"treatmentGoals\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"emergencyContactName\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"emergencyContactPhone\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"referralSource\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"medications\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"medicalHistory\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"treatmentNotes\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"client\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"clientIntakeForms\",\"relationFromFields\":[\"clientId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapist\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"therapistIntakeForms\",\"relationFromFields\":[\"therapistId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"appointment\",\"kind\":\"object\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Appointment\",\"relationName\":\"AppointmentToIntakeForm\",\"relationFromFields\":[\"appointmentId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"FileRecord\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"String\",\"default\":{\"name\":\"cuid\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"s3Key\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":true,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"url\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"thumbnailUrl\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"mimeType\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"sizeBytes\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"context\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"uploaderId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"linkedEntityId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"linkedEntityType\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"uploader\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"uploadedFiles\",\"relationFromFields\":[\"uploaderId\"],\"relationToFields\":[\"id\"],\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false},\"TherapistLeave\":{\"dbName\":null,\"fields\":[{\"name\":\"id\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":true,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"Int\",\"default\":{\"name\":\"autoincrement\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"therapistId\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":true,\"hasDefaultValue\":false,\"type\":\"Int\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"startDate\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"endDate\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"reason\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"leaveType\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":false,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"String\",\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"createdAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":true,\"type\":\"DateTime\",\"default\":{\"name\":\"now\",\"args\":[]},\"isGenerated\":false,\"isUpdatedAt\":false},{\"name\":\"updatedAt\",\"kind\":\"scalar\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"DateTime\",\"isGenerated\":false,\"isUpdatedAt\":true},{\"name\":\"therapist\",\"kind\":\"object\",\"isList\":false,\"isRequired\":true,\"isUnique\":false,\"isId\":false,\"isReadOnly\":false,\"hasDefaultValue\":false,\"type\":\"User\",\"relationName\":\"TherapistLeaveToUser\",\"relationFromFields\":[\"therapistId\"],\"relationToFields\":[\"id\"],\"relationOnDelete\":\"Cascade\",\"isGenerated\":false,\"isUpdatedAt\":false}],\"primaryKey\":null,\"uniqueFields\":[],\"uniqueIndexes\":[],\"isGenerated\":false}},\"enums\":{},\"types\":{}}")
 defineDmmfProperty(exports.Prisma, config.runtimeDataModel)
 config.engineWasm = undefined
 
@@ -9786,24 +10801,24 @@ Object.assign(exports, Prisma)
 
 // file annotations for bundling tools to include these files
 path.join(__dirname, "libquery_engine-darwin-arm64.dylib.node");
-path.join(process.cwd(), "node_modules/.prisma/client/libquery_engine-darwin-arm64.dylib.node")
+path.join(process.cwd(), "../../../node_modules/.prisma/client/libquery_engine-darwin-arm64.dylib.node")
 
 // file annotations for bundling tools to include these files
 path.join(__dirname, "libquery_engine-rhel-openssl-1.0.x.so.node");
-path.join(process.cwd(), "node_modules/.prisma/client/libquery_engine-rhel-openssl-1.0.x.so.node")
+path.join(process.cwd(), "../../../node_modules/.prisma/client/libquery_engine-rhel-openssl-1.0.x.so.node")
 
 // file annotations for bundling tools to include these files
 path.join(__dirname, "libquery_engine-linux-musl.so.node");
-path.join(process.cwd(), "node_modules/.prisma/client/libquery_engine-linux-musl.so.node")
+path.join(process.cwd(), "../../../node_modules/.prisma/client/libquery_engine-linux-musl.so.node")
 // file annotations for bundling tools to include these files
 path.join(__dirname, "schema.prisma");
-path.join(process.cwd(), "node_modules/.prisma/client/schema.prisma")
+path.join(process.cwd(), "../../../node_modules/.prisma/client/schema.prisma")
 
 
-/***/ },
+/***/ }),
 
-/***/ 4765
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4765:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -9833,10 +10848,10 @@ const resolveHttpHandlerRuntimeConfig = (httpHandlerExtensionConfiguration) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 4929
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4929:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -9850,10 +10865,10 @@ const normalizeProvider = (input) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 4933
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4933:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -9862,10 +10877,10 @@ const normalizeProvider = (input) => {
 const SMITHY_CONTEXT_KEY = "__smithy_context";
 
 
-/***/ },
+/***/ }),
 
-/***/ 4978
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 4978:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -10303,10 +11318,10 @@ const stripLeadingZeroes = (value) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 5000
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 5000:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -10399,10 +11414,10 @@ const loadSharedConfigFiles = async (init = {}) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 5123
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 5123:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -10416,148 +11431,10 @@ const deref = (schemaRef) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 5131
-(__unused_webpack_module, exports) {
-
-"use strict";
-
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.validateCreateRequest = validateCreateRequest;
-exports.validateUpdateRequest = validateUpdateRequest;
-function validateCreateRequest(data) {
-    const errors = [];
-    // Validate required fields
-    if (!data.name || typeof data.name !== 'string' || data.name.trim().length < 2) {
-        errors.push("Name is required and must be at least 2 characters long");
-    }
-    if (!data.title || typeof data.title !== 'string' || data.title.trim().length < 2) {
-        errors.push("Title is required and must be at least 2 characters long");
-    }
-    if (!data.location || typeof data.location !== 'string' || data.location.trim().length < 2) {
-        errors.push("Location is required and must be at least 2 characters long");
-    }
-    if (!data.imagePath || typeof data.imagePath !== 'string' || data.imagePath.trim().length === 0) {
-        errors.push("Image path is required");
-    }
-    // Validate rating range (0-5)
-    if (data.rating === undefined || data.rating === null || typeof data.rating !== 'number') {
-        errors.push("Rating is required and must be a number");
-    }
-    else if (data.rating < 0 || data.rating > 5) {
-        errors.push("Rating must be between 0 and 5");
-    }
-    // Validate years of experience
-    if (data.yearsExperience === undefined || data.yearsExperience === null || typeof data.yearsExperience !== 'number') {
-        errors.push("Years of experience is required and must be a number");
-    }
-    else if (data.yearsExperience < 0 || data.yearsExperience > 50) {
-        errors.push("Years of experience must be between 0 and 50");
-    }
-    // Validate gender
-    if (!data.gender || typeof data.gender !== 'string' || data.gender.trim().length === 0) {
-        errors.push("Gender is required");
-    }
-    else {
-        const validGenders = ['Male', 'Female', 'Other', 'Prefer not to say'];
-        if (!validGenders.includes(data.gender)) {
-            errors.push("Gender must be one of: Male, Female, Other, Prefer not to say");
-        }
-    }
-    // Validate language
-    if (!data.language || !Array.isArray(data.language) || data.language.length === 0) {
-        errors.push("Language is required and must be a non-empty array");
-    }
-    else {
-        const validLanguages = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Chinese', 'Japanese', 'Korean', 'Arabic', 'Hindi', 'Russian'];
-        for (const lang of data.language) {
-            if (typeof lang !== 'string' || lang.trim().length === 0) {
-                errors.push("All language entries must be non-empty strings");
-                break;
-            }
-            if (!validLanguages.includes(lang)) {
-                errors.push(`Invalid language: ${lang}. Valid languages are: ${validLanguages.join(', ')}`);
-                break;
-            }
-        }
-    }
-    return errors;
-}
-function validateUpdateRequest(data) {
-    const errors = [];
-    if (data.name !== undefined) {
-        if (typeof data.name !== 'string' || data.name.trim().length < 2) {
-            errors.push("Name must be at least 2 characters long");
-        }
-    }
-    if (data.title !== undefined) {
-        if (typeof data.title !== 'string' || data.title.trim().length < 2) {
-            errors.push("Title must be at least 2 characters long");
-        }
-    }
-    if (data.location !== undefined) {
-        if (typeof data.location !== 'string' || data.location.trim().length < 2) {
-            errors.push("Location must be at least 2 characters long");
-        }
-    }
-    if (data.rating !== undefined) {
-        if (typeof data.rating !== 'number' || data.rating < 0 || data.rating > 5) {
-            errors.push("Rating must be a number between 0 and 5");
-        }
-    }
-    if (data.yearsExperience !== undefined) {
-        if (typeof data.yearsExperience !== 'number' || data.yearsExperience < 0 || data.yearsExperience > 50) {
-            errors.push("Years of experience must be a number between 0 and 50");
-        }
-    }
-    if (data.imagePath !== undefined) {
-        if (typeof data.imagePath !== 'string' || data.imagePath.trim().length === 0) {
-            errors.push("Image path cannot be empty");
-        }
-    }
-    if (data.isActive !== undefined) {
-        if (typeof data.isActive !== 'boolean') {
-            errors.push("isActive must be a boolean value");
-        }
-    }
-    if (data.gender !== undefined) {
-        if (typeof data.gender !== 'string' || data.gender.trim().length === 0) {
-            errors.push("Gender must be a non-empty string");
-        }
-        else {
-            const validGenders = ['Male', 'Female', 'Other', 'Prefer not to say'];
-            if (!validGenders.includes(data.gender)) {
-                errors.push("Gender must be one of: Male, Female, Other, Prefer not to say");
-            }
-        }
-    }
-    if (data.language !== undefined) {
-        if (!Array.isArray(data.language) || data.language.length === 0) {
-            errors.push("Language must be a non-empty array");
-        }
-        else {
-            const validLanguages = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Chinese', 'Japanese', 'Korean', 'Arabic', 'Hindi', 'Russian'];
-            for (const lang of data.language) {
-                if (typeof lang !== 'string' || lang.trim().length === 0) {
-                    errors.push("All language entries must be non-empty strings");
-                    break;
-                }
-                if (!validLanguages.includes(lang)) {
-                    errors.push(`Invalid language: ${lang}. Valid languages are: ${validLanguages.join(', ')}`);
-                    break;
-                }
-            }
-        }
-    }
-    return errors;
-}
-
-
-/***/ },
-
-/***/ 5264
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 5264:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -10583,2711 +11460,10 @@ const fromString = (input, encoding) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 5317
-(module) {
-
-"use strict";
-module.exports = require("child_process");
-
-/***/ },
-
-/***/ 5379
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  k: () => (/* binding */ getEndpointFromConfig)
-});
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/node-config-provider/dist-es/configLoader.js + 5 modules
-var configLoader = __webpack_require__(2851);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/shared-ini-file-loader/dist-es/constants.js
-var constants = __webpack_require__(4636);
-;// ../../../node_modules/@smithy/middleware-endpoint/dist-es/adaptors/getEndpointUrlConfig.js
-
-const ENV_ENDPOINT_URL = "AWS_ENDPOINT_URL";
-const CONFIG_ENDPOINT_URL = "endpoint_url";
-const getEndpointUrlConfig = (serviceId) => ({
-    environmentVariableSelector: (env) => {
-        const serviceSuffixParts = serviceId.split(" ").map((w) => w.toUpperCase());
-        const serviceEndpointUrl = env[[ENV_ENDPOINT_URL, ...serviceSuffixParts].join("_")];
-        if (serviceEndpointUrl)
-            return serviceEndpointUrl;
-        const endpointUrl = env[ENV_ENDPOINT_URL];
-        if (endpointUrl)
-            return endpointUrl;
-        return undefined;
-    },
-    configFileSelector: (profile, config) => {
-        if (config && profile.services) {
-            const servicesSection = config[["services", profile.services].join(constants/* CONFIG_PREFIX_SEPARATOR */.Q)];
-            if (servicesSection) {
-                const servicePrefixParts = serviceId.split(" ").map((w) => w.toLowerCase());
-                const endpointUrl = servicesSection[[servicePrefixParts.join("_"), CONFIG_ENDPOINT_URL].join(constants/* CONFIG_PREFIX_SEPARATOR */.Q)];
-                if (endpointUrl)
-                    return endpointUrl;
-            }
-        }
-        const endpointUrl = profile[CONFIG_ENDPOINT_URL];
-        if (endpointUrl)
-            return endpointUrl;
-        return undefined;
-    },
-    default: undefined,
-});
-
-;// ../../../node_modules/@smithy/middleware-endpoint/dist-es/adaptors/getEndpointFromConfig.js
-
-
-const getEndpointFromConfig = async (serviceId) => (0,configLoader/* loadConfig */.Z)(getEndpointUrlConfig(serviceId ?? ""))();
-
-
-/***/ },
-
-/***/ 5424
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   N: () => (/* binding */ NoOpLogger)
-/* harmony export */ });
-class NoOpLogger {
-    trace() { }
-    debug() { }
-    info() { }
-    warn() { }
-    error() { }
-}
-
-
-/***/ },
-
-/***/ 5630
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  wq: () => (/* binding */ getSchemaSerdePlugin)
-});
-
-// UNUSED EXPORTS: deserializerMiddlewareOption, serializerMiddlewareOption
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/httpResponse.js
-var httpResponse = __webpack_require__(156);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-middleware/dist-es/getSmithyContext.js
-var getSmithyContext = __webpack_require__(3606);
-;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/schemas/operation.js
-const operation = (namespace, name, traits, input, output) => ({
-    name,
-    namespace,
-    traits,
-    input,
-    output,
-});
-
-;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/middleware/schemaDeserializationMiddleware.js
-
-
-
-const schemaDeserializationMiddleware = (config) => (next, context) => async (args) => {
-    const { response } = await next(args);
-    const { operationSchema } = (0,getSmithyContext/* getSmithyContext */.u)(context);
-    const [, ns, n, t, i, o] = operationSchema ?? [];
-    try {
-        const parsed = await config.protocol.deserializeResponse(operation(ns, n, t, i, o), {
-            ...config,
-            ...context,
-        }, response);
-        return {
-            response,
-            output: parsed,
-        };
-    }
-    catch (error) {
-        Object.defineProperty(error, "$response", {
-            value: response,
-            enumerable: false,
-            writable: false,
-            configurable: false,
-        });
-        if (!("$metadata" in error)) {
-            const hint = `Deserialization error: to see the raw response, inspect the hidden field {error}.$response on this object.`;
-            try {
-                error.message += "\n  " + hint;
-            }
-            catch (e) {
-                if (!context.logger || context.logger?.constructor?.name === "NoOpLogger") {
-                    console.warn(hint);
-                }
-                else {
-                    context.logger?.warn?.(hint);
-                }
-            }
-            if (typeof error.$responseBodyText !== "undefined") {
-                if (error.$response) {
-                    error.$response.body = error.$responseBodyText;
-                }
-            }
-            try {
-                if (httpResponse/* HttpResponse */.c.isInstance(response)) {
-                    const { headers = {} } = response;
-                    const headerEntries = Object.entries(headers);
-                    error.$metadata = {
-                        httpStatusCode: response.statusCode,
-                        requestId: findHeader(/^x-[\w-]+-request-?id$/, headerEntries),
-                        extendedRequestId: findHeader(/^x-[\w-]+-id-2$/, headerEntries),
-                        cfId: findHeader(/^x-[\w-]+-cf-id$/, headerEntries),
-                    };
-                }
-            }
-            catch (e) {
-            }
-        }
-        throw error;
-    }
-};
-const findHeader = (pattern, headers) => {
-    return (headers.find(([k]) => {
-        return k.match(pattern);
-    }) || [void 0, void 1])[1];
-};
-
-;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/middleware/schemaSerializationMiddleware.js
-
-
-const schemaSerializationMiddleware = (config) => (next, context) => async (args) => {
-    const { operationSchema } = (0,getSmithyContext/* getSmithyContext */.u)(context);
-    const [, ns, n, t, i, o] = operationSchema ?? [];
-    const endpoint = context.endpointV2?.url && config.urlParser
-        ? async () => config.urlParser(context.endpointV2.url)
-        : config.endpoint;
-    const request = await config.protocol.serializeRequest(operation(ns, n, t, i, o), args.input, {
-        ...config,
-        ...context,
-        endpoint,
-    });
-    return next({
-        ...args,
-        request,
-    });
-};
-
-;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/middleware/getSchemaSerdePlugin.js
-
-
-const deserializerMiddlewareOption = {
-    name: "deserializerMiddleware",
-    step: "deserialize",
-    tags: ["DESERIALIZER"],
-    override: true,
-};
-const serializerMiddlewareOption = {
-    name: "serializerMiddleware",
-    step: "serialize",
-    tags: ["SERIALIZER"],
-    override: true,
-};
-function getSchemaSerdePlugin(config) {
-    return {
-        applyToStack: (commandStack) => {
-            commandStack.add(schemaSerializationMiddleware(config), serializerMiddlewareOption);
-            commandStack.add(schemaDeserializationMiddleware(config), deserializerMiddlewareOption);
-            config.protocol.setSerdeContext(config);
-        },
-    };
-}
-
-
-/***/ },
-
-/***/ 5711
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   c: () => (/* binding */ translateTraits)
-/* harmony export */ });
-function translateTraits(indicator) {
-    if (typeof indicator === "object") {
-        return indicator;
-    }
-    indicator = indicator | 0;
-    const traits = {};
-    let i = 0;
-    for (const trait of [
-        "httpLabel",
-        "idempotent",
-        "idempotencyToken",
-        "sensitive",
-        "httpPayload",
-        "httpResponseCode",
-        "httpQueryParams",
-    ]) {
-        if (((indicator >> i++) & 1) === 1) {
-            traits[trait] = 1;
-        }
-    }
-    return traits;
-}
-
-
-/***/ },
-
-/***/ 5747
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   R: () => (/* binding */ getHomeDir)
-/* harmony export */ });
-/* harmony import */ var os__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(857);
-/* harmony import */ var os__WEBPACK_IMPORTED_MODULE_0___default = /*#__PURE__*/__webpack_require__.n(os__WEBPACK_IMPORTED_MODULE_0__);
-/* harmony import */ var path__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(6928);
-/* harmony import */ var path__WEBPACK_IMPORTED_MODULE_1___default = /*#__PURE__*/__webpack_require__.n(path__WEBPACK_IMPORTED_MODULE_1__);
-
-
-const homeDirCache = {};
-const getHomeDirCacheKey = () => {
-    if (process && process.geteuid) {
-        return `${process.geteuid()}`;
-    }
-    return "DEFAULT";
-};
-const getHomeDir = () => {
-    const { HOME, USERPROFILE, HOMEPATH, HOMEDRIVE = `C:${path__WEBPACK_IMPORTED_MODULE_1__.sep}` } = process.env;
-    if (HOME)
-        return HOME;
-    if (USERPROFILE)
-        return USERPROFILE;
-    if (HOMEPATH)
-        return `${HOMEDRIVE}${HOMEPATH}`;
-    const homeDirCacheKey = getHomeDirCacheKey();
-    if (!homeDirCache[homeDirCacheKey])
-        homeDirCache[homeDirCacheKey] = (0,os__WEBPACK_IMPORTED_MODULE_0__.homedir)();
-    return homeDirCache[homeDirCacheKey];
-};
-
-
-/***/ },
-
-/***/ 5836
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  GQ: () => (/* binding */ isServerError),
-  Qb: () => (/* binding */ isThrottlingError),
-  bV: () => (/* binding */ isTransientError)
-});
-
-// UNUSED EXPORTS: isBrowserNetworkError, isClockSkewCorrectedError, isClockSkewError, isRetryableByTrait
-
-;// ../../../node_modules/@smithy/service-error-classification/dist-es/constants.js
-const constants_CLOCK_SKEW_ERROR_CODES = (/* unused pure expression or super */ null && ([
-    "AuthFailure",
-    "InvalidSignatureException",
-    "RequestExpired",
-    "RequestInTheFuture",
-    "RequestTimeTooSkewed",
-    "SignatureDoesNotMatch",
-]));
-const THROTTLING_ERROR_CODES = [
-    "BandwidthLimitExceeded",
-    "EC2ThrottledException",
-    "LimitExceededException",
-    "PriorRequestNotComplete",
-    "ProvisionedThroughputExceededException",
-    "RequestLimitExceeded",
-    "RequestThrottled",
-    "RequestThrottledException",
-    "SlowDown",
-    "ThrottledException",
-    "Throttling",
-    "ThrottlingException",
-    "TooManyRequestsException",
-    "TransactionInProgressException",
-];
-const TRANSIENT_ERROR_CODES = ["TimeoutError", "RequestTimeout", "RequestTimeoutException"];
-const TRANSIENT_ERROR_STATUS_CODES = [500, 502, 503, 504];
-const NODEJS_TIMEOUT_ERROR_CODES = ["ECONNRESET", "ECONNREFUSED", "EPIPE", "ETIMEDOUT"];
-const NODEJS_NETWORK_ERROR_CODES = ["EHOSTUNREACH", "ENETUNREACH", "ENOTFOUND"];
-
-;// ../../../node_modules/@smithy/service-error-classification/dist-es/index.js
-
-const isRetryableByTrait = (error) => error?.$retryable !== undefined;
-const isClockSkewError = (error) => CLOCK_SKEW_ERROR_CODES.includes(error.name);
-const isClockSkewCorrectedError = (error) => error.$metadata?.clockSkewCorrected;
-const isBrowserNetworkError = (error) => {
-    const errorMessages = new Set([
-        "Failed to fetch",
-        "NetworkError when attempting to fetch resource",
-        "The Internet connection appears to be offline",
-        "Load failed",
-        "Network request failed",
-    ]);
-    const isValid = error && error instanceof TypeError;
-    if (!isValid) {
-        return false;
-    }
-    return errorMessages.has(error.message);
-};
-const isThrottlingError = (error) => error.$metadata?.httpStatusCode === 429 ||
-    THROTTLING_ERROR_CODES.includes(error.name) ||
-    error.$retryable?.throttling == true;
-const isTransientError = (error, depth = 0) => isRetryableByTrait(error) ||
-    isClockSkewCorrectedError(error) ||
-    TRANSIENT_ERROR_CODES.includes(error.name) ||
-    NODEJS_TIMEOUT_ERROR_CODES.includes(error?.code || "") ||
-    NODEJS_NETWORK_ERROR_CODES.includes(error?.code || "") ||
-    TRANSIENT_ERROR_STATUS_CODES.includes(error.$metadata?.httpStatusCode || 0) ||
-    isBrowserNetworkError(error) ||
-    (error.cause !== undefined && depth <= 10 && isTransientError(error.cause, depth + 1));
-const isServerError = (error) => {
-    if (error.$metadata?.httpStatusCode !== undefined) {
-        const statusCode = error.$metadata.httpStatusCode;
-        if (500 <= statusCode && statusCode <= 599 && !isTransientError(error)) {
-            return true;
-        }
-        return false;
-    }
-    return false;
-};
-
-
-/***/ },
-
-/***/ 5913
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   hV: () => (/* binding */ NODE_APP_ID_CONFIG_OPTIONS)
-/* harmony export */ });
-/* unused harmony exports UA_APP_ID_ENV_NAME, UA_APP_ID_INI_NAME */
-/* harmony import */ var _aws_sdk_middleware_user_agent__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(4361);
-
-const UA_APP_ID_ENV_NAME = "AWS_SDK_UA_APP_ID";
-const UA_APP_ID_INI_NAME = "sdk_ua_app_id";
-const UA_APP_ID_INI_NAME_DEPRECATED = "sdk-ua-app-id";
-const NODE_APP_ID_CONFIG_OPTIONS = {
-    environmentVariableSelector: (env) => env[UA_APP_ID_ENV_NAME],
-    configFileSelector: (profile) => profile[UA_APP_ID_INI_NAME] ?? profile[UA_APP_ID_INI_NAME_DEPRECATED],
-    default: _aws_sdk_middleware_user_agent__WEBPACK_IMPORTED_MODULE_0__/* .DEFAULT_UA_APP_ID */ .b,
-};
-
-
-/***/ },
-
-/***/ 6088
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   c: () => (/* binding */ SelectorType)
-/* harmony export */ });
-var SelectorType;
-(function (SelectorType) {
-    SelectorType["ENV"] = "env";
-    SelectorType["CONFIG"] = "shared config entry";
-})(SelectorType || (SelectorType = {}));
-
-
-/***/ },
-
-/***/ 6261
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   t: () => (/* binding */ normalizeProvider)
-/* harmony export */ });
-const normalizeProvider = (input) => {
-    if (typeof input === "function")
-        return input;
-    const promisified = Promise.resolve(input);
-    return () => promisified;
-};
-
-
-/***/ },
-
-/***/ 6310
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   C: () => (/* binding */ CredentialsProviderError)
-/* harmony export */ });
-/* harmony import */ var _ProviderError__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(7764);
-
-class CredentialsProviderError extends _ProviderError__WEBPACK_IMPORTED_MODULE_0__/* .ProviderError */ .m {
-    name = "CredentialsProviderError";
-    constructor(message, options = true) {
-        super(message, options);
-        Object.setPrototypeOf(this, CredentialsProviderError.prototype);
-    }
-}
-
-
-/***/ },
-
-/***/ 6403
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  $: () => (/* binding */ NodeHttpHandler)
-});
-
-// UNUSED EXPORTS: DEFAULT_REQUEST_TIMEOUT
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/httpResponse.js
-var dist_es_httpResponse = __webpack_require__(156);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-uri-escape/dist-es/escape-uri.js
-var escape_uri = __webpack_require__(8065);
-;// ../../../node_modules/@smithy/querystring-builder/dist-es/index.js
-
-function buildQueryString(query) {
-    const parts = [];
-    for (let key of Object.keys(query).sort()) {
-        const value = query[key];
-        key = (0,escape_uri/* escapeUri */.o)(key);
-        if (Array.isArray(value)) {
-            for (let i = 0, iLen = value.length; i < iLen; i++) {
-                parts.push(`${key}=${(0,escape_uri/* escapeUri */.o)(value[i])}`);
-            }
-        }
-        else {
-            let qsEntry = key;
-            if (value || typeof value === "string") {
-                qsEntry += `=${(0,escape_uri/* escapeUri */.o)(value)}`;
-            }
-            parts.push(qsEntry);
-        }
-    }
-    return parts.join("&");
-}
-
-// EXTERNAL MODULE: external "http"
-var external_http_ = __webpack_require__(8611);
-;// external "https"
-const external_https_namespaceObject = require("https");
-;// ../../../node_modules/@smithy/node-http-handler/dist-es/constants.js
-const NODEJS_TIMEOUT_ERROR_CODES = ["ECONNRESET", "EPIPE", "ETIMEDOUT"];
-
-;// ../../../node_modules/@smithy/node-http-handler/dist-es/get-transformed-headers.js
-const getTransformedHeaders = (headers) => {
-    const transformedHeaders = {};
-    for (const name of Object.keys(headers)) {
-        const headerValues = headers[name];
-        transformedHeaders[name] = Array.isArray(headerValues) ? headerValues.join(",") : headerValues;
-    }
-    return transformedHeaders;
-};
-
-
-;// ../../../node_modules/@smithy/node-http-handler/dist-es/timing.js
-const timing = {
-    setTimeout: (cb, ms) => setTimeout(cb, ms),
-    clearTimeout: (timeoutId) => clearTimeout(timeoutId),
-};
-
-;// ../../../node_modules/@smithy/node-http-handler/dist-es/set-connection-timeout.js
-
-const DEFER_EVENT_LISTENER_TIME = 1000;
-const setConnectionTimeout = (request, reject, timeoutInMs = 0) => {
-    if (!timeoutInMs) {
-        return -1;
-    }
-    const registerTimeout = (offset) => {
-        const timeoutId = timing.setTimeout(() => {
-            request.destroy();
-            reject(Object.assign(new Error(`@smithy/node-http-handler - the request socket did not establish a connection with the server within the configured timeout of ${timeoutInMs} ms.`), {
-                name: "TimeoutError",
-            }));
-        }, timeoutInMs - offset);
-        const doWithSocket = (socket) => {
-            if (socket?.connecting) {
-                socket.on("connect", () => {
-                    timing.clearTimeout(timeoutId);
-                });
-            }
-            else {
-                timing.clearTimeout(timeoutId);
-            }
-        };
-        if (request.socket) {
-            doWithSocket(request.socket);
-        }
-        else {
-            request.on("socket", doWithSocket);
-        }
-    };
-    if (timeoutInMs < 2000) {
-        registerTimeout(0);
-        return 0;
-    }
-    return timing.setTimeout(registerTimeout.bind(null, DEFER_EVENT_LISTENER_TIME), DEFER_EVENT_LISTENER_TIME);
-};
-
-;// ../../../node_modules/@smithy/node-http-handler/dist-es/set-request-timeout.js
-
-const setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger) => {
-    if (timeoutInMs) {
-        return timing.setTimeout(() => {
-            let msg = `@smithy/node-http-handler - [${throwOnRequestTimeout ? "ERROR" : "WARN"}] a request has exceeded the configured ${timeoutInMs} ms requestTimeout.`;
-            if (throwOnRequestTimeout) {
-                const error = Object.assign(new Error(msg), {
-                    name: "TimeoutError",
-                    code: "ETIMEDOUT",
-                });
-                req.destroy(error);
-                reject(error);
-            }
-            else {
-                msg += ` Init client requestHandler with throwOnRequestTimeout=true to turn this into an error.`;
-                logger?.warn?.(msg);
-            }
-        }, timeoutInMs);
-    }
-    return -1;
-};
-
-;// ../../../node_modules/@smithy/node-http-handler/dist-es/set-socket-keep-alive.js
-
-const set_socket_keep_alive_DEFER_EVENT_LISTENER_TIME = 3000;
-const setSocketKeepAlive = (request, { keepAlive, keepAliveMsecs }, deferTimeMs = set_socket_keep_alive_DEFER_EVENT_LISTENER_TIME) => {
-    if (keepAlive !== true) {
-        return -1;
-    }
-    const registerListener = () => {
-        if (request.socket) {
-            request.socket.setKeepAlive(keepAlive, keepAliveMsecs || 0);
-        }
-        else {
-            request.on("socket", (socket) => {
-                socket.setKeepAlive(keepAlive, keepAliveMsecs || 0);
-            });
-        }
-    };
-    if (deferTimeMs === 0) {
-        registerListener();
-        return 0;
-    }
-    return timing.setTimeout(registerListener, deferTimeMs);
-};
-
-;// ../../../node_modules/@smithy/node-http-handler/dist-es/set-socket-timeout.js
-
-const set_socket_timeout_DEFER_EVENT_LISTENER_TIME = 3000;
-const setSocketTimeout = (request, reject, timeoutInMs = 0) => {
-    const registerTimeout = (offset) => {
-        const timeout = timeoutInMs - offset;
-        const onTimeout = () => {
-            request.destroy();
-            reject(Object.assign(new Error(`@smithy/node-http-handler - the request socket timed out after ${timeoutInMs} ms of inactivity (configured by client requestHandler).`), { name: "TimeoutError" }));
-        };
-        if (request.socket) {
-            request.socket.setTimeout(timeout, onTimeout);
-            request.on("close", () => request.socket?.removeListener("timeout", onTimeout));
-        }
-        else {
-            request.setTimeout(timeout, onTimeout);
-        }
-    };
-    if (0 < timeoutInMs && timeoutInMs < 6000) {
-        registerTimeout(0);
-        return 0;
-    }
-    return timing.setTimeout(registerTimeout.bind(null, timeoutInMs === 0 ? 0 : set_socket_timeout_DEFER_EVENT_LISTENER_TIME), set_socket_timeout_DEFER_EVENT_LISTENER_TIME);
-};
-
-// EXTERNAL MODULE: external "stream"
-var external_stream_ = __webpack_require__(2203);
-;// ../../../node_modules/@smithy/node-http-handler/dist-es/write-request-body.js
-
-
-const MIN_WAIT_TIME = 6_000;
-async function writeRequestBody(httpRequest, request, maxContinueTimeoutMs = MIN_WAIT_TIME, externalAgent = false) {
-    const headers = request.headers ?? {};
-    const expect = headers.Expect || headers.expect;
-    let timeoutId = -1;
-    let sendBody = true;
-    if (!externalAgent && expect === "100-continue") {
-        sendBody = await Promise.race([
-            new Promise((resolve) => {
-                timeoutId = Number(timing.setTimeout(() => resolve(true), Math.max(MIN_WAIT_TIME, maxContinueTimeoutMs)));
-            }),
-            new Promise((resolve) => {
-                httpRequest.on("continue", () => {
-                    timing.clearTimeout(timeoutId);
-                    resolve(true);
-                });
-                httpRequest.on("response", () => {
-                    timing.clearTimeout(timeoutId);
-                    resolve(false);
-                });
-                httpRequest.on("error", () => {
-                    timing.clearTimeout(timeoutId);
-                    resolve(false);
-                });
-            }),
-        ]);
-    }
-    if (sendBody) {
-        writeBody(httpRequest, request.body);
-    }
-}
-function writeBody(httpRequest, body) {
-    if (body instanceof external_stream_.Readable) {
-        body.pipe(httpRequest);
-        return;
-    }
-    if (body) {
-        if (Buffer.isBuffer(body) || typeof body === "string") {
-            httpRequest.end(body);
-            return;
-        }
-        const uint8 = body;
-        if (typeof uint8 === "object" &&
-            uint8.buffer &&
-            typeof uint8.byteOffset === "number" &&
-            typeof uint8.byteLength === "number") {
-            httpRequest.end(Buffer.from(uint8.buffer, uint8.byteOffset, uint8.byteLength));
-            return;
-        }
-        httpRequest.end(Buffer.from(body));
-        return;
-    }
-    httpRequest.end();
-}
-
-;// ../../../node_modules/@smithy/node-http-handler/dist-es/node-http-handler.js
-
-
-
-
-
-
-
-
-
-
-
-
-const DEFAULT_REQUEST_TIMEOUT = 0;
-class NodeHttpHandler {
-    config;
-    configProvider;
-    socketWarningTimestamp = 0;
-    externalAgent = false;
-    metadata = { handlerProtocol: "http/1.1" };
-    static create(instanceOrOptions) {
-        if (typeof instanceOrOptions?.handle === "function") {
-            return instanceOrOptions;
-        }
-        return new NodeHttpHandler(instanceOrOptions);
-    }
-    static checkSocketUsage(agent, socketWarningTimestamp, logger = console) {
-        const { sockets, requests, maxSockets } = agent;
-        if (typeof maxSockets !== "number" || maxSockets === Infinity) {
-            return socketWarningTimestamp;
-        }
-        const interval = 15_000;
-        if (Date.now() - interval < socketWarningTimestamp) {
-            return socketWarningTimestamp;
-        }
-        if (sockets && requests) {
-            for (const origin in sockets) {
-                const socketsInUse = sockets[origin]?.length ?? 0;
-                const requestsEnqueued = requests[origin]?.length ?? 0;
-                if (socketsInUse >= maxSockets && requestsEnqueued >= 2 * maxSockets) {
-                    logger?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
-See https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/node-configuring-maxsockets.html
-or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler config.`);
-                    return Date.now();
-                }
-            }
-        }
-        return socketWarningTimestamp;
-    }
-    constructor(options) {
-        this.configProvider = new Promise((resolve, reject) => {
-            if (typeof options === "function") {
-                options()
-                    .then((_options) => {
-                    resolve(this.resolveDefaultConfig(_options));
-                })
-                    .catch(reject);
-            }
-            else {
-                resolve(this.resolveDefaultConfig(options));
-            }
-        });
-    }
-    resolveDefaultConfig(options) {
-        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, } = options || {};
-        const keepAlive = true;
-        const maxSockets = 50;
-        return {
-            connectionTimeout,
-            requestTimeout,
-            socketTimeout,
-            socketAcquisitionWarningTimeout,
-            throwOnRequestTimeout,
-            httpAgent: (() => {
-                if (httpAgent instanceof external_http_.Agent || typeof httpAgent?.destroy === "function") {
-                    this.externalAgent = true;
-                    return httpAgent;
-                }
-                return new external_http_.Agent({ keepAlive, maxSockets, ...httpAgent });
-            })(),
-            httpsAgent: (() => {
-                if (httpsAgent instanceof external_https_namespaceObject.Agent || typeof httpsAgent?.destroy === "function") {
-                    this.externalAgent = true;
-                    return httpsAgent;
-                }
-                return new external_https_namespaceObject.Agent({ keepAlive, maxSockets, ...httpsAgent });
-            })(),
-            logger: console,
-        };
-    }
-    destroy() {
-        this.config?.httpAgent?.destroy();
-        this.config?.httpsAgent?.destroy();
-    }
-    async handle(request, { abortSignal, requestTimeout } = {}) {
-        if (!this.config) {
-            this.config = await this.configProvider;
-        }
-        return new Promise((_resolve, _reject) => {
-            const config = this.config;
-            let writeRequestBodyPromise = undefined;
-            const timeouts = [];
-            const resolve = async (arg) => {
-                await writeRequestBodyPromise;
-                timeouts.forEach(timing.clearTimeout);
-                _resolve(arg);
-            };
-            const reject = async (arg) => {
-                await writeRequestBodyPromise;
-                timeouts.forEach(timing.clearTimeout);
-                _reject(arg);
-            };
-            if (abortSignal?.aborted) {
-                const abortError = new Error("Request aborted");
-                abortError.name = "AbortError";
-                reject(abortError);
-                return;
-            }
-            const isSSL = request.protocol === "https:";
-            const headers = request.headers ?? {};
-            const expectContinue = (headers.Expect ?? headers.expect) === "100-continue";
-            let agent = isSSL ? config.httpsAgent : config.httpAgent;
-            if (expectContinue && !this.externalAgent) {
-                agent = new (isSSL ? external_https_namespaceObject.Agent : external_http_.Agent)({
-                    keepAlive: false,
-                    maxSockets: Infinity,
-                });
-            }
-            timeouts.push(timing.setTimeout(() => {
-                this.socketWarningTimestamp = NodeHttpHandler.checkSocketUsage(agent, this.socketWarningTimestamp, config.logger);
-            }, config.socketAcquisitionWarningTimeout ?? (config.requestTimeout ?? 2000) + (config.connectionTimeout ?? 1000)));
-            const queryString = buildQueryString(request.query || {});
-            let auth = undefined;
-            if (request.username != null || request.password != null) {
-                const username = request.username ?? "";
-                const password = request.password ?? "";
-                auth = `${username}:${password}`;
-            }
-            let path = request.path;
-            if (queryString) {
-                path += `?${queryString}`;
-            }
-            if (request.fragment) {
-                path += `#${request.fragment}`;
-            }
-            let hostname = request.hostname ?? "";
-            if (hostname[0] === "[" && hostname.endsWith("]")) {
-                hostname = request.hostname.slice(1, -1);
-            }
-            else {
-                hostname = request.hostname;
-            }
-            const nodeHttpsOptions = {
-                headers: request.headers,
-                host: hostname,
-                method: request.method,
-                path,
-                port: request.port,
-                agent,
-                auth,
-            };
-            const requestFunc = isSSL ? external_https_namespaceObject.request : external_http_.request;
-            const req = requestFunc(nodeHttpsOptions, (res) => {
-                const httpResponse = new dist_es_httpResponse/* HttpResponse */.c({
-                    statusCode: res.statusCode || -1,
-                    reason: res.statusMessage,
-                    headers: getTransformedHeaders(res.headers),
-                    body: res,
-                });
-                resolve({ response: httpResponse });
-            });
-            req.on("error", (err) => {
-                if (NODEJS_TIMEOUT_ERROR_CODES.includes(err.code)) {
-                    reject(Object.assign(err, { name: "TimeoutError" }));
-                }
-                else {
-                    reject(err);
-                }
-            });
-            if (abortSignal) {
-                const onAbort = () => {
-                    req.destroy();
-                    const abortError = new Error("Request aborted");
-                    abortError.name = "AbortError";
-                    reject(abortError);
-                };
-                if (typeof abortSignal.addEventListener === "function") {
-                    const signal = abortSignal;
-                    signal.addEventListener("abort", onAbort, { once: true });
-                    req.once("close", () => signal.removeEventListener("abort", onAbort));
-                }
-                else {
-                    abortSignal.onabort = onAbort;
-                }
-            }
-            const effectiveRequestTimeout = requestTimeout ?? config.requestTimeout;
-            timeouts.push(setConnectionTimeout(req, reject, config.connectionTimeout));
-            timeouts.push(setRequestTimeout(req, reject, effectiveRequestTimeout, config.throwOnRequestTimeout, config.logger ?? console));
-            timeouts.push(setSocketTimeout(req, reject, config.socketTimeout));
-            const httpAgent = nodeHttpsOptions.agent;
-            if (typeof httpAgent === "object" && "keepAlive" in httpAgent) {
-                timeouts.push(setSocketKeepAlive(req, {
-                    keepAlive: httpAgent.keepAlive,
-                    keepAliveMsecs: httpAgent.keepAliveMsecs,
-                }));
-            }
-            writeRequestBodyPromise = writeRequestBody(req, request, effectiveRequestTimeout, this.externalAgent).catch((e) => {
-                timeouts.forEach(timing.clearTimeout);
-                return _reject(e);
-            });
-        });
-    }
-    updateHttpClientConfig(key, value) {
-        this.config = undefined;
-        this.configProvider = this.configProvider.then((config) => {
-            return {
-                ...config,
-                [key]: value,
-            };
-        });
-    }
-    httpHandlerConfigs() {
-        return this.config ?? {};
-    }
-}
-
-
-/***/ },
-
-/***/ 6497
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   m: () => (/* binding */ isArrayBuffer)
-/* harmony export */ });
-const isArrayBuffer = (arg) => (typeof ArrayBuffer === "function" && arg instanceof ArrayBuffer) ||
-    Object.prototype.toString.call(arg) === "[object ArrayBuffer]";
-
-
-/***/ },
-
-/***/ 6592
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   pi: () => (/* binding */ ENV_SECRET),
-/* harmony export */   sF: () => (/* binding */ fromEnv),
-/* harmony export */   yG: () => (/* binding */ ENV_KEY)
-/* harmony export */ });
-/* unused harmony exports ENV_SESSION, ENV_EXPIRATION, ENV_CREDENTIAL_SCOPE, ENV_ACCOUNT_ID */
-/* harmony import */ var _aws_sdk_core_client__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(682);
-/* harmony import */ var _smithy_property_provider__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(6310);
-
-
-const ENV_KEY = "AWS_ACCESS_KEY_ID";
-const ENV_SECRET = "AWS_SECRET_ACCESS_KEY";
-const ENV_SESSION = "AWS_SESSION_TOKEN";
-const ENV_EXPIRATION = "AWS_CREDENTIAL_EXPIRATION";
-const ENV_CREDENTIAL_SCOPE = "AWS_CREDENTIAL_SCOPE";
-const ENV_ACCOUNT_ID = "AWS_ACCOUNT_ID";
-const fromEnv = (init) => async () => {
-    init?.logger?.debug("@aws-sdk/credential-provider-env - fromEnv");
-    const accessKeyId = process.env[ENV_KEY];
-    const secretAccessKey = process.env[ENV_SECRET];
-    const sessionToken = process.env[ENV_SESSION];
-    const expiry = process.env[ENV_EXPIRATION];
-    const credentialScope = process.env[ENV_CREDENTIAL_SCOPE];
-    const accountId = process.env[ENV_ACCOUNT_ID];
-    if (accessKeyId && secretAccessKey) {
-        const credentials = {
-            accessKeyId,
-            secretAccessKey,
-            ...(sessionToken && { sessionToken }),
-            ...(expiry && { expiration: new Date(expiry) }),
-            ...(credentialScope && { credentialScope }),
-            ...(accountId && { accountId }),
-        };
-        (0,_aws_sdk_core_client__WEBPACK_IMPORTED_MODULE_0__/* .setCredentialFeature */ .g)(credentials, "CREDENTIALS_ENV_VARS", "g");
-        return credentials;
-    }
-    throw new _smithy_property_provider__WEBPACK_IMPORTED_MODULE_1__/* .CredentialsProviderError */ .C("Unable to find environment variable credentials.", { logger: init?.logger });
-};
-
-
-/***/ },
-
-/***/ 6698
-(module) {
-
-"use strict";
-module.exports = require("node:async_hooks");
-
-/***/ },
-
-/***/ 6725
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  v4: () => (/* binding */ v4)
-});
-
-// EXTERNAL MODULE: external "crypto"
-var external_crypto_ = __webpack_require__(6982);
-var external_crypto_default = /*#__PURE__*/__webpack_require__.n(external_crypto_);
-;// ../../../node_modules/@smithy/uuid/dist-es/randomUUID.js
-
-const randomUUID = external_crypto_default().randomUUID.bind((external_crypto_default()));
-
-;// ../../../node_modules/@smithy/uuid/dist-es/v4.js
-
-const decimalToHex = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
-const v4 = () => {
-    if (randomUUID) {
-        return randomUUID();
-    }
-    const rnds = new Uint8Array(16);
-    crypto.getRandomValues(rnds);
-    rnds[6] = (rnds[6] & 0x0f) | 0x40;
-    rnds[8] = (rnds[8] & 0x3f) | 0x80;
-    return (decimalToHex[rnds[0]] +
-        decimalToHex[rnds[1]] +
-        decimalToHex[rnds[2]] +
-        decimalToHex[rnds[3]] +
-        "-" +
-        decimalToHex[rnds[4]] +
-        decimalToHex[rnds[5]] +
-        "-" +
-        decimalToHex[rnds[6]] +
-        decimalToHex[rnds[7]] +
-        "-" +
-        decimalToHex[rnds[8]] +
-        decimalToHex[rnds[9]] +
-        "-" +
-        decimalToHex[rnds[10]] +
-        decimalToHex[rnds[11]] +
-        decimalToHex[rnds[12]] +
-        decimalToHex[rnds[13]] +
-        decimalToHex[rnds[14]] +
-        decimalToHex[rnds[15]]);
-};
-
-
-/***/ },
-
-/***/ 6760
-(module) {
-
-"use strict";
-module.exports = require("node:path");
-
-/***/ },
-
-/***/ 6891
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  Jj: () => (/* binding */ fileIntercept),
-  TA: () => (/* binding */ readFile)
-});
-
-// UNUSED EXPORTS: filePromises
-
-;// external "node:fs/promises"
-const promises_namespaceObject = require("node:fs/promises");
-;// ../../../node_modules/@smithy/shared-ini-file-loader/dist-es/readFile.js
-
-const filePromises = {};
-const fileIntercept = {};
-const readFile = (path, options) => {
-    if (fileIntercept[path] !== undefined) {
-        return fileIntercept[path];
-    }
-    if (!filePromises[path] || options?.ignoreCache) {
-        filePromises[path] = (0,promises_namespaceObject.readFile)(path, "utf8");
-    }
-    return filePromises[path];
-};
-
-
-/***/ },
-
-/***/ 6928
-(module) {
-
-"use strict";
-module.exports = require("path");
-
-/***/ },
-
-/***/ 6982
-(module) {
-
-"use strict";
-module.exports = require("crypto");
-
-/***/ },
-
-/***/ 7016
-(module) {
-
-"use strict";
-module.exports = require("url");
-
-/***/ },
-
-/***/ 7236
-(__unused_webpack_module, exports) {
-
-"use strict";
-
-/**
- * Therapist Profile Service Layer
- * Handles all database operations for therapist profiles
- */
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.TherapistProfileService = void 0;
-class TherapistProfileService {
-    constructor(prisma) {
-        this.prisma = prisma;
-    }
-    /**
-     * Create a new therapist profile
-     */
-    async createProfile(data) {
-        return this.prisma.therapistProfile.create({
-            data: {
-                userId: data.userId,
-                licenseNumber: data.licenseNumber,
-                licenseState: data.licenseState,
-                licenseExpiration: data.licenseExpiration,
-                npi: data.npi,
-                clinicalSpecialties: data.clinicalSpecialties || [],
-                therapeuticModalities: data.therapeuticModalities || [],
-                languagesSpoken: data.languagesSpoken || [],
-                sessionLengthsOffered: data.sessionLengthsOffered || [],
-                acceptedInsurances: data.acceptedInsurances || [],
-                bio: data.bio,
-                yearsOfExperience: data.yearsOfExperience,
-                acceptingNewClients: data.acceptingNewClients ?? true,
-                timezone: data.timezone || 'UTC',
-            },
-        });
-    }
-    /**
-     * Get therapist profile by user ID
-     */
-    async getProfileByUserId(userId) {
-        return this.prisma.therapistProfile.findUnique({
-            where: { userId },
-        });
-    }
-    /**
-     * Get therapist profile by ID
-     */
-    async getProfileById(id) {
-        return this.prisma.therapistProfile.findUnique({
-            where: { userId: id },
-        });
-    }
-    /**
-     * Update therapist profile
-     */
-    async updateProfile(userId, data) {
-        // Extract profilePhoto from data if present
-        const { profilePhoto, ...profileData } = data;
-        // Update user with profilePhoto if provided
-        if (profilePhoto) {
-            await this.prisma.user.update({
-                where: { id: userId },
-                data: { profilePhoto },
-            });
-        }
-        return this.prisma.therapistProfile.upsert({
-            where: { userId },
-            create: { userId, ...profileData },
-            update: profileData,
-        });
-    }
-    /**
-     * Delete therapist profile
-     */
-    async deleteProfile(userId) {
-        return this.prisma.therapistProfile.delete({
-            where: { userId },
-        });
-    }
-    /**
-     * Get profiles by specialty
-     */
-    async getProfilesBySpecialty(specialty) {
-        return this.prisma.therapistProfile.findMany({
-            where: {
-                clinicalSpecialties: {
-                    hasSome: [specialty],
-                },
-            },
-        });
-    }
-    /**
-     * Get profiles by language
-     */
-    async getProfilesByLanguage(language) {
-        return this.prisma.therapistProfile.findMany({
-            where: {
-                languagesSpoken: {
-                    hasSome: [language],
-                },
-            },
-        });
-    }
-    /**
-     * Get profiles accepting new clients
-     */
-    async getAcceptingNewClients() {
-        return this.prisma.therapistProfile.findMany({
-            where: {
-                acceptingNewClients: true,
-            },
-        });
-    }
-    /**
-     * Update accepting new clients status
-     */
-    async updateAcceptingNewClients(userId, accepting) {
-        return this.prisma.therapistProfile.update({
-            where: { userId },
-            data: { acceptingNewClients: accepting },
-        });
-    }
-    /**
-     * Update weekly schedule
-     */
-    async updateWeeklySchedule(userId, schedule) {
-        return this.prisma.therapistProfile.update({
-            where: { userId },
-            data: { weeklySchedule: schedule },
-        });
-    }
-    /**
-     * Get profile count
-     */
-    async getProfileCount() {
-        return this.prisma.therapistProfile.count();
-    }
-    /**
-     * Check if profile exists
-     */
-    async profileExists(userId) {
-        const profile = await this.prisma.therapistProfile.findUnique({
-            where: { userId },
-            select: { userId: true },
-        });
-        return !!profile;
-    }
-    /**
-     * Get profiles with experience range
-     */
-    async getProfilesByExperience(minYears, maxYears) {
-        return this.prisma.therapistProfile.findMany({
-            where: {
-                yearsOfExperience: {
-                    gte: minYears,
-                    lte: maxYears,
-                },
-            },
-        });
-    }
-    /**
-     * Add specialty to profile
-     */
-    async addSpecialty(userId, specialty) {
-        const profile = await this.getProfileByUserId(userId);
-        if (!profile)
-            throw new Error('Profile not found');
-        const specialties = new Set(profile.clinicalSpecialties);
-        specialties.add(specialty);
-        return this.prisma.therapistProfile.update({
-            where: { userId },
-            data: { clinicalSpecialties: Array.from(specialties) },
-        });
-    }
-    /**
-     * Remove specialty from profile
-     */
-    async removeSpecialty(userId, specialty) {
-        const profile = await this.getProfileByUserId(userId);
-        if (!profile)
-            throw new Error('Profile not found');
-        const specialties = new Set(profile.clinicalSpecialties);
-        specialties.delete(specialty);
-        return this.prisma.therapistProfile.update({
-            where: { userId },
-            data: { clinicalSpecialties: Array.from(specialties) },
-        });
-    }
-}
-exports.TherapistProfileService = TherapistProfileService;
-
-
-/***/ },
-
-/***/ 7434
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  l: () => (/* binding */ getHttpSigningPlugin)
-});
-
-// UNUSED EXPORTS: httpSigningMiddlewareOptions
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/httpRequest.js
-var httpRequest = __webpack_require__(4274);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-middleware/dist-es/getSmithyContext.js
-var getSmithyContext = __webpack_require__(3606);
-;// ../../../node_modules/@smithy/core/dist-es/middleware-http-signing/httpSigningMiddleware.js
-
-
-const defaultErrorHandler = (signingProperties) => (error) => {
-    throw error;
-};
-const defaultSuccessHandler = (httpResponse, signingProperties) => { };
-const httpSigningMiddleware = (config) => (next, context) => async (args) => {
-    if (!httpRequest/* HttpRequest */.K.isInstance(args.request)) {
-        return next(args);
-    }
-    const smithyContext = (0,getSmithyContext/* getSmithyContext */.u)(context);
-    const scheme = smithyContext.selectedHttpAuthScheme;
-    if (!scheme) {
-        throw new Error(`No HttpAuthScheme was selected: unable to sign request`);
-    }
-    const { httpAuthOption: { signingProperties = {} }, identity, signer, } = scheme;
-    const output = await next({
-        ...args,
-        request: await signer.sign(args.request, identity, signingProperties),
-    }).catch((signer.errorHandler || defaultErrorHandler)(signingProperties));
-    (signer.successHandler || defaultSuccessHandler)(output.response, signingProperties);
-    return output;
-};
-
-;// ../../../node_modules/@smithy/core/dist-es/middleware-http-signing/getHttpSigningMiddleware.js
-
-const httpSigningMiddlewareOptions = {
-    step: "finalizeRequest",
-    tags: ["HTTP_SIGNING"],
-    name: "httpSigningMiddleware",
-    aliases: ["apiKeyMiddleware", "tokenMiddleware", "awsAuthMiddleware"],
-    override: true,
-    relation: "after",
-    toMiddleware: "retryMiddleware",
-};
-const getHttpSigningPlugin = (config) => ({
-    applyToStack: (clientStack) => {
-        clientStack.addRelativeTo(httpSigningMiddleware(config), httpSigningMiddlewareOptions);
-    },
-});
-
-
-/***/ },
-
-/***/ 7456
-(__unused_webpack_module, exports, __webpack_require__) {
-
-"use strict";
-
-/**
- * Therapist Service
- * Provides CRUD operations for Therapist entities using Prisma ORM
- * Handles User (role='therapist') and TherapistProfile records
- *
- * Replaces DynamoDB doctor-basic-info operations with Prisma
- */
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.TherapistService = void 0;
-const logger_1 = __webpack_require__(8682);
-const logger = (0, logger_1.createLogger)('TherapistService');
-class TherapistService {
-    constructor(prisma) {
-        this.prisma = prisma;
-    }
-    /**
-     * Create a new therapist with profile
-     *
-     * @param data - Therapist creation data
-     * @returns Created therapist with profile
-     */
-    async createTherapist(data) {
-        try {
-            logger.info('Creating therapist', {
-                email: data.email,
-                firstName: data.firstName,
-                lastName: data.lastName,
-            });
-            const therapist = await this.prisma.user.create({
-                data: {
-                    email: data.email,
-                    firstName: data.firstName,
-                    lastName: data.lastName,
-                    role: 'therapist',
-                    isActive: true,
-                    organizationId: data.organizationId,
-                    profilePhoto: data.profilePhoto,
-                                cognitoId: data.cognitoId,
-                    therapistProfile: {
-                        create: {
-                            licenseNumber: data.licenseNumber,
-                            licenseState: data.licenseState,
-                            npi: data.npi,
-                            clinicalSpecialties: data.clinicalSpecialties || [],
-                            therapeuticModalities: data.therapeuticModalities || [],
-                            languagesSpoken: data.languagesSpoken || [],
-                            sessionLengthsOffered: data.sessionLengthsOffered || [],
-                            acceptedInsurances: data.acceptedInsurances || [],
-                            bio: data.bio || data.title,
-                            yearsOfExperience: data.yearsOfExperience || 0,
-                            acceptingNewClients: data.acceptingNewClients !== false,
-                            weeklySchedule: data.weeklySchedule,
-                            timezone: data.timezone || 'UTC',
-                        },
-                    },
-                },
-                include: {
-                    therapistProfile: true,
-                },
-            });
-            logger.info('Therapist created successfully', {
-                therapistId: therapist.id,
-                email: therapist.email,
-            });
-            return therapist;
-        }
-        catch (error) {
-            // P2002 = unique constraint — email already exists. Return existing record.
-            if (error && typeof error === 'object' && error.code === 'P2002') {
-                logger.warn('Therapist already exists, returning existing record', { email: data.email });
-                const existing = await this.prisma.user.findUnique({
-                    where: { email: data.email },
-                    include: { therapistProfile: true },
-                });
-                if (existing) return existing;
-            }
-            logger.error('Error creating therapist', {
-                email: data.email,
-                error: error instanceof Error ? error.message : String(error),
-            });
-            throw error;
-        }
-    }
-    /**
-     * Get therapist by ID
-     *
-     * @param therapistId - Therapist user ID
-     * @returns Therapist with profile or null
-     */
-    async getTherapist(therapistId) {
-        try {
-            logger.info('Fetching therapist', { therapistId });
-            const therapist = await this.prisma.user.findUnique({
-                where: { id: therapistId },
-                include: { therapistProfile: true },
-            });
-            if (!therapist) {
-                logger.warn('Therapist not found', { therapistId });
-                return null;
-            }
-            if (therapist.role !== 'therapist') {
-                logger.warn('User is not a therapist', {
-                    therapistId,
-                    role: therapist.role,
-                });
-                return null;
-            }
-            return therapist;
-        }
-        catch (error) {
-            logger.error('Error fetching therapist', {
-                therapistId,
-                error: error instanceof Error ? error.message : String(error),
-            });
-            throw error;
-        }
-    }
-    /**
-     * Get therapist by email
-     *
-     * @param email - Therapist email
-     * @returns Therapist with profile or null
-     */
-    async getTherapistByEmail(email) {
-        try {
-            logger.info('Fetching therapist by email', { email });
-            const therapist = await this.prisma.user.findUnique({
-                where: { email },
-                include: { therapistProfile: true },
-            });
-            if (!therapist) {
-                logger.warn('Therapist not found by email', { email });
-                return null;
-            }
-            if (therapist.role !== 'therapist') {
-                logger.warn('User is not a therapist', {
-                    email,
-                    role: therapist.role,
-                });
-                return null;
-            }
-            return therapist;
-        }
-        catch (error) {
-            logger.error('Error fetching therapist by email', {
-                email,
-                error: error instanceof Error ? error.message : String(error),
-            });
-            throw error;
-        }
-    }
-    /**
-     * List therapists with optional filters
-     *
-     * @param filters - Filter options
-     * @param skip - Number of records to skip
-     * @param take - Number of records to take
-     * @returns Array of therapists with profiles
-     */
-    async listTherapists(filters, skip = 0, take = 20) {
-        try {
-            logger.info('Listing therapists', {
-                skip,
-                take,
-                hasFilters: !!filters,
-                filters
-            });
-            const where = {
-                role: 'therapist',
-            };
-            if (filters?.isActive !== undefined) {
-                where.isActive = filters.isActive;
-            }
-            if (filters?.organizationId !== undefined) {
-                where.organizationId = filters.organizationId;
-            }
-            if (filters?.gender && filters.gender.trim() !== '') {
-                where.gender = { equals: filters.gender, mode: 'insensitive' };
-            }
-            // Build therapistProfile filters
-            const profileWhere = {};
-            if (filters?.acceptingNewClients !== undefined) {
-                profileWhere.acceptingNewClients = filters.acceptingNewClients;
-            }
-            if (filters?.specialties && filters.specialties.length > 0) {
-                profileWhere.clinicalSpecialties = {
-                    hasSome: filters.specialties,
-                };
-            }
-            if (filters?.specialty && filters.specialty.trim() !== '') {
-                // Use array_contains for partial matching
-                profileWhere.clinicalSpecialties = {
-                    has: filters.specialty,
-                };
-            }
-            if (filters?.languages && filters.languages.length > 0) {
-                profileWhere.languagesSpoken = {
-                    hasSome: filters.languages,
-                };
-            }
-            if (filters?.location && filters.location.trim() !== '') {
-                profileWhere.location = {
-                    contains: filters.location,
-                    mode: 'insensitive'
-                };
-            }
-            if (filters?.minRating !== undefined) {
-                profileWhere.rating = {
-                    gte: filters.minRating
-                };
-            }
-            if (filters?.minPrice !== undefined || filters?.maxPrice !== undefined) {
-                profileWhere.sessionFees = {};
-                if (filters?.minPrice !== undefined) {
-                    profileWhere.sessionFees.gte = filters.minPrice;
-                }
-                if (filters?.maxPrice !== undefined) {
-                    profileWhere.sessionFees.lte = filters.maxPrice;
-                }
-            }
-            if (filters?.minYearsExperience !== undefined) {
-                profileWhere.yearsOfExperience = {
-                    gte: filters.minYearsExperience
-                };
-            }
-            // Apply profile filters if any exist
-            if (Object.keys(profileWhere).length > 0) {
-                where.therapistProfile = profileWhere;
-            }
-            const therapists = await this.prisma.user.findMany({
-                where,
-                include: { therapistProfile: true },
-                skip,
-                take,
-                orderBy: { createdAt: 'desc' },
-            });
-            // Post-filter for availableDays (requires checking JSON weeklySchedule)
-            let filteredTherapists = therapists;
-            if (filters?.availableDays && filters.availableDays.length > 0) {
-                filteredTherapists = therapists.filter(therapist => {
-                    const schedule = therapist.therapistProfile?.weeklySchedule;
-                    if (!schedule)
-                        return false;
-                    return filters.availableDays.some(day => {
-                        const daySchedule = schedule[day.toLowerCase()];
-                        return daySchedule && daySchedule.isAvailable;
-                    });
-                });
-            }
-            logger.info('Therapists listed successfully', {
-                count: filteredTherapists.length,
-                totalBeforeFilter: therapists.length
-            });
-            return filteredTherapists;
-        }
-        catch (error) {
-            logger.error('Error listing therapists', {
-                skip,
-                take,
-                error: error instanceof Error ? error.message : String(error),
-            });
-            throw error;
-        }
-    }
-    /**
-     * Count therapists with optional filters
-     *
-     * @param filters - Filter options
-     * @returns Total count of therapists
-     */
-    async countTherapists(filters) {
-        try {
-            const where = {
-                role: 'therapist',
-            };
-            if (filters?.isActive !== undefined) {
-                where.isActive = filters.isActive;
-            }
-            if (filters?.organizationId !== undefined) {
-                where.organizationId = filters.organizationId;
-            }
-            if (filters?.gender && filters.gender.trim() !== '') {
-                where.gender = { equals: filters.gender, mode: 'insensitive' };
-            }
-            // Build therapistProfile filters
-            const profileWhere = {};
-            if (filters?.acceptingNewClients !== undefined) {
-                profileWhere.acceptingNewClients = filters.acceptingNewClients;
-            }
-            if (filters?.specialties && filters.specialties.length > 0) {
-                profileWhere.clinicalSpecialties = {
-                    hasSome: filters.specialties,
-                };
-            }
-            if (filters?.specialty && filters.specialty.trim() !== '') {
-                profileWhere.clinicalSpecialties = {
-                    has: filters.specialty,
-                };
-            }
-            if (filters?.languages && filters.languages.length > 0) {
-                profileWhere.languagesSpoken = {
-                    hasSome: filters.languages,
-                };
-            }
-            if (filters?.location && filters.location.trim() !== '') {
-                profileWhere.location = {
-                    contains: filters.location,
-                    mode: 'insensitive'
-                };
-            }
-            if (filters?.minRating !== undefined) {
-                profileWhere.rating = {
-                    gte: filters.minRating
-                };
-            }
-            if (filters?.minPrice !== undefined || filters?.maxPrice !== undefined) {
-                profileWhere.sessionFees = {};
-                if (filters?.minPrice !== undefined) {
-                    profileWhere.sessionFees.gte = filters.minPrice;
-                }
-                if (filters?.maxPrice !== undefined) {
-                    profileWhere.sessionFees.lte = filters.maxPrice;
-                }
-            }
-            if (filters?.minYearsExperience !== undefined) {
-                profileWhere.yearsOfExperience = {
-                    gte: filters.minYearsExperience
-                };
-            }
-            // Apply profile filters if any exist
-            if (Object.keys(profileWhere).length > 0) {
-                where.therapistProfile = profileWhere;
-            }
-            const count = await this.prisma.user.count({ where });
-            logger.info('Therapists counted', { count });
-            return count;
-        }
-        catch (error) {
-            logger.error('Error counting therapists', {
-                error: error instanceof Error ? error.message : String(error),
-            });
-            throw error;
-        }
-    }
-    /**
-     * Update therapist
-     *
-     * @param therapistId - Therapist user ID
-     * @param data - Update data
-     * @returns Updated therapist with profile
-     */
-    async updateTherapist(therapistId, data) {
-        try {
-            logger.info('Updating therapist', {
-                therapistId,
-                fieldsToUpdate: Object.keys(data),
-            });
-            // Separate user and profile fields
-            const userFields = {};
-            const profileFields = {};
-            if (data.firstName !== undefined)
-                userFields.firstName = data.firstName;
-            if (data.lastName !== undefined)
-                userFields.lastName = data.lastName;
-            if (data.isActive !== undefined)
-                userFields.isActive = data.isActive;
-            if (data.profilePhoto !== undefined)
-                userFields.profilePhoto = data.profilePhoto;
-            if (data.licenseNumber !== undefined)
-                profileFields.licenseNumber = data.licenseNumber;
-            if (data.licenseState !== undefined)
-                profileFields.licenseState = data.licenseState;
-            if (data.npi !== undefined)
-                profileFields.npi = data.npi;
-            if (data.clinicalSpecialties !== undefined)
-                profileFields.clinicalSpecialties = data.clinicalSpecialties;
-            if (data.therapeuticModalities !== undefined)
-                profileFields.therapeuticModalities = data.therapeuticModalities;
-            if (data.languagesSpoken !== undefined)
-                profileFields.languagesSpoken = data.languagesSpoken;
-            if (data.sessionLengthsOffered !== undefined)
-                profileFields.sessionLengthsOffered = data.sessionLengthsOffered;
-            if (data.acceptedInsurances !== undefined)
-                profileFields.acceptedInsurances = data.acceptedInsurances;
-            if (data.bio !== undefined)
-                profileFields.bio = data.bio;
-            if (data.yearsOfExperience !== undefined)
-                profileFields.yearsOfExperience = data.yearsOfExperience;
-            if (data.acceptingNewClients !== undefined)
-                profileFields.acceptingNewClients = data.acceptingNewClients;
-            if (data.weeklySchedule !== undefined)
-                profileFields.weeklySchedule = data.weeklySchedule;
-            if (data.timezone !== undefined)
-                profileFields.timezone = data.timezone;
-            if (data.phone !== undefined)
-                userFields.phone = data.phone;
-            if (data.gender !== undefined)
-                userFields.gender = data.gender;
-            if (data.location !== undefined)
-                profileFields.location = data.location;
-            if (data.sessionFees !== undefined)
-                profileFields.sessionFees = data.sessionFees;
-            if (data.introFee !== undefined)
-                profileFields.introFee = data.introFee;
-            if (data.regularFee !== undefined)
-                profileFields.regularFee = data.regularFee;
-            const therapist = await this.prisma.user.update({
-                where: { id: therapistId },
-                data: {
-                    ...userFields,
-                    ...(Object.keys(profileFields).length > 0 && {
-                        therapistProfile: {
-                            upsert: {
-                                create: { userId: therapistId, ...profileFields },
-                                update: profileFields,
-                            },
-                        },
-                    }),
-                },
-                include: { therapistProfile: true },
-            });
-            logger.info('Therapist updated successfully', { therapistId });
-            return therapist;
-        }
-        catch (error) {
-            logger.error('Error updating therapist', {
-                therapistId,
-                error: error instanceof Error ? error.message : String(error),
-            });
-            throw error;
-        }
-    }
-    /**
-     * Delete therapist
-     *
-     * @param therapistId - Therapist user ID
-     */
-    async deleteTherapist(therapistId) {
-        try {
-            logger.info('Deleting therapist', { therapistId });
-            // Cascade delete will handle TherapistProfile due to onDelete: Cascade
-            await this.prisma.user.delete({
-                where: { id: therapistId },
-            });
-            logger.info('Therapist deleted successfully', { therapistId });
-        }
-        catch (error) {
-            logger.error('Error deleting therapist', {
-                therapistId,
-                error: error instanceof Error ? error.message : String(error),
-            });
-            throw error;
-        }
-    }
-    /**
-     * Check if therapist exists
-     *
-     * @param therapistId - Therapist user ID
-     * @returns true if therapist exists
-     */
-    async therapistExists(therapistId) {
-        try {
-            const therapist = await this.prisma.user.findUnique({
-                where: { id: therapistId },
-            });
-            return therapist?.role === 'therapist';
-        }
-        catch (error) {
-            logger.error('Error checking therapist existence', {
-                therapistId,
-                error: error instanceof Error ? error.message : String(error),
-            });
-            return false;
-        }
-    }
-    /**
-     * Check for duplicate therapist by name and location
-     *
-     * @param firstName - First name
-     * @param lastName - Last name
-     * @param location - Location
-     * @param excludeId - Therapist ID to exclude from check
-     * @returns true if duplicate exists
-     */
-    async checkDuplicateTherapist(firstName, lastName, location, excludeId) {
-        try {
-            const where = {
-                role: 'therapist',
-                firstName,
-                lastName,
-                therapistProfile: {
-                    location,
-                },
-            };
-            if (excludeId) {
-                where.id = { not: excludeId };
-            }
-            const count = await this.prisma.user.count({ where });
-            return count > 0;
-        }
-        catch (error) {
-            logger.error('Error checking duplicate therapist', {
-                firstName,
-                lastName,
-                location,
-                error: error instanceof Error ? error.message : String(error),
-            });
-            return false;
-        }
-    }
-}
-exports.TherapistService = TherapistService;
-
-
-/***/ },
-
-/***/ 7506
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   m: () => (/* binding */ customEndpointFunctions)
-/* harmony export */ });
-const customEndpointFunctions = {};
-
-
-/***/ },
-
-/***/ 7552
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  cJ: () => (/* binding */ loadRestJsonErrorCode),
-  Y2: () => (/* binding */ parseJsonBody)
-});
-
-// UNUSED EXPORTS: parseJsonErrorBody
-
-// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/protocols/collect-stream-body.js + 1 modules
-var collect_stream_body = __webpack_require__(242);
-// EXTERNAL MODULE: ../../../node_modules/@smithy/util-utf8/dist-es/toUtf8.js
-var toUtf8 = __webpack_require__(4024);
-;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/common.js
-
-
-const collectBodyString = (streamBody, context) => (0,collect_stream_body/* collectBody */.P)(streamBody, context).then((body) => (context?.utf8Encoder ?? toUtf8/* toUtf8 */.P)(body));
-
-;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/parseJsonBody.js
-
-const parseJsonBody = (streamBody, context) => collectBodyString(streamBody, context).then((encoded) => {
-    if (encoded.length) {
-        try {
-            return JSON.parse(encoded);
-        }
-        catch (e) {
-            if (e?.name === "SyntaxError") {
-                Object.defineProperty(e, "$responseBodyText", {
-                    value: encoded,
-                });
-            }
-            throw e;
-        }
-    }
-    return {};
-});
-const parseJsonErrorBody = async (errorBody, context) => {
-    const value = await parseJsonBody(errorBody, context);
-    value.message = value.message ?? value.Message;
-    return value;
-};
-const loadRestJsonErrorCode = (output, data) => {
-    const findKey = (object, key) => Object.keys(object).find((k) => k.toLowerCase() === key.toLowerCase());
-    const sanitizeErrorCode = (rawValue) => {
-        let cleanValue = rawValue;
-        if (typeof cleanValue === "number") {
-            cleanValue = cleanValue.toString();
-        }
-        if (cleanValue.indexOf(",") >= 0) {
-            cleanValue = cleanValue.split(",")[0];
-        }
-        if (cleanValue.indexOf(":") >= 0) {
-            cleanValue = cleanValue.split(":")[0];
-        }
-        if (cleanValue.indexOf("#") >= 0) {
-            cleanValue = cleanValue.split("#")[1];
-        }
-        return cleanValue;
-    };
-    const headerKey = findKey(output.headers, "x-amzn-errortype");
-    if (headerKey !== undefined) {
-        return sanitizeErrorCode(output.headers[headerKey]);
-    }
-    if (data && typeof data === "object") {
-        const codeKey = findKey(data, "code");
-        if (codeKey && data[codeKey] !== undefined) {
-            return sanitizeErrorCode(data[codeKey]);
-        }
-        if (data["__type"] !== undefined) {
-            return sanitizeErrorCode(data["__type"]);
-        }
-    }
-};
-
-
-/***/ },
-
-/***/ 7598
-(module) {
-
-"use strict";
-module.exports = require("node:crypto");
-
-/***/ },
-
-/***/ 7707
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   Y7: () => (/* binding */ getLoggerPlugin)
-/* harmony export */ });
-/* unused harmony exports loggerMiddleware, loggerMiddlewareOptions */
-const loggerMiddleware = () => (next, context) => async (args) => {
-    try {
-        const response = await next(args);
-        const { clientName, commandName, logger, dynamoDbDocumentClientOptions = {} } = context;
-        const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
-        const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
-        const { $metadata, ...outputWithoutMetadata } = response.output;
-        logger?.info?.({
-            clientName,
-            commandName,
-            input: inputFilterSensitiveLog(args.input),
-            output: outputFilterSensitiveLog(outputWithoutMetadata),
-            metadata: $metadata,
-        });
-        return response;
-    }
-    catch (error) {
-        const { clientName, commandName, logger, dynamoDbDocumentClientOptions = {} } = context;
-        const { overrideInputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
-        const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        logger?.error?.({
-            clientName,
-            commandName,
-            input: inputFilterSensitiveLog(args.input),
-            error,
-            metadata: error.$metadata,
-        });
-        throw error;
-    }
-};
-const loggerMiddlewareOptions = {
-    name: "loggerMiddleware",
-    tags: ["LOGGER"],
-    step: "initialize",
-    override: true,
-};
-const getLoggerPlugin = (options) => ({
-    applyToStack: (clientStack) => {
-        clientStack.add(loggerMiddleware(), loggerMiddlewareOptions);
-    },
-});
-
-
-/***/ },
-
-/***/ 7764
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   m: () => (/* binding */ ProviderError)
-/* harmony export */ });
-class ProviderError extends Error {
-    name = "ProviderError";
-    tryNextLink;
-    constructor(message, options = true) {
-        let logger;
-        let tryNextLink = true;
-        if (typeof options === "boolean") {
-            logger = undefined;
-            tryNextLink = options;
-        }
-        else if (options != null && typeof options === "object") {
-            logger = options.logger;
-            tryNextLink = options.tryNextLink ?? true;
-        }
-        super(message);
-        this.tryNextLink = tryNextLink;
-        Object.setPrototypeOf(this, ProviderError.prototype);
-        logger?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
-    }
-    static from(error, options = true) {
-        return Object.assign(new this(error.message, options), error);
-    }
-}
-
-
-/***/ },
-
-/***/ 7781
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   OV: () => (/* binding */ resolveHostHeaderConfig),
-/* harmony export */   TC: () => (/* binding */ getHostHeaderPlugin)
-/* harmony export */ });
-/* unused harmony exports hostHeaderMiddleware, hostHeaderMiddlewareOptions */
-/* harmony import */ var _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(4274);
-
-function resolveHostHeaderConfig(input) {
-    return input;
-}
-const hostHeaderMiddleware = (options) => (next) => async (args) => {
-    if (!_smithy_protocol_http__WEBPACK_IMPORTED_MODULE_0__/* .HttpRequest */ .K.isInstance(args.request))
-        return next(args);
-    const { request } = args;
-    const { handlerProtocol = "" } = options.requestHandler.metadata || {};
-    if (handlerProtocol.indexOf("h2") >= 0 && !request.headers[":authority"]) {
-        delete request.headers["host"];
-        request.headers[":authority"] = request.hostname + (request.port ? ":" + request.port : "");
-    }
-    else if (!request.headers["host"]) {
-        let host = request.hostname;
-        if (request.port != null)
-            host += `:${request.port}`;
-        request.headers["host"] = host;
-    }
-    return next(args);
-};
-const hostHeaderMiddlewareOptions = {
-    name: "hostHeaderMiddleware",
-    step: "build",
-    priority: "low",
-    tags: ["HOST"],
-    override: true,
-};
-const getHostHeaderPlugin = (options) => ({
-    applyToStack: (clientStack) => {
-        clientStack.add(hostHeaderMiddleware(options), hostHeaderMiddlewareOptions);
-    },
-});
-
-
-/***/ },
-
-/***/ 7842
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   M: () => (/* binding */ decorateServiceException),
-/* harmony export */   T: () => (/* binding */ ServiceException)
-/* harmony export */ });
-class ServiceException extends Error {
-    $fault;
-    $response;
-    $retryable;
-    $metadata;
-    constructor(options) {
-        super(options.message);
-        Object.setPrototypeOf(this, Object.getPrototypeOf(this).constructor.prototype);
-        this.name = options.name;
-        this.$fault = options.$fault;
-        this.$metadata = options.$metadata;
-    }
-    static isInstance(value) {
-        if (!value)
-            return false;
-        const candidate = value;
-        return (ServiceException.prototype.isPrototypeOf(candidate) ||
-            (Boolean(candidate.$fault) &&
-                Boolean(candidate.$metadata) &&
-                (candidate.$fault === "client" || candidate.$fault === "server")));
-    }
-    static [Symbol.hasInstance](instance) {
-        if (!instance)
-            return false;
-        const candidate = instance;
-        if (this === ServiceException) {
-            return ServiceException.isInstance(instance);
-        }
-        if (ServiceException.isInstance(instance)) {
-            if (candidate.name && this.name) {
-                return this.prototype.isPrototypeOf(instance) || candidate.name === this.name;
-            }
-            return this.prototype.isPrototypeOf(instance);
-        }
-        return false;
-    }
-}
-const decorateServiceException = (exception, additions = {}) => {
-    Object.entries(additions)
-        .filter(([, v]) => v !== undefined)
-        .forEach(([k, v]) => {
-        if (exception[k] == undefined || exception[k] === "") {
-            exception[k] = v;
-        }
-    });
-    const message = exception.message || exception.Message || "UnknownError";
-    exception.message = message;
-    delete exception.Message;
-    return exception;
-};
-
-
-/***/ },
-
-/***/ 7957
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   f: () => (/* binding */ SerdeContext)
-/* harmony export */ });
-class SerdeContext {
-    serdeContext;
-    setSerdeContext(serdeContext) {
-        this.serdeContext = serdeContext;
-    }
-}
-
-
-/***/ },
-
-/***/ 8065
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   o: () => (/* binding */ escapeUri)
-/* harmony export */ });
-const escapeUri = (uri) => encodeURIComponent(uri).replace(/[!'()*]/g, hexEncode);
-const hexEncode = (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`;
-
-
-/***/ },
-
-/***/ 8116
-(module, __unused_webpack_exports, __webpack_require__) {
-
-module.exports = {
-  ...__webpack_require__(9630),
-}
-
-
-/***/ },
-
-/***/ 8130
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   G: () => (/* binding */ deserializingStructIterator),
-/* harmony export */   R: () => (/* binding */ serializingStructIterator)
-/* harmony export */ });
-/* harmony import */ var _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(3680);
-
-function* serializingStructIterator(ns, sourceObject) {
-    if (ns.isUnitSchema()) {
-        return;
-    }
-    const struct = ns.getSchema();
-    for (let i = 0; i < struct[4].length; ++i) {
-        const key = struct[4][i];
-        const memberSchema = struct[5][i];
-        const memberNs = new _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__/* .NormalizedSchema */ .l([memberSchema, 0], key);
-        if (!(key in sourceObject) && !memberNs.isIdempotencyToken()) {
-            continue;
-        }
-        yield [key, memberNs];
-    }
-}
-function* deserializingStructIterator(ns, sourceObject, nameTrait) {
-    if (ns.isUnitSchema()) {
-        return;
-    }
-    const struct = ns.getSchema();
-    let keysRemaining = Object.keys(sourceObject).filter((k) => k !== "__type").length;
-    for (let i = 0; i < struct[4].length; ++i) {
-        if (keysRemaining === 0) {
-            break;
-        }
-        const key = struct[4][i];
-        const memberSchema = struct[5][i];
-        const memberNs = new _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__/* .NormalizedSchema */ .l([memberSchema, 0], key);
-        let serializationKey = key;
-        if (nameTrait) {
-            serializationKey = memberNs.getMergedTraits()[nameTrait] ?? key;
-        }
-        if (!(serializationKey in sourceObject)) {
-            continue;
-        }
-        yield [key, memberNs];
-        keysRemaining -= 1;
-    }
-}
-
-
-/***/ },
-
-/***/ 8161
-(module) {
-
-"use strict";
-module.exports = require("node:os");
-
-/***/ },
-
-/***/ 8164
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   Ko: () => (/* binding */ NODE_USE_FIPS_ENDPOINT_CONFIG_OPTIONS)
-/* harmony export */ });
-/* unused harmony exports ENV_USE_FIPS_ENDPOINT, CONFIG_USE_FIPS_ENDPOINT, DEFAULT_USE_FIPS_ENDPOINT */
-/* harmony import */ var _smithy_util_config_provider__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2284);
-/* harmony import */ var _smithy_util_config_provider__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(6088);
-
-const ENV_USE_FIPS_ENDPOINT = "AWS_USE_FIPS_ENDPOINT";
-const CONFIG_USE_FIPS_ENDPOINT = "use_fips_endpoint";
-const DEFAULT_USE_FIPS_ENDPOINT = false;
-const NODE_USE_FIPS_ENDPOINT_CONFIG_OPTIONS = {
-    environmentVariableSelector: (env) => (0,_smithy_util_config_provider__WEBPACK_IMPORTED_MODULE_0__/* .booleanSelector */ .Q)(env, ENV_USE_FIPS_ENDPOINT, _smithy_util_config_provider__WEBPACK_IMPORTED_MODULE_1__/* .SelectorType */ .c.ENV),
-    configFileSelector: (profile) => (0,_smithy_util_config_provider__WEBPACK_IMPORTED_MODULE_0__/* .booleanSelector */ .Q)(profile, CONFIG_USE_FIPS_ENDPOINT, _smithy_util_config_provider__WEBPACK_IMPORTED_MODULE_1__/* .SelectorType */ .c.CONFIG),
-    default: false,
-};
-
-
-/***/ },
-
-/***/ 8200
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   a: () => (/* binding */ toEndpointV1)
-/* harmony export */ });
-/* harmony import */ var _smithy_url_parser__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(4291);
-
-const toEndpointV1 = (endpoint) => {
-    if (typeof endpoint === "object") {
-        if ("url" in endpoint) {
-            return (0,_smithy_url_parser__WEBPACK_IMPORTED_MODULE_0__/* .parseUrl */ .D)(endpoint.url);
-        }
-        return endpoint;
-    }
-    return (0,_smithy_url_parser__WEBPACK_IMPORTED_MODULE_0__/* .parseUrl */ .D)(endpoint);
-};
-
-
-/***/ },
-
-/***/ 8382
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-
-// EXPORTS
-__webpack_require__.d(__webpack_exports__, {
-  xA: () => (/* binding */ getDefaultExtensionConfiguration),
-  uv: () => (/* binding */ resolveDefaultRuntimeConfig)
-});
-
-// UNUSED EXPORTS: getDefaultClientConfiguration
-
-;// ../../../node_modules/@smithy/types/dist-es/extensions/checksum.js
-var AlgorithmId;
-(function (AlgorithmId) {
-    AlgorithmId["MD5"] = "md5";
-    AlgorithmId["CRC32"] = "crc32";
-    AlgorithmId["CRC32C"] = "crc32c";
-    AlgorithmId["SHA1"] = "sha1";
-    AlgorithmId["SHA256"] = "sha256";
-})(AlgorithmId || (AlgorithmId = {}));
-const getChecksumConfiguration = (runtimeConfig) => {
-    const checksumAlgorithms = [];
-    if (runtimeConfig.sha256 !== undefined) {
-        checksumAlgorithms.push({
-            algorithmId: () => AlgorithmId.SHA256,
-            checksumConstructor: () => runtimeConfig.sha256,
-        });
-    }
-    if (runtimeConfig.md5 != undefined) {
-        checksumAlgorithms.push({
-            algorithmId: () => AlgorithmId.MD5,
-            checksumConstructor: () => runtimeConfig.md5,
-        });
-    }
-    return {
-        addChecksumAlgorithm(algo) {
-            checksumAlgorithms.push(algo);
-        },
-        checksumAlgorithms() {
-            return checksumAlgorithms;
-        },
-    };
-};
-const resolveChecksumRuntimeConfig = (clientConfig) => {
-    const runtimeConfig = {};
-    clientConfig.checksumAlgorithms().forEach((checksumAlgorithm) => {
-        runtimeConfig[checksumAlgorithm.algorithmId()] = checksumAlgorithm.checksumConstructor();
-    });
-    return runtimeConfig;
-};
-
-;// ../../../node_modules/@smithy/smithy-client/dist-es/extensions/checksum.js
-
-
-const checksum_getChecksumConfiguration = (runtimeConfig) => {
-    const checksumAlgorithms = [];
-    for (const id in AlgorithmId) {
-        const algorithmId = AlgorithmId[id];
-        if (runtimeConfig[algorithmId] === undefined) {
-            continue;
-        }
-        checksumAlgorithms.push({
-            algorithmId: () => algorithmId,
-            checksumConstructor: () => runtimeConfig[algorithmId],
-        });
-    }
-    return {
-        addChecksumAlgorithm(algo) {
-            checksumAlgorithms.push(algo);
-        },
-        checksumAlgorithms() {
-            return checksumAlgorithms;
-        },
-    };
-};
-const checksum_resolveChecksumRuntimeConfig = (clientConfig) => {
-    const runtimeConfig = {};
-    clientConfig.checksumAlgorithms().forEach((checksumAlgorithm) => {
-        runtimeConfig[checksumAlgorithm.algorithmId()] = checksumAlgorithm.checksumConstructor();
-    });
-    return runtimeConfig;
-};
-
-;// ../../../node_modules/@smithy/smithy-client/dist-es/extensions/retry.js
-const getRetryConfiguration = (runtimeConfig) => {
-    return {
-        setRetryStrategy(retryStrategy) {
-            runtimeConfig.retryStrategy = retryStrategy;
-        },
-        retryStrategy() {
-            return runtimeConfig.retryStrategy;
-        },
-    };
-};
-const resolveRetryRuntimeConfig = (retryStrategyConfiguration) => {
-    const runtimeConfig = {};
-    runtimeConfig.retryStrategy = retryStrategyConfiguration.retryStrategy();
-    return runtimeConfig;
-};
-
-;// ../../../node_modules/@smithy/smithy-client/dist-es/extensions/defaultExtensionConfiguration.js
-
-
-const getDefaultExtensionConfiguration = (runtimeConfig) => {
-    return Object.assign(checksum_getChecksumConfiguration(runtimeConfig), getRetryConfiguration(runtimeConfig));
-};
-const getDefaultClientConfiguration = (/* unused pure expression or super */ null && (getDefaultExtensionConfiguration));
-const resolveDefaultRuntimeConfig = (config) => {
-    return Object.assign(checksum_resolveChecksumRuntimeConfig(config), resolveRetryRuntimeConfig(config));
-};
-
-
-/***/ },
-
-/***/ 8611
-(module) {
-
-"use strict";
-module.exports = require("http");
-
-/***/ },
-
-/***/ 8682
-(__unused_webpack_module, exports) {
-
-"use strict";
-
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.withLogging = exports.PerformanceMonitor = exports.createLogger = exports.Logger = exports.LogLevel = void 0;
-var LogLevel;
-(function (LogLevel) {
-    LogLevel[LogLevel["DEBUG"] = 0] = "DEBUG";
-    LogLevel[LogLevel["INFO"] = 1] = "INFO";
-    LogLevel[LogLevel["WARN"] = 2] = "WARN";
-    LogLevel[LogLevel["ERROR"] = 3] = "ERROR";
-})(LogLevel || (exports.LogLevel = LogLevel = {}));
-class Logger {
-    constructor(service, environment = "production" || 0) {
-        this.service = service;
-        this.environment = environment;
-        this.logLevel = this.getLogLevel();
-    }
-    getLogLevel() {
-        const level = process.env.LOG_LEVEL?.toUpperCase() || 'INFO';
-        switch (level) {
-            case 'DEBUG': return LogLevel.DEBUG;
-            case 'INFO': return LogLevel.INFO;
-            case 'WARN': return LogLevel.WARN;
-            case 'ERROR': return LogLevel.ERROR;
-            default: return LogLevel.INFO;
-        }
-    }
-    shouldLog(level) {
-        return level >= this.logLevel;
-    }
-    createLogEntry(level, message, context, error) {
-        const entry = {
-            timestamp: new Date().toISOString(),
-            level,
-            message,
-            service: this.service,
-            environment: this.environment
-        };
-        if (context) {
-            entry.context = context;
-        }
-        if (error) {
-            entry.error = {
-                name: error.name,
-                message: error.message,
-                stack: error.stack
-            };
-        }
-        return entry;
-    }
-    log(level, levelName, message, context, error) {
-        if (!this.shouldLog(level))
-            return;
-        const entry = this.createLogEntry(levelName, message, context, error);
-        // In production, use structured JSON logging
-        if (this.environment === 'production') {
-            console.log(JSON.stringify(entry));
-        }
-        else {
-            // In development, use more readable format
-            const contextStr = context ? ` | Context: ${JSON.stringify(context)}` : '';
-            const errorStr = error ? ` | Error: ${error.message}` : '';
-            console.log(`[${entry.timestamp}] ${levelName}: ${message}${contextStr}${errorStr}`);
-        }
-    }
-    debug(message, context) {
-        this.log(LogLevel.DEBUG, 'DEBUG', message, context);
-    }
-    info(message, context) {
-        this.log(LogLevel.INFO, 'INFO', message, context);
-    }
-    warn(message, context, error) {
-        this.log(LogLevel.WARN, 'WARN', message, context, error);
-    }
-    error(message, context, error) {
-        this.log(LogLevel.ERROR, 'ERROR', message, context, error);
-    }
-    // Convenience methods for common operations
-    logRequest(method, path, context) {
-        this.info(`Incoming ${method} request`, {
-            ...context,
-            method,
-            path,
-            operation: 'request_start'
-        });
-    }
-    logResponse(method, path, statusCode, duration, context) {
-        const message = `${method} ${path} - ${statusCode}`;
-        const logContext = {
-            ...context,
-            method,
-            path,
-            statusCode,
-            duration,
-            operation: 'request_complete'
-        };
-        if (statusCode >= 400) {
-            this.error(message, logContext);
-        }
-        else if (statusCode >= 300) {
-            this.warn(message, logContext);
-        }
-        else {
-            this.info(message, logContext);
-        }
-    }
-    logDatabaseOperation(operation, table, success, duration, context) {
-        const message = `Database ${operation} on ${table} - ${success ? 'SUCCESS' : 'FAILED'}`;
-        const logContext = {
-            ...context,
-            operation: `db_${operation}`,
-            table,
-            duration,
-            success
-        };
-        if (success) {
-            this.info(message, logContext);
-        }
-        else {
-            this.error(message, logContext);
-        }
-    }
-    logAuthentication(success, userId, reason, context) {
-        const message = success ? 'Authentication successful' : `Authentication failed: ${reason}`;
-        const logContext = {
-            ...context,
-            userId,
-            operation: 'authentication',
-            success,
-            reason
-        };
-        if (success) {
-            this.info(message, logContext);
-        }
-        else {
-            this.warn(message, logContext);
-        }
-    }
-    logValidationError(errors, context) {
-        this.warn('Validation failed', {
-            ...context,
-            operation: 'validation',
-            errors
-        });
-    }
-    logBusinessLogic(operation, success, details, context) {
-        const message = `Business operation: ${operation} - ${success ? 'SUCCESS' : 'FAILED'}`;
-        const logContext = {
-            ...context,
-            operation: `business_${operation}`,
-            success,
-            details
-        };
-        if (success) {
-            this.info(message, logContext);
-        }
-        else {
-            this.error(message, logContext);
-        }
-    }
-}
-exports.Logger = Logger;
-// Create service-specific loggers
-const createLogger = (service) => {
-    return new Logger(service);
-};
-exports.createLogger = createLogger;
-// Performance monitoring utility
-class PerformanceMonitor {
-    constructor(logger, operation, context = {}) {
-        this.logger = logger;
-        this.operation = operation;
-        this.context = context;
-        this.startTime = Date.now();
-        this.logger.debug(`Starting operation: ${operation}`, {
-            ...context,
-            operation: `${operation}_start`
-        });
-    }
-    end(success = true, additionalContext) {
-        const duration = Date.now() - this.startTime;
-        const message = `Operation ${this.operation} completed in ${duration}ms - ${success ? 'SUCCESS' : 'FAILED'}`;
-        const logContext = {
-            ...this.context,
-            ...additionalContext,
-            operation: `${this.operation}_complete`,
-            duration,
-            success
-        };
-        if (success) {
-            this.logger.info(message, logContext);
-        }
-        else {
-            this.logger.error(message, logContext);
-        }
-        return duration;
-    }
-    endWithError(error, additionalContext) {
-        const duration = Date.now() - this.startTime;
-        this.logger.error(`Operation ${this.operation} failed after ${duration}ms`, {
-            ...this.context,
-            ...additionalContext,
-            operation: `${this.operation}_error`,
-            duration
-        }, error);
-        return duration;
-    }
-}
-exports.PerformanceMonitor = PerformanceMonitor;
-// Middleware for Lambda request/response logging
-const withLogging = (handler, logger) => {
-    return async (event, context) => {
-        const requestId = context.awsRequestId;
-        const startTime = Date.now();
-        // Extract request information
-        const method = event.requestContext?.http?.method || 'UNKNOWN';
-        const path = event.rawPath || event.requestContext?.http?.path || 'UNKNOWN';
-        const userAgent = event.headers?.['user-agent'] || 'UNKNOWN';
-        const ip = event.requestContext?.http?.sourceIp || 'UNKNOWN';
-        const logContext = {
-            requestId,
-            method,
-            path,
-            userAgent,
-            ip
-        };
-        logger.logRequest(method, path, logContext);
-        try {
-            const result = await handler(event, context);
-            const duration = Date.now() - startTime;
-            logger.logResponse(method, path, result.statusCode || 200, duration, {
-                ...logContext,
-                responseSize: result.body ? result.body.length : 0
-            });
-            return result;
-        }
-        catch (error) {
-            const duration = Date.now() - startTime;
-            logger.error('Unhandled error in Lambda handler', {
-                ...logContext,
-                duration
-            }, error);
-            // Re-throw the error to maintain original behavior
-            throw error;
-        }
-    };
-};
-exports.withLogging = withLogging;
-
-
-/***/ },
-
-/***/ 8885
-(__unused_webpack_module, exports, __webpack_require__) {
+/***/ 5299:
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
 
 "use strict";
 
@@ -13299,7 +11475,7 @@ exports.withLogging = withLogging;
  */
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.withCorsHeaders = exports.getCorsHeaders = exports.createErrorHandler = exports.ErrorHandler = exports.ErrorType = void 0;
-const logger_1 = __webpack_require__(8682);
+const logger_1 = __webpack_require__(2556);
 var ErrorType;
 (function (ErrorType) {
     ErrorType["VALIDATION_ERROR"] = "VALIDATION_ERROR";
@@ -13534,10 +11710,2612 @@ const withCorsHeaders = (response) => ({
 exports.withCorsHeaders = withCorsHeaders;
 
 
-/***/ },
+/***/ }),
 
-/***/ 8902
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 5317:
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("child_process");
+
+/***/ }),
+
+/***/ 5379:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  k: () => (/* binding */ getEndpointFromConfig)
+});
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/node-config-provider/dist-es/configLoader.js + 5 modules
+var configLoader = __webpack_require__(2851);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/shared-ini-file-loader/dist-es/constants.js
+var constants = __webpack_require__(4636);
+;// ../../../node_modules/@smithy/middleware-endpoint/dist-es/adaptors/getEndpointUrlConfig.js
+
+const ENV_ENDPOINT_URL = "AWS_ENDPOINT_URL";
+const CONFIG_ENDPOINT_URL = "endpoint_url";
+const getEndpointUrlConfig = (serviceId) => ({
+    environmentVariableSelector: (env) => {
+        const serviceSuffixParts = serviceId.split(" ").map((w) => w.toUpperCase());
+        const serviceEndpointUrl = env[[ENV_ENDPOINT_URL, ...serviceSuffixParts].join("_")];
+        if (serviceEndpointUrl)
+            return serviceEndpointUrl;
+        const endpointUrl = env[ENV_ENDPOINT_URL];
+        if (endpointUrl)
+            return endpointUrl;
+        return undefined;
+    },
+    configFileSelector: (profile, config) => {
+        if (config && profile.services) {
+            const servicesSection = config[["services", profile.services].join(constants/* CONFIG_PREFIX_SEPARATOR */.Q)];
+            if (servicesSection) {
+                const servicePrefixParts = serviceId.split(" ").map((w) => w.toLowerCase());
+                const endpointUrl = servicesSection[[servicePrefixParts.join("_"), CONFIG_ENDPOINT_URL].join(constants/* CONFIG_PREFIX_SEPARATOR */.Q)];
+                if (endpointUrl)
+                    return endpointUrl;
+            }
+        }
+        const endpointUrl = profile[CONFIG_ENDPOINT_URL];
+        if (endpointUrl)
+            return endpointUrl;
+        return undefined;
+    },
+    default: undefined,
+});
+
+;// ../../../node_modules/@smithy/middleware-endpoint/dist-es/adaptors/getEndpointFromConfig.js
+
+
+const getEndpointFromConfig = async (serviceId) => (0,configLoader/* loadConfig */.Z)(getEndpointUrlConfig(serviceId ?? ""))();
+
+
+/***/ }),
+
+/***/ 5424:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   N: () => (/* binding */ NoOpLogger)
+/* harmony export */ });
+class NoOpLogger {
+    trace() { }
+    debug() { }
+    info() { }
+    warn() { }
+    error() { }
+}
+
+
+/***/ }),
+
+/***/ 5630:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  wq: () => (/* binding */ getSchemaSerdePlugin)
+});
+
+// UNUSED EXPORTS: deserializerMiddlewareOption, serializerMiddlewareOption
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/httpResponse.js
+var httpResponse = __webpack_require__(156);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-middleware/dist-es/getSmithyContext.js
+var getSmithyContext = __webpack_require__(3606);
+;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/schemas/operation.js
+const operation = (namespace, name, traits, input, output) => ({
+    name,
+    namespace,
+    traits,
+    input,
+    output,
+});
+
+;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/middleware/schemaDeserializationMiddleware.js
+
+
+
+const schemaDeserializationMiddleware = (config) => (next, context) => async (args) => {
+    const { response } = await next(args);
+    const { operationSchema } = (0,getSmithyContext/* getSmithyContext */.u)(context);
+    const [, ns, n, t, i, o] = operationSchema ?? [];
+    try {
+        const parsed = await config.protocol.deserializeResponse(operation(ns, n, t, i, o), {
+            ...config,
+            ...context,
+        }, response);
+        return {
+            response,
+            output: parsed,
+        };
+    }
+    catch (error) {
+        Object.defineProperty(error, "$response", {
+            value: response,
+            enumerable: false,
+            writable: false,
+            configurable: false,
+        });
+        if (!("$metadata" in error)) {
+            const hint = `Deserialization error: to see the raw response, inspect the hidden field {error}.$response on this object.`;
+            try {
+                error.message += "\n  " + hint;
+            }
+            catch (e) {
+                if (!context.logger || context.logger?.constructor?.name === "NoOpLogger") {
+                    console.warn(hint);
+                }
+                else {
+                    context.logger?.warn?.(hint);
+                }
+            }
+            if (typeof error.$responseBodyText !== "undefined") {
+                if (error.$response) {
+                    error.$response.body = error.$responseBodyText;
+                }
+            }
+            try {
+                if (httpResponse/* HttpResponse */.c.isInstance(response)) {
+                    const { headers = {} } = response;
+                    const headerEntries = Object.entries(headers);
+                    error.$metadata = {
+                        httpStatusCode: response.statusCode,
+                        requestId: findHeader(/^x-[\w-]+-request-?id$/, headerEntries),
+                        extendedRequestId: findHeader(/^x-[\w-]+-id-2$/, headerEntries),
+                        cfId: findHeader(/^x-[\w-]+-cf-id$/, headerEntries),
+                    };
+                }
+            }
+            catch (e) {
+            }
+        }
+        throw error;
+    }
+};
+const findHeader = (pattern, headers) => {
+    return (headers.find(([k]) => {
+        return k.match(pattern);
+    }) || [void 0, void 1])[1];
+};
+
+;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/middleware/schemaSerializationMiddleware.js
+
+
+const schemaSerializationMiddleware = (config) => (next, context) => async (args) => {
+    const { operationSchema } = (0,getSmithyContext/* getSmithyContext */.u)(context);
+    const [, ns, n, t, i, o] = operationSchema ?? [];
+    const endpoint = context.endpointV2?.url && config.urlParser
+        ? async () => config.urlParser(context.endpointV2.url)
+        : config.endpoint;
+    const request = await config.protocol.serializeRequest(operation(ns, n, t, i, o), args.input, {
+        ...config,
+        ...context,
+        endpoint,
+    });
+    return next({
+        ...args,
+        request,
+    });
+};
+
+;// ../../../node_modules/@smithy/core/dist-es/submodules/schema/middleware/getSchemaSerdePlugin.js
+
+
+const deserializerMiddlewareOption = {
+    name: "deserializerMiddleware",
+    step: "deserialize",
+    tags: ["DESERIALIZER"],
+    override: true,
+};
+const serializerMiddlewareOption = {
+    name: "serializerMiddleware",
+    step: "serialize",
+    tags: ["SERIALIZER"],
+    override: true,
+};
+function getSchemaSerdePlugin(config) {
+    return {
+        applyToStack: (commandStack) => {
+            commandStack.add(schemaSerializationMiddleware(config), serializerMiddlewareOption);
+            commandStack.add(schemaDeserializationMiddleware(config), deserializerMiddlewareOption);
+            config.protocol.setSerdeContext(config);
+        },
+    };
+}
+
+
+/***/ }),
+
+/***/ 5711:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   c: () => (/* binding */ translateTraits)
+/* harmony export */ });
+function translateTraits(indicator) {
+    if (typeof indicator === "object") {
+        return indicator;
+    }
+    indicator = indicator | 0;
+    const traits = {};
+    let i = 0;
+    for (const trait of [
+        "httpLabel",
+        "idempotent",
+        "idempotencyToken",
+        "sensitive",
+        "httpPayload",
+        "httpResponseCode",
+        "httpQueryParams",
+    ]) {
+        if (((indicator >> i++) & 1) === 1) {
+            traits[trait] = 1;
+        }
+    }
+    return traits;
+}
+
+
+/***/ }),
+
+/***/ 5747:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   R: () => (/* binding */ getHomeDir)
+/* harmony export */ });
+/* harmony import */ var os__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(857);
+/* harmony import */ var os__WEBPACK_IMPORTED_MODULE_0___default = /*#__PURE__*/__webpack_require__.n(os__WEBPACK_IMPORTED_MODULE_0__);
+/* harmony import */ var path__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(6928);
+/* harmony import */ var path__WEBPACK_IMPORTED_MODULE_1___default = /*#__PURE__*/__webpack_require__.n(path__WEBPACK_IMPORTED_MODULE_1__);
+
+
+const homeDirCache = {};
+const getHomeDirCacheKey = () => {
+    if (process && process.geteuid) {
+        return `${process.geteuid()}`;
+    }
+    return "DEFAULT";
+};
+const getHomeDir = () => {
+    const { HOME, USERPROFILE, HOMEPATH, HOMEDRIVE = `C:${path__WEBPACK_IMPORTED_MODULE_1__.sep}` } = process.env;
+    if (HOME)
+        return HOME;
+    if (USERPROFILE)
+        return USERPROFILE;
+    if (HOMEPATH)
+        return `${HOMEDRIVE}${HOMEPATH}`;
+    const homeDirCacheKey = getHomeDirCacheKey();
+    if (!homeDirCache[homeDirCacheKey])
+        homeDirCache[homeDirCacheKey] = (0,os__WEBPACK_IMPORTED_MODULE_0__.homedir)();
+    return homeDirCache[homeDirCacheKey];
+};
+
+
+/***/ }),
+
+/***/ 5836:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  GQ: () => (/* binding */ isServerError),
+  Qb: () => (/* binding */ isThrottlingError),
+  bV: () => (/* binding */ isTransientError)
+});
+
+// UNUSED EXPORTS: isBrowserNetworkError, isClockSkewCorrectedError, isClockSkewError, isRetryableByTrait
+
+;// ../../../node_modules/@smithy/service-error-classification/dist-es/constants.js
+const constants_CLOCK_SKEW_ERROR_CODES = (/* unused pure expression or super */ null && ([
+    "AuthFailure",
+    "InvalidSignatureException",
+    "RequestExpired",
+    "RequestInTheFuture",
+    "RequestTimeTooSkewed",
+    "SignatureDoesNotMatch",
+]));
+const THROTTLING_ERROR_CODES = [
+    "BandwidthLimitExceeded",
+    "EC2ThrottledException",
+    "LimitExceededException",
+    "PriorRequestNotComplete",
+    "ProvisionedThroughputExceededException",
+    "RequestLimitExceeded",
+    "RequestThrottled",
+    "RequestThrottledException",
+    "SlowDown",
+    "ThrottledException",
+    "Throttling",
+    "ThrottlingException",
+    "TooManyRequestsException",
+    "TransactionInProgressException",
+];
+const TRANSIENT_ERROR_CODES = ["TimeoutError", "RequestTimeout", "RequestTimeoutException"];
+const TRANSIENT_ERROR_STATUS_CODES = [500, 502, 503, 504];
+const NODEJS_TIMEOUT_ERROR_CODES = ["ECONNRESET", "ECONNREFUSED", "EPIPE", "ETIMEDOUT"];
+const NODEJS_NETWORK_ERROR_CODES = ["EHOSTUNREACH", "ENETUNREACH", "ENOTFOUND"];
+
+;// ../../../node_modules/@smithy/service-error-classification/dist-es/index.js
+
+const isRetryableByTrait = (error) => error?.$retryable !== undefined;
+const isClockSkewError = (error) => CLOCK_SKEW_ERROR_CODES.includes(error.name);
+const isClockSkewCorrectedError = (error) => error.$metadata?.clockSkewCorrected;
+const isBrowserNetworkError = (error) => {
+    const errorMessages = new Set([
+        "Failed to fetch",
+        "NetworkError when attempting to fetch resource",
+        "The Internet connection appears to be offline",
+        "Load failed",
+        "Network request failed",
+    ]);
+    const isValid = error && error instanceof TypeError;
+    if (!isValid) {
+        return false;
+    }
+    return errorMessages.has(error.message);
+};
+const isThrottlingError = (error) => error.$metadata?.httpStatusCode === 429 ||
+    THROTTLING_ERROR_CODES.includes(error.name) ||
+    error.$retryable?.throttling == true;
+const isTransientError = (error, depth = 0) => isRetryableByTrait(error) ||
+    isClockSkewCorrectedError(error) ||
+    TRANSIENT_ERROR_CODES.includes(error.name) ||
+    NODEJS_TIMEOUT_ERROR_CODES.includes(error?.code || "") ||
+    NODEJS_NETWORK_ERROR_CODES.includes(error?.code || "") ||
+    TRANSIENT_ERROR_STATUS_CODES.includes(error.$metadata?.httpStatusCode || 0) ||
+    isBrowserNetworkError(error) ||
+    (error.cause !== undefined && depth <= 10 && isTransientError(error.cause, depth + 1));
+const isServerError = (error) => {
+    if (error.$metadata?.httpStatusCode !== undefined) {
+        const statusCode = error.$metadata.httpStatusCode;
+        if (500 <= statusCode && statusCode <= 599 && !isTransientError(error)) {
+            return true;
+        }
+        return false;
+    }
+    return false;
+};
+
+
+/***/ }),
+
+/***/ 5913:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   hV: () => (/* binding */ NODE_APP_ID_CONFIG_OPTIONS)
+/* harmony export */ });
+/* unused harmony exports UA_APP_ID_ENV_NAME, UA_APP_ID_INI_NAME */
+/* harmony import */ var _aws_sdk_middleware_user_agent__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(4361);
+
+const UA_APP_ID_ENV_NAME = "AWS_SDK_UA_APP_ID";
+const UA_APP_ID_INI_NAME = "sdk_ua_app_id";
+const UA_APP_ID_INI_NAME_DEPRECATED = "sdk-ua-app-id";
+const NODE_APP_ID_CONFIG_OPTIONS = {
+    environmentVariableSelector: (env) => env[UA_APP_ID_ENV_NAME],
+    configFileSelector: (profile) => profile[UA_APP_ID_INI_NAME] ?? profile[UA_APP_ID_INI_NAME_DEPRECATED],
+    default: _aws_sdk_middleware_user_agent__WEBPACK_IMPORTED_MODULE_0__/* .DEFAULT_UA_APP_ID */ .b,
+};
+
+
+/***/ }),
+
+/***/ 6088:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   c: () => (/* binding */ SelectorType)
+/* harmony export */ });
+var SelectorType;
+(function (SelectorType) {
+    SelectorType["ENV"] = "env";
+    SelectorType["CONFIG"] = "shared config entry";
+})(SelectorType || (SelectorType = {}));
+
+
+/***/ }),
+
+/***/ 6261:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   t: () => (/* binding */ normalizeProvider)
+/* harmony export */ });
+const normalizeProvider = (input) => {
+    if (typeof input === "function")
+        return input;
+    const promisified = Promise.resolve(input);
+    return () => promisified;
+};
+
+
+/***/ }),
+
+/***/ 6310:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   C: () => (/* binding */ CredentialsProviderError)
+/* harmony export */ });
+/* harmony import */ var _ProviderError__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(7764);
+
+class CredentialsProviderError extends _ProviderError__WEBPACK_IMPORTED_MODULE_0__/* .ProviderError */ .m {
+    name = "CredentialsProviderError";
+    constructor(message, options = true) {
+        super(message, options);
+        Object.setPrototypeOf(this, CredentialsProviderError.prototype);
+    }
+}
+
+
+/***/ }),
+
+/***/ 6318:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+/**
+ * Therapist Profile Service Layer
+ * Handles all database operations for therapist profiles
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.TherapistProfileService = void 0;
+class TherapistProfileService {
+    constructor(prisma) {
+        this.prisma = prisma;
+    }
+    /**
+     * Create a new therapist profile
+     */
+    async createProfile(data) {
+        return this.prisma.therapistProfile.create({
+            data: {
+                userId: data.userId,
+                licenseNumber: data.licenseNumber,
+                licenseState: data.licenseState,
+                licenseExpiration: data.licenseExpiration,
+                npi: data.npi,
+                clinicalSpecialties: data.clinicalSpecialties || [],
+                therapeuticModalities: data.therapeuticModalities || [],
+                languagesSpoken: data.languagesSpoken || [],
+                sessionLengthsOffered: data.sessionLengthsOffered || [],
+                acceptedInsurances: data.acceptedInsurances || [],
+                bio: data.bio,
+                yearsOfExperience: data.yearsOfExperience,
+                acceptingNewClients: data.acceptingNewClients ?? true,
+                timezone: data.timezone || 'UTC',
+            },
+        });
+    }
+    /**
+     * Get therapist profile by user ID
+     */
+    async getProfileByUserId(userId) {
+        return this.prisma.therapistProfile.findUnique({
+            where: { userId },
+        });
+    }
+    /**
+     * Get therapist profile by ID
+     */
+    async getProfileById(id) {
+        return this.prisma.therapistProfile.findUnique({
+            where: { userId: id },
+        });
+    }
+    /**
+     * Update therapist profile
+     */
+    async updateProfile(userId, data) {
+        // Extract profilePhoto from data if present
+        const { profilePhoto, ...profileData } = data;
+        // Update user with profilePhoto if provided
+        if (profilePhoto) {
+            await this.prisma.user.update({
+                where: { id: userId },
+                data: { profilePhoto },
+            });
+        }
+        return this.prisma.therapistProfile.update({
+            where: { userId },
+            data: profileData,
+        });
+    }
+    /**
+     * Delete therapist profile
+     */
+    async deleteProfile(userId) {
+        return this.prisma.therapistProfile.delete({
+            where: { userId },
+        });
+    }
+    /**
+     * Get profiles by specialty
+     */
+    async getProfilesBySpecialty(specialty) {
+        return this.prisma.therapistProfile.findMany({
+            where: {
+                clinicalSpecialties: {
+                    hasSome: [specialty],
+                },
+            },
+        });
+    }
+    /**
+     * Get profiles by language
+     */
+    async getProfilesByLanguage(language) {
+        return this.prisma.therapistProfile.findMany({
+            where: {
+                languagesSpoken: {
+                    hasSome: [language],
+                },
+            },
+        });
+    }
+    /**
+     * Get profiles accepting new clients
+     */
+    async getAcceptingNewClients() {
+        return this.prisma.therapistProfile.findMany({
+            where: {
+                acceptingNewClients: true,
+            },
+        });
+    }
+    /**
+     * Update accepting new clients status
+     */
+    async updateAcceptingNewClients(userId, accepting) {
+        return this.prisma.therapistProfile.update({
+            where: { userId },
+            data: { acceptingNewClients: accepting },
+        });
+    }
+    /**
+     * Update weekly schedule
+     */
+    async updateWeeklySchedule(userId, schedule) {
+        return this.prisma.therapistProfile.update({
+            where: { userId },
+            data: { weeklySchedule: schedule },
+        });
+    }
+    /**
+     * Get profile count
+     */
+    async getProfileCount() {
+        return this.prisma.therapistProfile.count();
+    }
+    /**
+     * Check if profile exists
+     */
+    async profileExists(userId) {
+        const profile = await this.prisma.therapistProfile.findUnique({
+            where: { userId },
+            select: { userId: true },
+        });
+        return !!profile;
+    }
+    /**
+     * Get profiles with experience range
+     */
+    async getProfilesByExperience(minYears, maxYears) {
+        return this.prisma.therapistProfile.findMany({
+            where: {
+                yearsOfExperience: {
+                    gte: minYears,
+                    lte: maxYears,
+                },
+            },
+        });
+    }
+    /**
+     * Add specialty to profile
+     */
+    async addSpecialty(userId, specialty) {
+        const profile = await this.getProfileByUserId(userId);
+        if (!profile)
+            throw new Error('Profile not found');
+        const specialties = new Set(profile.clinicalSpecialties);
+        specialties.add(specialty);
+        return this.prisma.therapistProfile.update({
+            where: { userId },
+            data: { clinicalSpecialties: Array.from(specialties) },
+        });
+    }
+    /**
+     * Remove specialty from profile
+     */
+    async removeSpecialty(userId, specialty) {
+        const profile = await this.getProfileByUserId(userId);
+        if (!profile)
+            throw new Error('Profile not found');
+        const specialties = new Set(profile.clinicalSpecialties);
+        specialties.delete(specialty);
+        return this.prisma.therapistProfile.update({
+            where: { userId },
+            data: { clinicalSpecialties: Array.from(specialties) },
+        });
+    }
+}
+exports.TherapistProfileService = TherapistProfileService;
+
+
+/***/ }),
+
+/***/ 6497:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   m: () => (/* binding */ isArrayBuffer)
+/* harmony export */ });
+const isArrayBuffer = (arg) => (typeof ArrayBuffer === "function" && arg instanceof ArrayBuffer) ||
+    Object.prototype.toString.call(arg) === "[object ArrayBuffer]";
+
+
+/***/ }),
+
+/***/ 6592:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   pi: () => (/* binding */ ENV_SECRET),
+/* harmony export */   sF: () => (/* binding */ fromEnv),
+/* harmony export */   yG: () => (/* binding */ ENV_KEY)
+/* harmony export */ });
+/* unused harmony exports ENV_SESSION, ENV_EXPIRATION, ENV_CREDENTIAL_SCOPE, ENV_ACCOUNT_ID */
+/* harmony import */ var _aws_sdk_core_client__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(682);
+/* harmony import */ var _smithy_property_provider__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(6310);
+
+
+const ENV_KEY = "AWS_ACCESS_KEY_ID";
+const ENV_SECRET = "AWS_SECRET_ACCESS_KEY";
+const ENV_SESSION = "AWS_SESSION_TOKEN";
+const ENV_EXPIRATION = "AWS_CREDENTIAL_EXPIRATION";
+const ENV_CREDENTIAL_SCOPE = "AWS_CREDENTIAL_SCOPE";
+const ENV_ACCOUNT_ID = "AWS_ACCOUNT_ID";
+const fromEnv = (init) => async () => {
+    init?.logger?.debug("@aws-sdk/credential-provider-env - fromEnv");
+    const accessKeyId = process.env[ENV_KEY];
+    const secretAccessKey = process.env[ENV_SECRET];
+    const sessionToken = process.env[ENV_SESSION];
+    const expiry = process.env[ENV_EXPIRATION];
+    const credentialScope = process.env[ENV_CREDENTIAL_SCOPE];
+    const accountId = process.env[ENV_ACCOUNT_ID];
+    if (accessKeyId && secretAccessKey) {
+        const credentials = {
+            accessKeyId,
+            secretAccessKey,
+            ...(sessionToken && { sessionToken }),
+            ...(expiry && { expiration: new Date(expiry) }),
+            ...(credentialScope && { credentialScope }),
+            ...(accountId && { accountId }),
+        };
+        (0,_aws_sdk_core_client__WEBPACK_IMPORTED_MODULE_0__/* .setCredentialFeature */ .g)(credentials, "CREDENTIALS_ENV_VARS", "g");
+        return credentials;
+    }
+    throw new _smithy_property_provider__WEBPACK_IMPORTED_MODULE_1__/* .CredentialsProviderError */ .C("Unable to find environment variable credentials.", { logger: init?.logger });
+};
+
+
+/***/ }),
+
+/***/ 6698:
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("node:async_hooks");
+
+/***/ }),
+
+/***/ 6725:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  v4: () => (/* binding */ v4)
+});
+
+// EXTERNAL MODULE: external "crypto"
+var external_crypto_ = __webpack_require__(6982);
+var external_crypto_default = /*#__PURE__*/__webpack_require__.n(external_crypto_);
+;// ../../../node_modules/@smithy/uuid/dist-es/randomUUID.js
+
+const randomUUID = external_crypto_default().randomUUID.bind((external_crypto_default()));
+
+;// ../../../node_modules/@smithy/uuid/dist-es/v4.js
+
+const decimalToHex = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
+const v4 = () => {
+    if (randomUUID) {
+        return randomUUID();
+    }
+    const rnds = new Uint8Array(16);
+    crypto.getRandomValues(rnds);
+    rnds[6] = (rnds[6] & 0x0f) | 0x40;
+    rnds[8] = (rnds[8] & 0x3f) | 0x80;
+    return (decimalToHex[rnds[0]] +
+        decimalToHex[rnds[1]] +
+        decimalToHex[rnds[2]] +
+        decimalToHex[rnds[3]] +
+        "-" +
+        decimalToHex[rnds[4]] +
+        decimalToHex[rnds[5]] +
+        "-" +
+        decimalToHex[rnds[6]] +
+        decimalToHex[rnds[7]] +
+        "-" +
+        decimalToHex[rnds[8]] +
+        decimalToHex[rnds[9]] +
+        "-" +
+        decimalToHex[rnds[10]] +
+        decimalToHex[rnds[11]] +
+        decimalToHex[rnds[12]] +
+        decimalToHex[rnds[13]] +
+        decimalToHex[rnds[14]] +
+        decimalToHex[rnds[15]]);
+};
+
+
+/***/ }),
+
+/***/ 6760:
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("node:path");
+
+/***/ }),
+
+/***/ 6814:
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+
+"use strict";
+
+/**
+ * Therapist Service
+ * Provides CRUD operations for Therapist entities using Prisma ORM
+ * Handles User (role='therapist') and TherapistProfile records
+ *
+ * Replaces DynamoDB doctor-basic-info operations with Prisma
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.TherapistService = void 0;
+const library_1 = __webpack_require__(677);
+const logger_1 = __webpack_require__(2556);
+const logger = (0, logger_1.createLogger)('TherapistService');
+class TherapistService {
+    constructor(prisma) {
+        this.prisma = prisma;
+    }
+    /**
+     * Create a new therapist with profile
+     *
+     * @param data - Therapist creation data
+     * @returns Created therapist with profile
+     */
+    async createTherapist(data) {
+        try {
+            logger.info('Creating therapist', {
+                email: data.email,
+                firstName: data.firstName,
+                lastName: data.lastName,
+            });
+            const therapist = await this.prisma.user.create({
+                data: {
+                    email: data.email,
+                    firstName: data.firstName,
+                    lastName: data.lastName,
+                    phone: data.phone,
+                    role: 'therapist',
+                    isActive: true,
+                    organizationId: data.organizationId,
+                    profilePhoto: data.profilePhoto,
+                    gender: data.gender,
+                    therapistProfile: {
+                        create: {
+                            title: data.title,
+                            location: data.location,
+                            licenseNumber: data.licenseNumber,
+                            licenseState: data.licenseState,
+                            npi: data.npi,
+                            clinicalSpecialties: data.clinicalSpecialties || [],
+                            therapeuticModalities: data.therapeuticModalities || [],
+                            languagesSpoken: data.languagesSpoken || [],
+                            sessionLengthsOffered: data.sessionLengthsOffered || [],
+                            acceptedInsurances: data.acceptedInsurances || [],
+                            bio: data.bio || data.title,
+                            sessionFees: data.sessionFees,
+                            introFee: data.introFee,
+                            yearsOfExperience: data.yearsOfExperience || 0,
+                            acceptingNewClients: data.acceptingNewClients !== false,
+                            weeklySchedule: data.weeklySchedule,
+                            timezone: data.timezone || 'UTC',
+                        },
+                    },
+                },
+                include: {
+                    therapistProfile: true,
+                },
+            });
+            logger.info('Therapist created successfully', {
+                therapistId: therapist.id,
+                email: therapist.email,
+            });
+            return therapist;
+        }
+        catch (error) {
+            // P2002 = unique constraint violation — email already exists.
+            // Return the existing record so the caller gets a valid therapist ID
+            // instead of propagating a 500.
+            if (error instanceof library_1.PrismaClientKnownRequestError &&
+                error.code === 'P2002') {
+                logger.warn('Therapist already exists, returning existing record', {
+                    email: data.email,
+                });
+                const existing = await this.prisma.user.findUnique({
+                    where: { email: data.email },
+                    include: { therapistProfile: true },
+                });
+                if (existing)
+                    return existing;
+            }
+            logger.error('Error creating therapist', {
+                email: data.email,
+                error: error instanceof Error ? error.message : String(error),
+            });
+            throw error;
+        }
+    }
+    /**
+     * Get therapist by ID
+     *
+     * @param therapistId - Therapist user ID
+     * @returns Therapist with profile or null
+     */
+    async getTherapist(therapistId) {
+        try {
+            logger.info('Fetching therapist', { therapistId });
+            const therapist = await this.prisma.user.findUnique({
+                where: { id: therapistId },
+                include: { therapistProfile: true },
+            });
+            if (!therapist) {
+                logger.warn('Therapist not found', { therapistId });
+                return null;
+            }
+            if (therapist.role !== 'therapist') {
+                logger.warn('User is not a therapist', {
+                    therapistId,
+                    role: therapist.role,
+                });
+                return null;
+            }
+            return therapist;
+        }
+        catch (error) {
+            logger.error('Error fetching therapist', {
+                therapistId,
+                error: error instanceof Error ? error.message : String(error),
+            });
+            throw error;
+        }
+    }
+    /**
+     * Get therapist by email
+     *
+     * @param email - Therapist email
+     * @returns Therapist with profile or null
+     */
+    async getTherapistByEmail(email) {
+        try {
+            logger.info('Fetching therapist by email', { email });
+            const therapist = await this.prisma.user.findUnique({
+                where: { email },
+                include: { therapistProfile: true },
+            });
+            if (!therapist) {
+                logger.warn('Therapist not found by email', { email });
+                return null;
+            }
+            if (therapist.role !== 'therapist') {
+                logger.warn('User is not a therapist', {
+                    email,
+                    role: therapist.role,
+                });
+                return null;
+            }
+            return therapist;
+        }
+        catch (error) {
+            logger.error('Error fetching therapist by email', {
+                email,
+                error: error instanceof Error ? error.message : String(error),
+            });
+            throw error;
+        }
+    }
+    /**
+     * Get therapist by cognitoId
+     *
+     * @param cognitoId - Therapist cognitoId
+     * @returns Therapist with profile or null
+     */
+    async getTherapistByCognitoId(cognitoId) {
+        try {
+            logger.info('Fetching therapist by cognitoId', { cognitoId });
+            const therapist = await this.prisma.user.findUnique({
+                where: { cognitoId },
+                include: { therapistProfile: true },
+            });
+            if (!therapist) {
+                logger.warn('Therapist not found by cognitoId', { cognitoId });
+                return null;
+            }
+            if (therapist.role !== 'therapist') {
+                logger.warn('User is not a therapist', {
+                    cognitoId,
+                    role: therapist.role,
+                });
+                return null;
+            }
+            return therapist;
+        }
+        catch (error) {
+            logger.error('Error fetching therapist by cognitoId', {
+                cognitoId,
+                error: error instanceof Error ? error.message : String(error),
+            });
+            throw error;
+        }
+    }
+    /**
+     * List therapists with optional filters
+     *
+     * @param filters - Filter options
+     * @param skip - Number of records to skip
+     * @param take - Number of records to take
+     * @returns Array of therapists with profiles
+     */
+    async listTherapists(filters, skip = 0, take = 20) {
+        try {
+            logger.info('Listing therapists', {
+                skip,
+                take,
+                hasFilters: !!filters,
+                filters
+            });
+            const where = {
+                role: 'therapist',
+            };
+            if (filters?.isActive !== undefined) {
+                where.isActive = filters.isActive;
+            }
+            if (filters?.organizationId !== undefined) {
+                where.organizationId = filters.organizationId;
+            }
+            if (filters?.gender && filters.gender.trim() !== '') {
+                where.gender = { equals: filters.gender, mode: 'insensitive' };
+            }
+            // Build therapistProfile filters
+            const profileWhere = {};
+            if (filters?.acceptingNewClients !== undefined) {
+                profileWhere.acceptingNewClients = filters.acceptingNewClients;
+            }
+            if (filters?.specialties && filters.specialties.length > 0) {
+                profileWhere.clinicalSpecialties = {
+                    hasSome: filters.specialties,
+                };
+            }
+            if (filters?.specialty && filters.specialty.trim() !== '') {
+                // Use array_contains for partial matching
+                profileWhere.clinicalSpecialties = {
+                    has: filters.specialty,
+                };
+            }
+            if (filters?.languages && filters.languages.length > 0) {
+                profileWhere.languagesSpoken = {
+                    hasSome: filters.languages,
+                };
+            }
+            if (filters?.location && filters.location.trim() !== '') {
+                profileWhere.location = {
+                    contains: filters.location,
+                    mode: 'insensitive'
+                };
+            }
+            if (filters?.minRating !== undefined) {
+                profileWhere.rating = {
+                    gte: filters.minRating
+                };
+            }
+            if (filters?.minPrice !== undefined || filters?.maxPrice !== undefined) {
+                profileWhere.sessionFees = {};
+                if (filters?.minPrice !== undefined) {
+                    profileWhere.sessionFees.gte = filters.minPrice;
+                }
+                if (filters?.maxPrice !== undefined) {
+                    profileWhere.sessionFees.lte = filters.maxPrice;
+                }
+            }
+            if (filters?.minYearsExperience !== undefined) {
+                profileWhere.yearsOfExperience = {
+                    gte: filters.minYearsExperience
+                };
+            }
+            // Apply profile filters if any exist
+            if (Object.keys(profileWhere).length > 0) {
+                where.therapistProfile = profileWhere;
+            }
+            const therapists = await this.prisma.user.findMany({
+                where,
+                include: { therapistProfile: true },
+                skip,
+                take,
+                orderBy: { createdAt: 'desc' },
+            });
+            // Post-filter for availableDays (requires checking JSON weeklySchedule)
+            let filteredTherapists = therapists;
+            if (filters?.availableDays && filters.availableDays.length > 0) {
+                filteredTherapists = therapists.filter(therapist => {
+                    const schedule = therapist.therapistProfile?.weeklySchedule;
+                    if (!schedule)
+                        return false;
+                    return filters.availableDays.some(day => {
+                        const daySchedule = schedule[day.toLowerCase()];
+                        return daySchedule && daySchedule.isAvailable;
+                    });
+                });
+            }
+            logger.info('Therapists listed successfully', {
+                count: filteredTherapists.length,
+                totalBeforeFilter: therapists.length
+            });
+            return filteredTherapists;
+        }
+        catch (error) {
+            logger.error('Error listing therapists', {
+                skip,
+                take,
+                error: error instanceof Error ? error.message : String(error),
+            });
+            throw error;
+        }
+    }
+    /**
+     * Count therapists with optional filters
+     *
+     * @param filters - Filter options
+     * @returns Total count of therapists
+     */
+    async countTherapists(filters) {
+        try {
+            const where = {
+                role: 'therapist',
+            };
+            if (filters?.isActive !== undefined) {
+                where.isActive = filters.isActive;
+            }
+            if (filters?.organizationId !== undefined) {
+                where.organizationId = filters.organizationId;
+            }
+            if (filters?.gender && filters.gender.trim() !== '') {
+                where.gender = { equals: filters.gender, mode: 'insensitive' };
+            }
+            // Build therapistProfile filters
+            const profileWhere = {};
+            if (filters?.acceptingNewClients !== undefined) {
+                profileWhere.acceptingNewClients = filters.acceptingNewClients;
+            }
+            if (filters?.specialties && filters.specialties.length > 0) {
+                profileWhere.clinicalSpecialties = {
+                    hasSome: filters.specialties,
+                };
+            }
+            if (filters?.specialty && filters.specialty.trim() !== '') {
+                profileWhere.clinicalSpecialties = {
+                    has: filters.specialty,
+                };
+            }
+            if (filters?.languages && filters.languages.length > 0) {
+                profileWhere.languagesSpoken = {
+                    hasSome: filters.languages,
+                };
+            }
+            if (filters?.location && filters.location.trim() !== '') {
+                profileWhere.location = {
+                    contains: filters.location,
+                    mode: 'insensitive'
+                };
+            }
+            if (filters?.minRating !== undefined) {
+                profileWhere.rating = {
+                    gte: filters.minRating
+                };
+            }
+            if (filters?.minPrice !== undefined || filters?.maxPrice !== undefined) {
+                profileWhere.sessionFees = {};
+                if (filters?.minPrice !== undefined) {
+                    profileWhere.sessionFees.gte = filters.minPrice;
+                }
+                if (filters?.maxPrice !== undefined) {
+                    profileWhere.sessionFees.lte = filters.maxPrice;
+                }
+            }
+            if (filters?.minYearsExperience !== undefined) {
+                profileWhere.yearsOfExperience = {
+                    gte: filters.minYearsExperience
+                };
+            }
+            // Apply profile filters if any exist
+            if (Object.keys(profileWhere).length > 0) {
+                where.therapistProfile = profileWhere;
+            }
+            const count = await this.prisma.user.count({ where });
+            logger.info('Therapists counted', { count });
+            return count;
+        }
+        catch (error) {
+            logger.error('Error counting therapists', {
+                error: error instanceof Error ? error.message : String(error),
+            });
+            throw error;
+        }
+    }
+    /**
+     * Update therapist
+     *
+     * @param therapistId - Therapist user ID
+     * @param data - Update data
+     * @returns Updated therapist with profile
+     */
+    async updateTherapist(therapistId, data) {
+        try {
+            logger.info('Updating therapist', {
+                therapistId,
+                fieldsToUpdate: Object.keys(data),
+            });
+            // Separate user and profile fields
+            const userFields = {};
+            const profileFields = {};
+            if (data.firstName !== undefined)
+                userFields.firstName = data.firstName;
+            if (data.lastName !== undefined)
+                userFields.lastName = data.lastName;
+            if (data.isActive !== undefined)
+                userFields.isActive = data.isActive;
+            if (data.profilePhoto !== undefined)
+                userFields.profilePhoto = data.profilePhoto;
+            if (data.gender !== undefined)
+                userFields.gender = data.gender;
+            if (data.phone !== undefined)
+                userFields.phone = data.phone;
+            if (data.title !== undefined)
+                profileFields.title = data.title;
+            if (data.licenseNumber !== undefined)
+                profileFields.licenseNumber = data.licenseNumber;
+            if (data.licenseState !== undefined)
+                profileFields.licenseState = data.licenseState;
+            if (data.npi !== undefined)
+                profileFields.npi = data.npi;
+            if (data.clinicalSpecialties !== undefined)
+                profileFields.clinicalSpecialties = data.clinicalSpecialties;
+            if (data.therapeuticModalities !== undefined)
+                profileFields.therapeuticModalities = data.therapeuticModalities;
+            if (data.languagesSpoken !== undefined)
+                profileFields.languagesSpoken = data.languagesSpoken;
+            if (data.sessionLengthsOffered !== undefined)
+                profileFields.sessionLengthsOffered = data.sessionLengthsOffered;
+            if (data.acceptedInsurances !== undefined)
+                profileFields.acceptedInsurances = data.acceptedInsurances;
+            if (data.sessionFees !== undefined)
+                profileFields.sessionFees = data.sessionFees;
+            if (data.introFee !== undefined)
+                profileFields.introFee = data.introFee;
+            if (data.regularFee !== undefined)
+                profileFields.regularFee = data.regularFee;
+            if (data.bio !== undefined)
+                profileFields.bio = data.bio;
+            if (data.location !== undefined)
+                profileFields.location = data.location;
+            if (data.yearsOfExperience !== undefined)
+                profileFields.yearsOfExperience = data.yearsOfExperience;
+            if (data.acceptingNewClients !== undefined)
+                profileFields.acceptingNewClients = data.acceptingNewClients;
+            if (data.weeklySchedule !== undefined)
+                profileFields.weeklySchedule = data.weeklySchedule;
+            if (data.timezone !== undefined)
+                profileFields.timezone = data.timezone;
+            const therapist = await this.prisma.user.update({
+                where: { id: therapistId },
+                data: {
+                    ...userFields,
+                    ...(Object.keys(profileFields).length > 0 && {
+                        therapistProfile: {
+                            update: profileFields,
+                        },
+                    }),
+                },
+                include: { therapistProfile: true },
+            });
+            logger.info('Therapist updated successfully', { therapistId });
+            return therapist;
+        }
+        catch (error) {
+            logger.error('Error updating therapist', {
+                therapistId,
+                error: error instanceof Error ? error.message : String(error),
+            });
+            throw error;
+        }
+    }
+    /**
+     * Delete therapist
+     *
+     * @param therapistId - Therapist user ID
+     */
+    async deleteTherapist(therapistId) {
+        try {
+            logger.info('Deleting therapist', { therapistId });
+            // Cascade delete will handle TherapistProfile due to onDelete: Cascade
+            await this.prisma.user.delete({
+                where: { id: therapistId },
+            });
+            logger.info('Therapist deleted successfully', { therapistId });
+        }
+        catch (error) {
+            logger.error('Error deleting therapist', {
+                therapistId,
+                error: error instanceof Error ? error.message : String(error),
+            });
+            throw error;
+        }
+    }
+    /**
+     * Check if therapist exists
+     *
+     * @param therapistId - Therapist user ID
+     * @returns true if therapist exists
+     */
+    async therapistExists(therapistId) {
+        try {
+            const therapist = await this.prisma.user.findUnique({
+                where: { id: therapistId },
+            });
+            return therapist?.role === 'therapist';
+        }
+        catch (error) {
+            logger.error('Error checking therapist existence', {
+                therapistId,
+                error: error instanceof Error ? error.message : String(error),
+            });
+            return false;
+        }
+    }
+    /**
+     * Check for duplicate therapist by name and location
+     *
+     * @param firstName - First name
+     * @param lastName - Last name
+     * @param location - Location
+     * @param excludeId - Therapist ID to exclude from check
+     * @returns true if duplicate exists
+     */
+    async checkDuplicateTherapist(firstName, lastName, location, excludeId) {
+        try {
+            const where = {
+                role: 'therapist',
+                firstName,
+                lastName,
+                therapistProfile: {
+                    location,
+                },
+            };
+            if (excludeId) {
+                where.id = { not: excludeId };
+            }
+            const count = await this.prisma.user.count({ where });
+            return count > 0;
+        }
+        catch (error) {
+            logger.error('Error checking duplicate therapist', {
+                firstName,
+                lastName,
+                location,
+                error: error instanceof Error ? error.message : String(error),
+            });
+            return false;
+        }
+    }
+}
+exports.TherapistService = TherapistService;
+
+
+/***/ }),
+
+/***/ 6891:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  Jj: () => (/* binding */ fileIntercept),
+  TA: () => (/* binding */ readFile)
+});
+
+// UNUSED EXPORTS: filePromises
+
+;// external "node:fs/promises"
+const promises_namespaceObject = require("node:fs/promises");
+;// ../../../node_modules/@smithy/shared-ini-file-loader/dist-es/readFile.js
+
+const filePromises = {};
+const fileIntercept = {};
+const readFile = (path, options) => {
+    if (fileIntercept[path] !== undefined) {
+        return fileIntercept[path];
+    }
+    if (!filePromises[path] || options?.ignoreCache) {
+        filePromises[path] = (0,promises_namespaceObject.readFile)(path, "utf8");
+    }
+    return filePromises[path];
+};
+
+
+/***/ }),
+
+/***/ 6928:
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("path");
+
+/***/ }),
+
+/***/ 6982:
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("crypto");
+
+/***/ }),
+
+/***/ 7016:
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("url");
+
+/***/ }),
+
+/***/ 7434:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  l: () => (/* binding */ getHttpSigningPlugin)
+});
+
+// UNUSED EXPORTS: httpSigningMiddlewareOptions
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/protocol-http/dist-es/httpRequest.js
+var httpRequest = __webpack_require__(4274);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-middleware/dist-es/getSmithyContext.js
+var getSmithyContext = __webpack_require__(3606);
+;// ../../../node_modules/@smithy/core/dist-es/middleware-http-signing/httpSigningMiddleware.js
+
+
+const defaultErrorHandler = (signingProperties) => (error) => {
+    throw error;
+};
+const defaultSuccessHandler = (httpResponse, signingProperties) => { };
+const httpSigningMiddleware = (config) => (next, context) => async (args) => {
+    if (!httpRequest/* HttpRequest */.K.isInstance(args.request)) {
+        return next(args);
+    }
+    const smithyContext = (0,getSmithyContext/* getSmithyContext */.u)(context);
+    const scheme = smithyContext.selectedHttpAuthScheme;
+    if (!scheme) {
+        throw new Error(`No HttpAuthScheme was selected: unable to sign request`);
+    }
+    const { httpAuthOption: { signingProperties = {} }, identity, signer, } = scheme;
+    const output = await next({
+        ...args,
+        request: await signer.sign(args.request, identity, signingProperties),
+    }).catch((signer.errorHandler || defaultErrorHandler)(signingProperties));
+    (signer.successHandler || defaultSuccessHandler)(output.response, signingProperties);
+    return output;
+};
+
+;// ../../../node_modules/@smithy/core/dist-es/middleware-http-signing/getHttpSigningMiddleware.js
+
+const httpSigningMiddlewareOptions = {
+    step: "finalizeRequest",
+    tags: ["HTTP_SIGNING"],
+    name: "httpSigningMiddleware",
+    aliases: ["apiKeyMiddleware", "tokenMiddleware", "awsAuthMiddleware"],
+    override: true,
+    relation: "after",
+    toMiddleware: "retryMiddleware",
+};
+const getHttpSigningPlugin = (config) => ({
+    applyToStack: (clientStack) => {
+        clientStack.addRelativeTo(httpSigningMiddleware(config), httpSigningMiddlewareOptions);
+    },
+});
+
+
+/***/ }),
+
+/***/ 7506:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   m: () => (/* binding */ customEndpointFunctions)
+/* harmony export */ });
+const customEndpointFunctions = {};
+
+
+/***/ }),
+
+/***/ 7552:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  cJ: () => (/* binding */ loadRestJsonErrorCode),
+  Y2: () => (/* binding */ parseJsonBody)
+});
+
+// UNUSED EXPORTS: parseJsonErrorBody
+
+// EXTERNAL MODULE: ../../../node_modules/@smithy/core/dist-es/submodules/protocols/collect-stream-body.js + 1 modules
+var collect_stream_body = __webpack_require__(242);
+// EXTERNAL MODULE: ../../../node_modules/@smithy/util-utf8/dist-es/toUtf8.js
+var toUtf8 = __webpack_require__(4024);
+;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/common.js
+
+
+const collectBodyString = (streamBody, context) => (0,collect_stream_body/* collectBody */.P)(streamBody, context).then((body) => (context?.utf8Encoder ?? toUtf8/* toUtf8 */.P)(body));
+
+;// ../../../node_modules/@aws-sdk/core/dist-es/submodules/protocols/json/parseJsonBody.js
+
+const parseJsonBody = (streamBody, context) => collectBodyString(streamBody, context).then((encoded) => {
+    if (encoded.length) {
+        try {
+            return JSON.parse(encoded);
+        }
+        catch (e) {
+            if (e?.name === "SyntaxError") {
+                Object.defineProperty(e, "$responseBodyText", {
+                    value: encoded,
+                });
+            }
+            throw e;
+        }
+    }
+    return {};
+});
+const parseJsonErrorBody = async (errorBody, context) => {
+    const value = await parseJsonBody(errorBody, context);
+    value.message = value.message ?? value.Message;
+    return value;
+};
+const loadRestJsonErrorCode = (output, data) => {
+    const findKey = (object, key) => Object.keys(object).find((k) => k.toLowerCase() === key.toLowerCase());
+    const sanitizeErrorCode = (rawValue) => {
+        let cleanValue = rawValue;
+        if (typeof cleanValue === "number") {
+            cleanValue = cleanValue.toString();
+        }
+        if (cleanValue.indexOf(",") >= 0) {
+            cleanValue = cleanValue.split(",")[0];
+        }
+        if (cleanValue.indexOf(":") >= 0) {
+            cleanValue = cleanValue.split(":")[0];
+        }
+        if (cleanValue.indexOf("#") >= 0) {
+            cleanValue = cleanValue.split("#")[1];
+        }
+        return cleanValue;
+    };
+    const headerKey = findKey(output.headers, "x-amzn-errortype");
+    if (headerKey !== undefined) {
+        return sanitizeErrorCode(output.headers[headerKey]);
+    }
+    if (data && typeof data === "object") {
+        const codeKey = findKey(data, "code");
+        if (codeKey && data[codeKey] !== undefined) {
+            return sanitizeErrorCode(data[codeKey]);
+        }
+        if (data["__type"] !== undefined) {
+            return sanitizeErrorCode(data["__type"]);
+        }
+    }
+};
+
+
+/***/ }),
+
+/***/ 7598:
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("node:crypto");
+
+/***/ }),
+
+/***/ 7630:
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+
+"use strict";
+
+/**
+ * Prisma Service Layer
+ * Provides singleton instance of Prisma Client for all Lambda functions
+ * Handles connection pooling and lifecycle management
+ * Integrates logging and CloudWatch metrics
+ */
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.getPrisma = getPrisma;
+exports.disconnectPrisma = disconnectPrisma;
+exports.checkDatabaseHealth = checkDatabaseHealth;
+exports.executeTransaction = executeTransaction;
+const client_1 = __webpack_require__(8116);
+const logger_1 = __webpack_require__(2556);
+const database_operation_logger_1 = __webpack_require__(8522);
+const cloudwatch_metrics_service_1 = __webpack_require__(2698);
+let prisma = null;
+const logger = new logger_1.Logger('PrismaService');
+const dbLogger = (0, database_operation_logger_1.getDatabaseOperationLogger)();
+const metricsService = new cloudwatch_metrics_service_1.CloudWatchMetricsService();
+/**
+ * Get or create Prisma Client instance
+ * Uses singleton pattern to reuse connections across Lambda invocations
+ * Integrates logging and metrics collection
+ */
+function getPrisma() {
+    if (!prisma) {
+        prisma = new client_1.PrismaClient({
+            log: process.env.LOG_LEVEL === 'debug'
+                ? ['query', 'error', 'warn']
+                : ['error'],
+            errorFormat: 'pretty',
+        });
+        // Set up event listeners for logging and metrics
+        setupPrismaLogging(prisma);
+        setupPrismaMetrics(prisma);
+        // Handle connection errors
+        prisma.$on('error', (e) => {
+            logger.error('Prisma error event', {
+                operation: 'prisma_error',
+                errorCode: e.code,
+                errorMessage: e.message,
+            }, e);
+            metricsService.recordError('PrismaError', e.message, { operation: 'connection' }).catch(err => {
+                logger.error('Failed to record error metrics', { error: err.message });
+            });
+        });
+    }
+    return prisma;
+}
+/**
+ * Set up logging for Prisma operations
+ */
+function setupPrismaLogging(prismaClient) {
+    prismaClient.$on('query', (e) => {
+        const duration = e.duration;
+        logger.debug(`Prisma query executed in ${duration}ms`, {
+            operation: 'prisma_query',
+            duration,
+            query: e.query.substring(0, 200),
+        });
+        // Log slow queries
+        if (duration > 1000) {
+            logger.warn(`Slow Prisma query detected: ${duration}ms`, {
+                operation: 'prisma_slow_query',
+                duration,
+                query: e.query.substring(0, 200),
+            });
+        }
+    });
+}
+/**
+ * Set up metrics collection for Prisma operations
+ */
+function setupPrismaMetrics(prismaClient) {
+    prismaClient.$on('query', (e) => {
+        const duration = e.duration;
+        // Record query performance metrics
+        metricsService.recordQueryPerformance('query', duration, 0, true).catch(err => {
+            logger.error('Failed to record query metrics', { error: err.message });
+        });
+    });
+}
+/**
+ * Disconnect Prisma Client
+ * Call this during Lambda shutdown or in tests
+ */
+async function disconnectPrisma() {
+    if (prisma) {
+        await prisma.$disconnect();
+        prisma = null;
+    }
+}
+/**
+ * Health check for database connection
+ */
+async function checkDatabaseHealth() {
+    try {
+        const prismaClient = getPrisma();
+        const startTime = Date.now();
+        await prismaClient.$queryRaw `SELECT 1`;
+        const duration = Date.now() - startTime;
+        logger.info('Database health check passed', {
+            operation: 'health_check',
+            duration,
+        });
+        metricsService.recordCustomMetric('HealthCheckLatency', duration, 'Milliseconds').catch(err => {
+            logger.error('Failed to record health check metrics', { error: err.message });
+        });
+        return true;
+    }
+    catch (error) {
+        logger.error('Database health check failed', {
+            operation: 'health_check_error',
+        }, error);
+        metricsService.recordError('HealthCheckFailed', error.message, { operation: 'health_check' }).catch(err => {
+            logger.error('Failed to record error metrics', { error: err.message });
+        });
+        return false;
+    }
+}
+/**
+ * Execute a transaction with logging and metrics
+ * Useful for operations that need to be atomic
+ */
+async function executeTransaction(callback, transactionName = 'transaction') {
+    const prismaClient = getPrisma();
+    const transactionId = `${transactionName}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const startTime = Date.now();
+    dbLogger.logTransactionStart(transactionId, {
+        operation: 'transaction_start',
+        transactionName,
+    });
+    try {
+        const result = await prismaClient.$transaction(callback);
+        const duration = Date.now() - startTime;
+        dbLogger.logTransactionCommit(transactionId, duration, {
+            operation: 'transaction_commit',
+            transactionName,
+        });
+        metricsService.recordDatabaseOperation('transaction', duration, true, 1).catch(err => {
+            logger.error('Failed to record transaction metrics', { error: err.message });
+        });
+        return result;
+    }
+    catch (error) {
+        const duration = Date.now() - startTime;
+        dbLogger.logTransactionRollback(transactionId, duration, error.message, {
+            operation: 'transaction_rollback',
+            transactionName,
+        });
+        metricsService.recordDatabaseOperation('transaction', duration, false, 1).catch(err => {
+            logger.error('Failed to record transaction metrics', { error: err.message });
+        });
+        metricsService.recordError('TransactionFailed', error.message, { operation: 'transaction' }).catch(err => {
+            logger.error('Failed to record error metrics', { error: err.message });
+        });
+        throw error;
+    }
+}
+
+
+/***/ }),
+
+/***/ 7707:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   Y7: () => (/* binding */ getLoggerPlugin)
+/* harmony export */ });
+/* unused harmony exports loggerMiddleware, loggerMiddlewareOptions */
+const loggerMiddleware = () => (next, context) => async (args) => {
+    try {
+        const response = await next(args);
+        const { clientName, commandName, logger, dynamoDbDocumentClientOptions = {} } = context;
+        const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
+        const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
+        const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
+        const { $metadata, ...outputWithoutMetadata } = response.output;
+        logger?.info?.({
+            clientName,
+            commandName,
+            input: inputFilterSensitiveLog(args.input),
+            output: outputFilterSensitiveLog(outputWithoutMetadata),
+            metadata: $metadata,
+        });
+        return response;
+    }
+    catch (error) {
+        const { clientName, commandName, logger, dynamoDbDocumentClientOptions = {} } = context;
+        const { overrideInputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
+        const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
+        logger?.error?.({
+            clientName,
+            commandName,
+            input: inputFilterSensitiveLog(args.input),
+            error,
+            metadata: error.$metadata,
+        });
+        throw error;
+    }
+};
+const loggerMiddlewareOptions = {
+    name: "loggerMiddleware",
+    tags: ["LOGGER"],
+    step: "initialize",
+    override: true,
+};
+const getLoggerPlugin = (options) => ({
+    applyToStack: (clientStack) => {
+        clientStack.add(loggerMiddleware(), loggerMiddlewareOptions);
+    },
+});
+
+
+/***/ }),
+
+/***/ 7764:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   m: () => (/* binding */ ProviderError)
+/* harmony export */ });
+class ProviderError extends Error {
+    name = "ProviderError";
+    tryNextLink;
+    constructor(message, options = true) {
+        let logger;
+        let tryNextLink = true;
+        if (typeof options === "boolean") {
+            logger = undefined;
+            tryNextLink = options;
+        }
+        else if (options != null && typeof options === "object") {
+            logger = options.logger;
+            tryNextLink = options.tryNextLink ?? true;
+        }
+        super(message);
+        this.tryNextLink = tryNextLink;
+        Object.setPrototypeOf(this, ProviderError.prototype);
+        logger?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
+    }
+    static from(error, options = true) {
+        return Object.assign(new this(error.message, options), error);
+    }
+}
+
+
+/***/ }),
+
+/***/ 7781:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   OV: () => (/* binding */ resolveHostHeaderConfig),
+/* harmony export */   TC: () => (/* binding */ getHostHeaderPlugin)
+/* harmony export */ });
+/* unused harmony exports hostHeaderMiddleware, hostHeaderMiddlewareOptions */
+/* harmony import */ var _smithy_protocol_http__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(4274);
+
+function resolveHostHeaderConfig(input) {
+    return input;
+}
+const hostHeaderMiddleware = (options) => (next) => async (args) => {
+    if (!_smithy_protocol_http__WEBPACK_IMPORTED_MODULE_0__/* .HttpRequest */ .K.isInstance(args.request))
+        return next(args);
+    const { request } = args;
+    const { handlerProtocol = "" } = options.requestHandler.metadata || {};
+    if (handlerProtocol.indexOf("h2") >= 0 && !request.headers[":authority"]) {
+        delete request.headers["host"];
+        request.headers[":authority"] = request.hostname + (request.port ? ":" + request.port : "");
+    }
+    else if (!request.headers["host"]) {
+        let host = request.hostname;
+        if (request.port != null)
+            host += `:${request.port}`;
+        request.headers["host"] = host;
+    }
+    return next(args);
+};
+const hostHeaderMiddlewareOptions = {
+    name: "hostHeaderMiddleware",
+    step: "build",
+    priority: "low",
+    tags: ["HOST"],
+    override: true,
+};
+const getHostHeaderPlugin = (options) => ({
+    applyToStack: (clientStack) => {
+        clientStack.add(hostHeaderMiddleware(options), hostHeaderMiddlewareOptions);
+    },
+});
+
+
+/***/ }),
+
+/***/ 7842:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   M: () => (/* binding */ decorateServiceException),
+/* harmony export */   T: () => (/* binding */ ServiceException)
+/* harmony export */ });
+class ServiceException extends Error {
+    $fault;
+    $response;
+    $retryable;
+    $metadata;
+    constructor(options) {
+        super(options.message);
+        Object.setPrototypeOf(this, Object.getPrototypeOf(this).constructor.prototype);
+        this.name = options.name;
+        this.$fault = options.$fault;
+        this.$metadata = options.$metadata;
+    }
+    static isInstance(value) {
+        if (!value)
+            return false;
+        const candidate = value;
+        return (ServiceException.prototype.isPrototypeOf(candidate) ||
+            (Boolean(candidate.$fault) &&
+                Boolean(candidate.$metadata) &&
+                (candidate.$fault === "client" || candidate.$fault === "server")));
+    }
+    static [Symbol.hasInstance](instance) {
+        if (!instance)
+            return false;
+        const candidate = instance;
+        if (this === ServiceException) {
+            return ServiceException.isInstance(instance);
+        }
+        if (ServiceException.isInstance(instance)) {
+            if (candidate.name && this.name) {
+                return this.prototype.isPrototypeOf(instance) || candidate.name === this.name;
+            }
+            return this.prototype.isPrototypeOf(instance);
+        }
+        return false;
+    }
+}
+const decorateServiceException = (exception, additions = {}) => {
+    Object.entries(additions)
+        .filter(([, v]) => v !== undefined)
+        .forEach(([k, v]) => {
+        if (exception[k] == undefined || exception[k] === "") {
+            exception[k] = v;
+        }
+    });
+    const message = exception.message || exception.Message || "UnknownError";
+    exception.message = message;
+    delete exception.Message;
+    return exception;
+};
+
+
+/***/ }),
+
+/***/ 7957:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   f: () => (/* binding */ SerdeContext)
+/* harmony export */ });
+class SerdeContext {
+    serdeContext;
+    setSerdeContext(serdeContext) {
+        this.serdeContext = serdeContext;
+    }
+}
+
+
+/***/ }),
+
+/***/ 8065:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   o: () => (/* binding */ escapeUri)
+/* harmony export */ });
+const escapeUri = (uri) => encodeURIComponent(uri).replace(/[!'()*]/g, hexEncode);
+const hexEncode = (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`;
+
+
+/***/ }),
+
+/***/ 8116:
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
+
+module.exports = {
+  ...__webpack_require__(9630),
+}
+
+
+/***/ }),
+
+/***/ 8130:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   G: () => (/* binding */ deserializingStructIterator),
+/* harmony export */   R: () => (/* binding */ serializingStructIterator)
+/* harmony export */ });
+/* harmony import */ var _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(3680);
+
+function* serializingStructIterator(ns, sourceObject) {
+    if (ns.isUnitSchema()) {
+        return;
+    }
+    const struct = ns.getSchema();
+    for (let i = 0; i < struct[4].length; ++i) {
+        const key = struct[4][i];
+        const memberSchema = struct[5][i];
+        const memberNs = new _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__/* .NormalizedSchema */ .l([memberSchema, 0], key);
+        if (!(key in sourceObject) && !memberNs.isIdempotencyToken()) {
+            continue;
+        }
+        yield [key, memberNs];
+    }
+}
+function* deserializingStructIterator(ns, sourceObject, nameTrait) {
+    if (ns.isUnitSchema()) {
+        return;
+    }
+    const struct = ns.getSchema();
+    let keysRemaining = Object.keys(sourceObject).filter((k) => k !== "__type").length;
+    for (let i = 0; i < struct[4].length; ++i) {
+        if (keysRemaining === 0) {
+            break;
+        }
+        const key = struct[4][i];
+        const memberSchema = struct[5][i];
+        const memberNs = new _smithy_core_schema__WEBPACK_IMPORTED_MODULE_0__/* .NormalizedSchema */ .l([memberSchema, 0], key);
+        let serializationKey = key;
+        if (nameTrait) {
+            serializationKey = memberNs.getMergedTraits()[nameTrait] ?? key;
+        }
+        if (!(serializationKey in sourceObject)) {
+            continue;
+        }
+        yield [key, memberNs];
+        keysRemaining -= 1;
+    }
+}
+
+
+/***/ }),
+
+/***/ 8161:
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("node:os");
+
+/***/ }),
+
+/***/ 8164:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   Ko: () => (/* binding */ NODE_USE_FIPS_ENDPOINT_CONFIG_OPTIONS)
+/* harmony export */ });
+/* unused harmony exports ENV_USE_FIPS_ENDPOINT, CONFIG_USE_FIPS_ENDPOINT, DEFAULT_USE_FIPS_ENDPOINT */
+/* harmony import */ var _smithy_util_config_provider__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(2284);
+/* harmony import */ var _smithy_util_config_provider__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(6088);
+
+const ENV_USE_FIPS_ENDPOINT = "AWS_USE_FIPS_ENDPOINT";
+const CONFIG_USE_FIPS_ENDPOINT = "use_fips_endpoint";
+const DEFAULT_USE_FIPS_ENDPOINT = false;
+const NODE_USE_FIPS_ENDPOINT_CONFIG_OPTIONS = {
+    environmentVariableSelector: (env) => (0,_smithy_util_config_provider__WEBPACK_IMPORTED_MODULE_0__/* .booleanSelector */ .Q)(env, ENV_USE_FIPS_ENDPOINT, _smithy_util_config_provider__WEBPACK_IMPORTED_MODULE_1__/* .SelectorType */ .c.ENV),
+    configFileSelector: (profile) => (0,_smithy_util_config_provider__WEBPACK_IMPORTED_MODULE_0__/* .booleanSelector */ .Q)(profile, CONFIG_USE_FIPS_ENDPOINT, _smithy_util_config_provider__WEBPACK_IMPORTED_MODULE_1__/* .SelectorType */ .c.CONFIG),
+    default: false,
+};
+
+
+/***/ }),
+
+/***/ 8200:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   a: () => (/* binding */ toEndpointV1)
+/* harmony export */ });
+/* harmony import */ var _smithy_url_parser__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(4291);
+
+const toEndpointV1 = (endpoint) => {
+    if (typeof endpoint === "object") {
+        if ("url" in endpoint) {
+            return (0,_smithy_url_parser__WEBPACK_IMPORTED_MODULE_0__/* .parseUrl */ .D)(endpoint.url);
+        }
+        return endpoint;
+    }
+    return (0,_smithy_url_parser__WEBPACK_IMPORTED_MODULE_0__/* .parseUrl */ .D)(endpoint);
+};
+
+
+/***/ }),
+
+/***/ 8382:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
+
+"use strict";
+
+// EXPORTS
+__webpack_require__.d(__webpack_exports__, {
+  xA: () => (/* binding */ getDefaultExtensionConfiguration),
+  uv: () => (/* binding */ resolveDefaultRuntimeConfig)
+});
+
+// UNUSED EXPORTS: getDefaultClientConfiguration
+
+;// ../../../node_modules/@smithy/types/dist-es/extensions/checksum.js
+var AlgorithmId;
+(function (AlgorithmId) {
+    AlgorithmId["MD5"] = "md5";
+    AlgorithmId["CRC32"] = "crc32";
+    AlgorithmId["CRC32C"] = "crc32c";
+    AlgorithmId["SHA1"] = "sha1";
+    AlgorithmId["SHA256"] = "sha256";
+})(AlgorithmId || (AlgorithmId = {}));
+const getChecksumConfiguration = (runtimeConfig) => {
+    const checksumAlgorithms = [];
+    if (runtimeConfig.sha256 !== undefined) {
+        checksumAlgorithms.push({
+            algorithmId: () => AlgorithmId.SHA256,
+            checksumConstructor: () => runtimeConfig.sha256,
+        });
+    }
+    if (runtimeConfig.md5 != undefined) {
+        checksumAlgorithms.push({
+            algorithmId: () => AlgorithmId.MD5,
+            checksumConstructor: () => runtimeConfig.md5,
+        });
+    }
+    return {
+        addChecksumAlgorithm(algo) {
+            checksumAlgorithms.push(algo);
+        },
+        checksumAlgorithms() {
+            return checksumAlgorithms;
+        },
+    };
+};
+const resolveChecksumRuntimeConfig = (clientConfig) => {
+    const runtimeConfig = {};
+    clientConfig.checksumAlgorithms().forEach((checksumAlgorithm) => {
+        runtimeConfig[checksumAlgorithm.algorithmId()] = checksumAlgorithm.checksumConstructor();
+    });
+    return runtimeConfig;
+};
+
+;// ../../../node_modules/@smithy/smithy-client/dist-es/extensions/checksum.js
+
+
+const knownAlgorithms = Object.values(AlgorithmId);
+const checksum_getChecksumConfiguration = (runtimeConfig) => {
+    const checksumAlgorithms = [];
+    for (const id in AlgorithmId) {
+        const algorithmId = AlgorithmId[id];
+        if (runtimeConfig[algorithmId] === undefined) {
+            continue;
+        }
+        checksumAlgorithms.push({
+            algorithmId: () => algorithmId,
+            checksumConstructor: () => runtimeConfig[algorithmId],
+        });
+    }
+    for (const [id, ChecksumCtor] of Object.entries(runtimeConfig.checksumAlgorithms ?? {})) {
+        checksumAlgorithms.push({
+            algorithmId: () => id,
+            checksumConstructor: () => ChecksumCtor,
+        });
+    }
+    return {
+        addChecksumAlgorithm(algo) {
+            runtimeConfig.checksumAlgorithms = runtimeConfig.checksumAlgorithms ?? {};
+            const id = algo.algorithmId();
+            const ctor = algo.checksumConstructor();
+            if (knownAlgorithms.includes(id)) {
+                runtimeConfig.checksumAlgorithms[id.toUpperCase()] = ctor;
+            }
+            else {
+                runtimeConfig.checksumAlgorithms[id] = ctor;
+            }
+            checksumAlgorithms.push(algo);
+        },
+        checksumAlgorithms() {
+            return checksumAlgorithms;
+        },
+    };
+};
+const checksum_resolveChecksumRuntimeConfig = (clientConfig) => {
+    const runtimeConfig = {};
+    clientConfig.checksumAlgorithms().forEach((checksumAlgorithm) => {
+        const id = checksumAlgorithm.algorithmId();
+        if (knownAlgorithms.includes(id)) {
+            runtimeConfig[id] = checksumAlgorithm.checksumConstructor();
+        }
+    });
+    return runtimeConfig;
+};
+
+;// ../../../node_modules/@smithy/smithy-client/dist-es/extensions/retry.js
+const getRetryConfiguration = (runtimeConfig) => {
+    return {
+        setRetryStrategy(retryStrategy) {
+            runtimeConfig.retryStrategy = retryStrategy;
+        },
+        retryStrategy() {
+            return runtimeConfig.retryStrategy;
+        },
+    };
+};
+const resolveRetryRuntimeConfig = (retryStrategyConfiguration) => {
+    const runtimeConfig = {};
+    runtimeConfig.retryStrategy = retryStrategyConfiguration.retryStrategy();
+    return runtimeConfig;
+};
+
+;// ../../../node_modules/@smithy/smithy-client/dist-es/extensions/defaultExtensionConfiguration.js
+
+
+const getDefaultExtensionConfiguration = (runtimeConfig) => {
+    return Object.assign(checksum_getChecksumConfiguration(runtimeConfig), getRetryConfiguration(runtimeConfig));
+};
+const getDefaultClientConfiguration = (/* unused pure expression or super */ null && (getDefaultExtensionConfiguration));
+const resolveDefaultRuntimeConfig = (config) => {
+    return Object.assign(checksum_resolveChecksumRuntimeConfig(config), resolveRetryRuntimeConfig(config));
+};
+
+
+/***/ }),
+
+/***/ 8522:
+/***/ ((__unused_webpack_module, exports, __webpack_require__) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.DatabaseOperationLogger = exports.DatabaseOperationType = void 0;
+exports.getDatabaseOperationLogger = getDatabaseOperationLogger;
+const logger_1 = __webpack_require__(2556);
+/**
+ * Database operation types
+ */
+var DatabaseOperationType;
+(function (DatabaseOperationType) {
+    DatabaseOperationType["CREATE"] = "CREATE";
+    DatabaseOperationType["READ"] = "READ";
+    DatabaseOperationType["UPDATE"] = "UPDATE";
+    DatabaseOperationType["DELETE"] = "DELETE";
+    DatabaseOperationType["QUERY"] = "QUERY";
+    DatabaseOperationType["TRANSACTION"] = "TRANSACTION";
+    DatabaseOperationType["BATCH"] = "BATCH";
+})(DatabaseOperationType || (exports.DatabaseOperationType = DatabaseOperationType = {}));
+/**
+ * Database operation logger for Prisma operations
+ * Provides consistent logging for all database operations with performance metrics
+ */
+class DatabaseOperationLogger {
+    constructor(service = 'DatabaseOperations') {
+        this.performanceMonitor = null;
+        this.logger = new logger_1.Logger(service);
+    }
+    /**
+     * Start logging a database operation
+     */
+    startOperation(operation, model, context) {
+        const operationContext = {
+            ...context,
+            operation: `db_${operation.toLowerCase()}`,
+            model,
+        };
+        this.performanceMonitor = new logger_1.PerformanceMonitor(this.logger, `${operation}_${model}`, operationContext);
+        return this.performanceMonitor;
+    }
+    /**
+     * Log successful database operation
+     */
+    logSuccess(operation, model, duration, rowsAffected, context) {
+        const logContext = {
+            ...context,
+            operation: `db_${operation.toLowerCase()}`,
+            model,
+            duration,
+            success: true,
+            ...(rowsAffected !== undefined && { rowsAffected }),
+        };
+        this.logger.info(`Database ${operation} on ${model} completed successfully in ${duration}ms`, logContext);
+    }
+    /**
+     * Log failed database operation
+     */
+    logError(operation, model, duration, error, context) {
+        const logContext = {
+            ...context,
+            operation: `db_${operation.toLowerCase()}`,
+            model,
+            duration,
+            success: false,
+            errorCode: error.code,
+            errorMessage: error.message,
+        };
+        this.logger.error(`Database ${operation} on ${model} failed after ${duration}ms`, logContext, error);
+    }
+    /**
+     * Log query performance metrics
+     */
+    logQueryMetrics(query, duration, rowsReturned, context) {
+        const logContext = {
+            ...context,
+            operation: 'db_query',
+            duration,
+            ...(rowsReturned !== undefined && { rowsReturned }),
+            queryLength: query.length,
+        };
+        // Log slow queries at WARN level
+        if (duration > 1000) {
+            this.logger.warn(`Slow query detected: ${duration}ms - ${query.substring(0, 100)}...`, logContext);
+        }
+        else {
+            this.logger.debug(`Query executed in ${duration}ms`, logContext);
+        }
+    }
+    /**
+     * Log connection pool metrics
+     */
+    logConnectionPoolMetrics(activeConnections, idleConnections, totalConnections, context) {
+        const logContext = {
+            ...context,
+            operation: 'db_connection_pool',
+            activeConnections,
+            idleConnections,
+            totalConnections,
+            utilizationPercent: Math.round((activeConnections / totalConnections) * 100),
+        };
+        this.logger.debug('Connection pool metrics', logContext);
+    }
+    /**
+     * Log transaction start
+     */
+    logTransactionStart(transactionId, context) {
+        const logContext = {
+            ...context,
+            operation: 'db_transaction_start',
+            transactionId,
+        };
+        this.logger.info(`Transaction started: ${transactionId}`, logContext);
+    }
+    /**
+     * Log transaction commit
+     */
+    logTransactionCommit(transactionId, duration, context) {
+        const logContext = {
+            ...context,
+            operation: 'db_transaction_commit',
+            transactionId,
+            duration,
+        };
+        this.logger.info(`Transaction committed: ${transactionId} in ${duration}ms`, logContext);
+    }
+    /**
+     * Log transaction rollback
+     */
+    logTransactionRollback(transactionId, duration, reason, context) {
+        const logContext = {
+            ...context,
+            operation: 'db_transaction_rollback',
+            transactionId,
+            duration,
+            reason,
+        };
+        this.logger.warn(`Transaction rolled back: ${transactionId} after ${duration}ms`, logContext);
+    }
+    /**
+     * Log batch operation
+     */
+    logBatchOperation(operation, model, itemCount, duration, success, context) {
+        const logContext = {
+            ...context,
+            operation: `db_batch_${operation.toLowerCase()}`,
+            model,
+            itemCount,
+            duration,
+            success,
+            itemsPerSecond: Math.round((itemCount / duration) * 1000),
+        };
+        if (success) {
+            this.logger.info(`Batch ${operation} on ${model}: ${itemCount} items in ${duration}ms`, logContext);
+        }
+        else {
+            this.logger.error(`Batch ${operation} on ${model} failed: ${itemCount} items in ${duration}ms`, logContext);
+        }
+    }
+    /**
+     * Log data validation
+     */
+    logDataValidation(model, isValid, errors, context) {
+        const logContext = {
+            ...context,
+            operation: 'db_validation',
+            model,
+            isValid,
+            ...(errors && { errors, errorCount: errors.length }),
+        };
+        if (isValid) {
+            this.logger.debug(`Data validation passed for ${model}`, logContext);
+        }
+        else {
+            this.logger.warn(`Data validation failed for ${model}`, logContext);
+        }
+    }
+    /**
+     * Log constraint violation
+     */
+    logConstraintViolation(model, constraint, value, context) {
+        const logContext = {
+            ...context,
+            operation: 'db_constraint_violation',
+            model,
+            constraint,
+            value: typeof value === 'object' ? JSON.stringify(value) : value,
+        };
+        this.logger.warn(`Constraint violation on ${model}: ${constraint}`, logContext);
+    }
+    /**
+     * Log connection error
+     */
+    logConnectionError(error, context) {
+        const logContext = {
+            ...context,
+            operation: 'db_connection_error',
+            errorCode: error.code,
+            errorMessage: error.message,
+        };
+        this.logger.error('Database connection error', logContext, error);
+    }
+    /**
+     * Log authentication error
+     */
+    logAuthenticationError(reason, context) {
+        const logContext = {
+            ...context,
+            operation: 'db_authentication_error',
+            reason,
+        };
+        this.logger.error('Database authentication failed', logContext);
+    }
+    /**
+     * Log SSL/TLS connection
+     */
+    logSSLConnection(protocol, cipher, context) {
+        const logContext = {
+            ...context,
+            operation: 'db_ssl_connection',
+            protocol,
+            cipher,
+        };
+        this.logger.info('Secure database connection established', logContext);
+    }
+    /**
+     * Get logger instance for direct use
+     */
+    getLogger() {
+        return this.logger;
+    }
+}
+exports.DatabaseOperationLogger = DatabaseOperationLogger;
+/**
+ * Create a singleton instance of DatabaseOperationLogger
+ */
+let dbOperationLogger;
+function getDatabaseOperationLogger() {
+    if (!dbOperationLogger) {
+        dbOperationLogger = new DatabaseOperationLogger();
+    }
+    return dbOperationLogger;
+}
+
+
+/***/ }),
+
+/***/ 8529:
+/***/ ((__unused_webpack_module, exports) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.validateCreateRequest = validateCreateRequest;
+exports.validateUpdateRequest = validateUpdateRequest;
+function validateCreateRequest(data) {
+    const errors = [];
+    // Validate required fields
+    if (!data.name || typeof data.name !== 'string' || data.name.trim().length < 2) {
+        errors.push("Name is required and must be at least 2 characters long");
+    }
+    if (!data.title || typeof data.title !== 'string' || data.title.trim().length < 2) {
+        errors.push("Title is required and must be at least 2 characters long");
+    }
+    if (!data.location || typeof data.location !== 'string' || data.location.trim().length < 2) {
+        errors.push("Location is required and must be at least 2 characters long");
+    }
+    if (!data.imagePath || typeof data.imagePath !== 'string' || data.imagePath.trim().length === 0) {
+        errors.push("Image path is required");
+    }
+    // Validate rating range (0-5)
+    if (data.rating === undefined || data.rating === null || typeof data.rating !== 'number') {
+        errors.push("Rating is required and must be a number");
+    }
+    else if (data.rating < 0 || data.rating > 5) {
+        errors.push("Rating must be between 0 and 5");
+    }
+    // Validate years of experience
+    if (data.yearsExperience === undefined || data.yearsExperience === null || typeof data.yearsExperience !== 'number') {
+        errors.push("Years of experience is required and must be a number");
+    }
+    else if (data.yearsExperience < 0 || data.yearsExperience > 50) {
+        errors.push("Years of experience must be between 0 and 50");
+    }
+    // Validate gender
+    if (!data.gender || typeof data.gender !== 'string' || data.gender.trim().length === 0) {
+        errors.push("Gender is required");
+    }
+    else {
+        const validGenders = ['Male', 'Female', 'Other', 'Prefer not to say'];
+        if (!validGenders.includes(data.gender)) {
+            errors.push("Gender must be one of: Male, Female, Other, Prefer not to say");
+        }
+    }
+    // Validate language
+    if (!data.language || !Array.isArray(data.language) || data.language.length === 0) {
+        errors.push("Language is required and must be a non-empty array");
+    }
+    else {
+        const validLanguages = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Chinese', 'Japanese', 'Korean', 'Arabic', 'Hindi', 'Russian'];
+        for (const lang of data.language) {
+            if (typeof lang !== 'string' || lang.trim().length === 0) {
+                errors.push("All language entries must be non-empty strings");
+                break;
+            }
+            if (!validLanguages.includes(lang)) {
+                errors.push(`Invalid language: ${lang}. Valid languages are: ${validLanguages.join(', ')}`);
+                break;
+            }
+        }
+    }
+    return errors;
+}
+function validateUpdateRequest(data) {
+    const errors = [];
+    if (data.name !== undefined) {
+        if (typeof data.name !== 'string' || data.name.trim().length < 2) {
+            errors.push("Name must be at least 2 characters long");
+        }
+    }
+    if (data.title !== undefined) {
+        if (typeof data.title !== 'string' || data.title.trim().length < 2) {
+            errors.push("Title must be at least 2 characters long");
+        }
+    }
+    if (data.location !== undefined) {
+        if (typeof data.location !== 'string' || data.location.trim().length < 2) {
+            errors.push("Location must be at least 2 characters long");
+        }
+    }
+    if (data.rating !== undefined) {
+        if (typeof data.rating !== 'number' || data.rating < 0 || data.rating > 5) {
+            errors.push("Rating must be a number between 0 and 5");
+        }
+    }
+    if (data.yearsExperience !== undefined) {
+        if (typeof data.yearsExperience !== 'number' || data.yearsExperience < 0 || data.yearsExperience > 50) {
+            errors.push("Years of experience must be a number between 0 and 50");
+        }
+    }
+    if (data.imagePath !== undefined) {
+        if (typeof data.imagePath !== 'string' || data.imagePath.trim().length === 0) {
+            errors.push("Image path cannot be empty");
+        }
+    }
+    if (data.isActive !== undefined) {
+        if (typeof data.isActive !== 'boolean') {
+            errors.push("isActive must be a boolean value");
+        }
+    }
+    if (data.gender !== undefined) {
+        if (typeof data.gender !== 'string' || data.gender.trim().length === 0) {
+            errors.push("Gender must be a non-empty string");
+        }
+        else {
+            const validGenders = ['Male', 'Female', 'Other', 'Prefer not to say'];
+            if (!validGenders.includes(data.gender)) {
+                errors.push("Gender must be one of: Male, Female, Other, Prefer not to say");
+            }
+        }
+    }
+    if (data.language !== undefined) {
+        if (!Array.isArray(data.language) || data.language.length === 0) {
+            errors.push("Language must be a non-empty array");
+        }
+        else {
+            const validLanguages = ['English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Chinese', 'Japanese', 'Korean', 'Arabic', 'Hindi', 'Russian'];
+            for (const lang of data.language) {
+                if (typeof lang !== 'string' || lang.trim().length === 0) {
+                    errors.push("All language entries must be non-empty strings");
+                    break;
+                }
+                if (!validLanguages.includes(lang)) {
+                    errors.push(`Invalid language: ${lang}. Valid languages are: ${validLanguages.join(', ')}`);
+                    break;
+                }
+            }
+        }
+    }
+    return errors;
+}
+
+
+/***/ }),
+
+/***/ 8611:
+/***/ ((module) => {
+
+"use strict";
+module.exports = require("http");
+
+/***/ }),
+
+/***/ 8902:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -13628,18 +14406,18 @@ const inferPhysicalRegion = async () => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 9023
-(module) {
+/***/ 9023:
+/***/ ((module) => {
 
 "use strict";
 module.exports = require("util");
 
-/***/ },
+/***/ }),
 
-/***/ 9196
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 9196:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -13793,7 +14571,7 @@ const stringEquals = (value1, value2) => value1 === value2;
 
 ;// ../../../node_modules/@smithy/util-endpoints/dist-es/lib/substring.js
 const substring = (input, start, stop, reverse) => {
-    if (start >= stop || input.length < stop) {
+    if (start >= stop || input.length < stop || /[^\u0000-\u007f]/.test(input)) {
         return null;
     }
     if (!reverse) {
@@ -14117,10 +14895,10 @@ const resolveEndpoint = (ruleSetObject, options) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 9206
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 9206:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -14145,10 +14923,10 @@ const INVOCATION_ID_HEADER = "amz-sdk-invocation-id";
 const REQUEST_HEADER = "amz-sdk-request";
 
 
-/***/ },
+/***/ }),
 
-/***/ 9337
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 9337:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -14169,10 +14947,10 @@ const isValidHostLabel = (value, allowSubDomains = false) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 9373
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 9373:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -14193,10 +14971,10 @@ const fromBase64 = (input) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 9381
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 9381:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -14249,10 +15027,10 @@ const memoize = (provider, isExpired, requiresRefresh) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 9405
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 9405:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -14445,334 +15223,10 @@ const getUserAgentPlugin = (config) => ({
 });
 
 
-/***/ },
+/***/ }),
 
-/***/ 9444
-(__unused_webpack_module, exports, __webpack_require__) {
-
-"use strict";
-
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.metricsService = exports.CloudWatchMetricsService = void 0;
-const client_cloudwatch_1 = __webpack_require__(1564);
-/**
- * CloudWatch Metrics Service
- * Handles publishing custom metrics to CloudWatch for monitoring and alerting
- */
-class CloudWatchMetricsService {
-    constructor(region = process.env.AWS_REGION || "us-east-1") {
-        this.namespace = "BedrockHealth";
-        this.cloudwatch = new client_cloudwatch_1.CloudWatchClient({ region });
-    }
-    /**
-     * Record database operation metrics
-     */
-    async recordDatabaseOperation(operation, duration, success, recordCount) {
-        const metricData = {
-            Namespace: `${this.namespace}/Database`,
-            MetricData: [
-                {
-                    MetricName: "OperationDuration",
-                    Value: duration,
-                    Unit: "Milliseconds",
-                    Timestamp: new Date(),
-                    Dimensions: [
-                        { Name: "Operation", Value: operation },
-                        { Name: "Status", Value: success ? "Success" : "Failure" }
-                    ]
-                },
-                {
-                    MetricName: "OperationCount",
-                    Value: 1,
-                    Unit: "Count",
-                    Timestamp: new Date(),
-                    Dimensions: [
-                        { Name: "Operation", Value: operation },
-                        { Name: "Status", Value: success ? "Success" : "Failure" }
-                    ]
-                }
-            ]
-        };
-        if (recordCount !== undefined) {
-            metricData.MetricData?.push({
-                MetricName: "RecordsProcessed",
-                Value: recordCount,
-                Unit: "Count",
-                Timestamp: new Date(),
-                Dimensions: [{ Name: "Operation", Value: operation }]
-            });
-        }
-        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand(metricData));
-    }
-    /**
-     * Record data transformation metrics
-     */
-    async recordTransformationOperation(transformationType, duration, recordCount, success = true) {
-        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
-            Namespace: `${this.namespace}/Transformation`,
-            MetricData: [
-                {
-                    MetricName: "TransformationDuration",
-                    Value: duration,
-                    Unit: "Milliseconds",
-                    Timestamp: new Date(),
-                    Dimensions: [
-                        { Name: "Type", Value: transformationType },
-                        { Name: "Status", Value: success ? "Success" : "Failure" }
-                    ]
-                },
-                {
-                    MetricName: "RecordsTransformed",
-                    Value: recordCount,
-                    Unit: "Count",
-                    Timestamp: new Date(),
-                    Dimensions: [
-                        { Name: "Type", Value: transformationType },
-                        { Name: "Status", Value: success ? "Success" : "Failure" }
-                    ]
-                }
-            ]
-        }));
-    }
-    /**
-     * Record API error metrics
-     */
-    async recordApiError(endpoint, statusCode, errorType) {
-        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
-            Namespace: `${this.namespace}/API`,
-            MetricData: [
-                {
-                    MetricName: "ApiError",
-                    Value: 1,
-                    Unit: "Count",
-                    Timestamp: new Date(),
-                    Dimensions: [
-                        { Name: "Endpoint", Value: endpoint },
-                        { Name: "StatusCode", Value: statusCode.toString() },
-                        { Name: "ErrorType", Value: errorType }
-                    ]
-                }
-            ]
-        }));
-    }
-    /**
-     * Record API request metrics
-     */
-    async recordApiRequest(endpoint, method, statusCode, duration) {
-        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
-            Namespace: `${this.namespace}/API`,
-            MetricData: [
-                {
-                    MetricName: "RequestCount",
-                    Value: 1,
-                    Unit: "Count",
-                    Timestamp: new Date(),
-                    Dimensions: [
-                        { Name: "Endpoint", Value: endpoint },
-                        { Name: "Method", Value: method },
-                        { Name: "StatusCode", Value: statusCode.toString() }
-                    ]
-                },
-                {
-                    MetricName: "RequestDuration",
-                    Value: duration,
-                    Unit: "Milliseconds",
-                    Timestamp: new Date(),
-                    Dimensions: [
-                        { Name: "Endpoint", Value: endpoint },
-                        { Name: "Method", Value: method }
-                    ]
-                }
-            ]
-        }));
-    }
-    /**
-     * Record connection pool metrics
-     */
-    async recordConnectionPoolMetrics(activeConnections, idleConnections, maxConnections) {
-        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
-            Namespace: `${this.namespace}/ConnectionPool`,
-            MetricData: [
-                {
-                    MetricName: "ActiveConnections",
-                    Value: activeConnections,
-                    Unit: "Count",
-                    Timestamp: new Date()
-                },
-                {
-                    MetricName: "IdleConnections",
-                    Value: idleConnections,
-                    Unit: "Count",
-                    Timestamp: new Date()
-                },
-                {
-                    MetricName: "PoolUtilization",
-                    Value: (activeConnections / maxConnections) * 100,
-                    Unit: "Percent",
-                    Timestamp: new Date()
-                }
-            ]
-        }));
-    }
-    /**
-     * Record query performance metrics
-     */
-    async recordQueryPerformance(queryType, duration, rowsAffected, success = true) {
-        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
-            Namespace: `${this.namespace}/Query`,
-            MetricData: [
-                {
-                    MetricName: "QueryDuration",
-                    Value: duration,
-                    Unit: "Milliseconds",
-                    Timestamp: new Date(),
-                    Dimensions: [
-                        { Name: "QueryType", Value: queryType },
-                        { Name: "Status", Value: success ? "Success" : "Failure" }
-                    ]
-                },
-                {
-                    MetricName: "RowsAffected",
-                    Value: rowsAffected,
-                    Unit: "Count",
-                    Timestamp: new Date(),
-                    Dimensions: [{ Name: "QueryType", Value: queryType }]
-                }
-            ]
-        }));
-    }
-    /**
-     * Record data validation metrics
-     */
-    async recordDataValidation(validationType, recordsChecked, recordsValid, recordsInvalid) {
-        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
-            Namespace: `${this.namespace}/DataValidation`,
-            MetricData: [
-                {
-                    MetricName: "RecordsChecked",
-                    Value: recordsChecked,
-                    Unit: "Count",
-                    Timestamp: new Date(),
-                    Dimensions: [{ Name: "ValidationType", Value: validationType }]
-                },
-                {
-                    MetricName: "RecordsValid",
-                    Value: recordsValid,
-                    Unit: "Count",
-                    Timestamp: new Date(),
-                    Dimensions: [{ Name: "ValidationType", Value: validationType }]
-                },
-                {
-                    MetricName: "RecordsInvalid",
-                    Value: recordsInvalid,
-                    Unit: "Count",
-                    Timestamp: new Date(),
-                    Dimensions: [{ Name: "ValidationType", Value: validationType }]
-                },
-                {
-                    MetricName: "ValidationSuccessRate",
-                    Value: (recordsValid / recordsChecked) * 100,
-                    Unit: "Percent",
-                    Timestamp: new Date(),
-                    Dimensions: [{ Name: "ValidationType", Value: validationType }]
-                }
-            ]
-        }));
-    }
-    /**
-     * Record migration metrics
-     */
-    async recordMigrationProgress(recordsProcessed, recordsTotal, duration, success = true) {
-        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
-            Namespace: `${this.namespace}/Migration`,
-            MetricData: [
-                {
-                    MetricName: "RecordsProcessed",
-                    Value: recordsProcessed,
-                    Unit: "Count",
-                    Timestamp: new Date()
-                },
-                {
-                    MetricName: "RecordsTotal",
-                    Value: recordsTotal,
-                    Unit: "Count",
-                    Timestamp: new Date()
-                },
-                {
-                    MetricName: "ProgressPercentage",
-                    Value: (recordsProcessed / recordsTotal) * 100,
-                    Unit: "Percent",
-                    Timestamp: new Date()
-                },
-                {
-                    MetricName: "MigrationDuration",
-                    Value: duration,
-                    Unit: "Seconds",
-                    Timestamp: new Date(),
-                    Dimensions: [
-                        { Name: "Status", Value: success ? "Success" : "Failure" }
-                    ]
-                }
-            ]
-        }));
-    }
-    /**
-     * Record error metrics
-     */
-    async recordError(errorType, errorMessage, context) {
-        const dimensions = [{ Name: "ErrorType", Value: errorType }];
-        if (context?.endpoint) {
-            dimensions.push({ Name: "Endpoint", Value: context.endpoint });
-        }
-        if (context?.operation) {
-            dimensions.push({ Name: "Operation", Value: context.operation });
-        }
-        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
-            Namespace: `${this.namespace}/Errors`,
-            MetricData: [
-                {
-                    MetricName: "ErrorCount",
-                    Value: 1,
-                    Unit: "Count",
-                    Timestamp: new Date(),
-                    Dimensions: dimensions
-                }
-            ]
-        }));
-    }
-    /**
-     * Record custom metric
-     */
-    async recordCustomMetric(metricName, value, unit = "None", dimensions) {
-        const metricDimensions = dimensions
-            ? Object.entries(dimensions).map(([name, value]) => ({
-                Name: name,
-                Value: value
-            }))
-            : undefined;
-        await this.cloudwatch.send(new client_cloudwatch_1.PutMetricDataCommand({
-            Namespace: this.namespace,
-            MetricData: [
-                {
-                    MetricName: metricName,
-                    Value: value,
-                    Unit: unit,
-                    Timestamp: new Date(),
-                    Dimensions: metricDimensions
-                }
-            ]
-        }));
-    }
-}
-exports.CloudWatchMetricsService = CloudWatchMetricsService;
-// Export singleton instance
-exports.metricsService = new CloudWatchMetricsService();
-
-
-/***/ },
-
-/***/ 9467
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 9467:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -14785,10 +15239,10 @@ const DEFAULT_PROFILE = "default";
 const getProfileName = (init) => init.profile || process.env[ENV_PROFILE] || DEFAULT_PROFILE;
 
 
-/***/ },
+/***/ }),
 
-/***/ 9562
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 9562:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 
@@ -14968,17 +15422,17 @@ const getRecursionDetectionPlugin = (options) => ({
 });
 
 
-/***/ },
+/***/ }),
 
-/***/ 9630
-(module, __unused_webpack_exports, __webpack_require__) {
+/***/ 9630:
+/***/ ((module, __unused_webpack_exports, __webpack_require__) => {
 
 module.exports = { ...__webpack_require__(4715) }
 
-/***/ },
+/***/ }),
 
-/***/ 9786
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 9786:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -15040,10 +15494,10 @@ const parseIni = (iniData) => {
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 9825
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 9825:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -15067,186 +15521,18 @@ const resolveAwsRegionExtensionConfiguration = (awsRegionExtensionConfiguration)
 };
 
 
-/***/ },
+/***/ }),
 
-/***/ 9884
-(__unused_webpack_module, exports, __webpack_require__) {
-
-"use strict";
-
-/**
- * Prisma Service Layer
- * Provides singleton instance of Prisma Client for all Lambda functions
- * Handles connection pooling and lifecycle management
- * Integrates logging and CloudWatch metrics
- */
-Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.getPrisma = getPrisma;
-exports.disconnectPrisma = disconnectPrisma;
-exports.checkDatabaseHealth = checkDatabaseHealth;
-exports.executeTransaction = executeTransaction;
-const client_1 = __webpack_require__(8116);
-const logger_1 = __webpack_require__(8682);
-const database_operation_logger_1 = __webpack_require__(1324);
-const cloudwatch_metrics_service_1 = __webpack_require__(9444);
-let prisma = null;
-const logger = new logger_1.Logger('PrismaService');
-const dbLogger = (0, database_operation_logger_1.getDatabaseOperationLogger)();
-const metricsService = new cloudwatch_metrics_service_1.CloudWatchMetricsService();
-/**
- * Get or create Prisma Client instance
- * Uses singleton pattern to reuse connections across Lambda invocations
- * Integrates logging and metrics collection
- */
-function getPrisma() {
-    if (!prisma) {
-        prisma = new client_1.PrismaClient({
-            log: process.env.LOG_LEVEL === 'debug'
-                ? ['query', 'error', 'warn']
-                : ['error'],
-            errorFormat: 'pretty',
-        });
-        // Set up event listeners for logging and metrics
-        setupPrismaLogging(prisma);
-        setupPrismaMetrics(prisma);
-        // Handle connection errors
-        prisma.$on('error', (e) => {
-            logger.error('Prisma error event', {
-                operation: 'prisma_error',
-                errorCode: e.code,
-                errorMessage: e.message,
-            }, e);
-            metricsService.recordError('PrismaError', e.message, { operation: 'connection' }).catch(err => {
-                logger.error('Failed to record error metrics', { error: err.message });
-            });
-        });
-    }
-    return prisma;
-}
-/**
- * Set up logging for Prisma operations
- */
-function setupPrismaLogging(prismaClient) {
-    prismaClient.$on('query', (e) => {
-        const duration = e.duration;
-        logger.debug(`Prisma query executed in ${duration}ms`, {
-            operation: 'prisma_query',
-            duration,
-            query: e.query.substring(0, 200),
-        });
-        // Log slow queries
-        if (duration > 1000) {
-            logger.warn(`Slow Prisma query detected: ${duration}ms`, {
-                operation: 'prisma_slow_query',
-                duration,
-                query: e.query.substring(0, 200),
-            });
-        }
-    });
-}
-/**
- * Set up metrics collection for Prisma operations
- */
-function setupPrismaMetrics(prismaClient) {
-    prismaClient.$on('query', (e) => {
-        const duration = e.duration;
-        // Record query performance metrics
-        metricsService.recordQueryPerformance('query', duration, 0, true).catch(err => {
-            logger.error('Failed to record query metrics', { error: err.message });
-        });
-    });
-}
-/**
- * Disconnect Prisma Client
- * Call this during Lambda shutdown or in tests
- */
-async function disconnectPrisma() {
-    if (prisma) {
-        await prisma.$disconnect();
-        prisma = null;
-    }
-}
-/**
- * Health check for database connection
- */
-async function checkDatabaseHealth() {
-    try {
-        const prismaClient = getPrisma();
-        const startTime = Date.now();
-        await prismaClient.$queryRaw `SELECT 1`;
-        const duration = Date.now() - startTime;
-        logger.info('Database health check passed', {
-            operation: 'health_check',
-            duration,
-        });
-        metricsService.recordCustomMetric('HealthCheckLatency', duration, 'Milliseconds').catch(err => {
-            logger.error('Failed to record health check metrics', { error: err.message });
-        });
-        return true;
-    }
-    catch (error) {
-        logger.error('Database health check failed', {
-            operation: 'health_check_error',
-        }, error);
-        metricsService.recordError('HealthCheckFailed', error.message, { operation: 'health_check' }).catch(err => {
-            logger.error('Failed to record error metrics', { error: err.message });
-        });
-        return false;
-    }
-}
-/**
- * Execute a transaction with logging and metrics
- * Useful for operations that need to be atomic
- */
-async function executeTransaction(callback, transactionName = 'transaction') {
-    const prismaClient = getPrisma();
-    const transactionId = `${transactionName}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    const startTime = Date.now();
-    dbLogger.logTransactionStart(transactionId, {
-        operation: 'transaction_start',
-        transactionName,
-    });
-    try {
-        const result = await prismaClient.$transaction(callback);
-        const duration = Date.now() - startTime;
-        dbLogger.logTransactionCommit(transactionId, duration, {
-            operation: 'transaction_commit',
-            transactionName,
-        });
-        metricsService.recordDatabaseOperation('transaction', duration, true, 1).catch(err => {
-            logger.error('Failed to record transaction metrics', { error: err.message });
-        });
-        return result;
-    }
-    catch (error) {
-        const duration = Date.now() - startTime;
-        dbLogger.logTransactionRollback(transactionId, duration, error.message, {
-            operation: 'transaction_rollback',
-            transactionName,
-        });
-        metricsService.recordDatabaseOperation('transaction', duration, false, 1).catch(err => {
-            logger.error('Failed to record transaction metrics', { error: err.message });
-        });
-        metricsService.recordError('TransactionFailed', error.message, { operation: 'transaction' }).catch(err => {
-            logger.error('Failed to record error metrics', { error: err.message });
-        });
-        throw error;
-    }
-}
-
-
-/***/ },
-
-/***/ 9896
-(module) {
+/***/ 9896:
+/***/ ((module) => {
 
 "use strict";
 module.exports = require("fs");
 
-/***/ },
+/***/ }),
 
-/***/ 9912
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/***/ 9912:
+/***/ ((__unused_webpack_module, __webpack_exports__, __webpack_require__) => {
 
 "use strict";
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
@@ -15256,7 +15542,7 @@ const IP_V4_REGEX = new RegExp(`^(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]\\d|\\d)(?:\\
 const isIpAddress = (value) => IP_V4_REGEX.test(value) || (value.startsWith("[") && value.endsWith("]"));
 
 
-/***/ }
+/***/ })
 
 /******/ 	});
 /************************************************************************/
@@ -15434,12 +15720,12 @@ var exports = __webpack_exports__;
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.handler = void 0;
-const error_handling_1 = __webpack_require__(8885);
-const validation_1 = __webpack_require__(5131);
-const logger_1 = __webpack_require__(8682);
-const prisma_service_1 = __webpack_require__(9884);
-const therapist_service_1 = __webpack_require__(7456);
-const therapist_profile_service_1 = __webpack_require__(7236);
+const error_handling_1 = __webpack_require__(5299);
+const validation_1 = __webpack_require__(8529);
+const logger_1 = __webpack_require__(2556);
+const prisma_service_1 = __webpack_require__(7630);
+const therapist_service_1 = __webpack_require__(6814);
+const therapist_profile_service_1 = __webpack_require__(6318);
 const SERVICE_NAME = 'therapists';
 const logger = (0, logger_1.createLogger)(SERVICE_NAME);
 const errorHandler = (0, error_handling_1.createErrorHandler)(SERVICE_NAME);
@@ -15474,6 +15760,45 @@ function jsonResponse(statusCode, body) {
         statusCode,
         body
     });
+}
+async function resolveTherapistId(id, event) {
+    if (id === 'me') {
+        let cognitoId = null;
+        let email = null;
+        // First attempt: API Gateway Authorizer context
+        const claims = event.requestContext?.authorizer?.jwt?.claims || event.requestContext?.authorizer?.claims;
+        if (claims) {
+            cognitoId = claims.sub || claims.username;
+            email = claims.email;
+        }
+        // Second attempt: Decode Authorization header directly
+        if (!cognitoId && event.headers?.authorization) {
+            try {
+                const token = event.headers.authorization.replace('Bearer ', '');
+                const payloadStr = Buffer.from(token.split('.')[1], 'base64').toString('utf8');
+                const payload = JSON.parse(payloadStr);
+                cognitoId = payload.sub || payload.username;
+                email = payload.email;
+            }
+            catch (e) {
+                // ignore parsing error
+            }
+        }
+        // Attempt lookup by cognitoId
+        if (cognitoId) {
+            const t = await therapistService.getTherapistByCognitoId(cognitoId);
+            if (t)
+                return t.id;
+        }
+        // Fallback: lookup by email
+        if (email) {
+            const t = await therapistService.getTherapistByEmail(email);
+            if (t)
+                return t.id;
+        }
+        return NaN;
+    }
+    return parseInt(id);
 }
 const handlerImpl = async (event) => {
     // Parse event if it's a string
@@ -15564,6 +15889,10 @@ const handlerImpl = async (event) => {
                     yearsOfExperience: body.yearsExperience,
                     profilePhoto: body.imagePath,
                     location: body.location,
+                    bio: body.bio,
+                    phone: body.phone,
+                    sessionFees: body.sessionFees,
+                    introFee: body.introFee,
                 });
                 const dbTime = Date.now() - dbStart;
                 logger.logDatabaseOperation('create', 'therapist', true, dbTime, {
@@ -15713,57 +16042,6 @@ const handlerImpl = async (event) => {
                 return jsonResponse(errorResponse.statusCode, errorResponse.body);
             }
         }
-        // GET /therapists/me — resolve the calling therapist's integer ID from their Cognito JWT
-        if (path === "/therapists/me" && method === "GET") {
-            try {
-                const authHeader = parsedEvent.headers?.Authorization || parsedEvent.headers?.authorization || '';
-                const token = authHeader.replace(/^Bearer\s+/i, '');
-                if (!token) {
-                    return jsonResponse(401, JSON.stringify({ error: 'Missing Authorization header' }));
-                }
-                const payloadBase64 = token.split('.')[1];
-                if (!payloadBase64) {
-                    return jsonResponse(401, JSON.stringify({ error: 'Invalid token format' }));
-                }
-                const payload = JSON.parse(Buffer.from(payloadBase64, 'base64').toString('utf8'));
-                const cognitoSub = payload.sub;
-                const email = payload.email;
-                if (!cognitoSub && !email) {
-                    return jsonResponse(401, JSON.stringify({ error: 'Token missing sub and email claims' }));
-                }
-                let user = null;
-                if (cognitoSub) {
-                    user = await prisma.user.findUnique({
-                        where: { cognitoId: cognitoSub },
-                        include: { therapistProfile: true }
-                    });
-                }
-                if (!user && email) {
-                    user = await prisma.user.findUnique({
-                        where: { email },
-                        include: { therapistProfile: true }
-                    });
-                    if (user && cognitoSub && !user.cognitoId) {
-                        user = await prisma.user.update({
-                            where: { id: user.id },
-                            data: { cognitoId: cognitoSub },
-                            include: { therapistProfile: true }
-                        });
-                    }
-                }
-                if (!user) {
-                    return jsonResponse(404, JSON.stringify({ error: 'Therapist not found' }));
-                }
-                // Return full profile data converted to snake_case, wrapped in standard success envelope
-                const meResponse = toSnakeCase(user);
-                const successResponse = errorHandler.formatSuccessResponse(meResponse, requestId);
-                return jsonResponse(successResponse.statusCode, successResponse.body);
-            }
-            catch (err) {
-                logger.error('Error in /therapists/me', { error: err instanceof Error ? err.message : String(err) });
-                return jsonResponse(500, JSON.stringify({ error: 'Internal server error' }));
-            }
-        }
         // Handle therapist-specific routes
         const doctorIdMatch = path.match(/^\/therapists\/([^\/]+)$/);
         if (doctorIdMatch) {
@@ -15774,7 +16052,7 @@ const handlerImpl = async (event) => {
                 const monitor = new logger_1.PerformanceMonitor(logger, 'get_therapist', doctorContext);
                 logger.info('Fetching therapist', doctorContext);
                 try {
-                    const therapistId = parseInt(doctorId);
+                    const therapistId = await resolveTherapistId(doctorId, parsedEvent);
                     if (isNaN(therapistId)) {
                         logger.warn('Invalid therapist ID format', doctorContext);
                         monitor.end(false);
@@ -15845,7 +16123,7 @@ const handlerImpl = async (event) => {
                     fieldsToUpdate: Object.keys(body)
                 });
                 try {
-                    const therapistId = parseInt(doctorId);
+                    const therapistId = await resolveTherapistId(doctorId, parsedEvent);
                     if (isNaN(therapistId)) {
                         logger.warn('Invalid therapist ID format', doctorContext);
                         monitor.end(false);
@@ -15890,86 +16168,82 @@ const handlerImpl = async (event) => {
                     }
                     // Prepare update data
                     const updateTherapistData = {};
-                    // Accept combined 'name' field OR separate firstName/lastName
-                    if (updateData.firstName !== undefined) {
-                        updateTherapistData.firstName = updateData.firstName;
-                    }
-                    if (updateData.lastName !== undefined) {
-                        updateTherapistData.lastName = updateData.lastName;
-                    }
-                    if (updateData.first_name !== undefined && !updateData.firstName) {
-                        updateTherapistData.firstName = updateData.first_name;
-                    }
-                    if (updateData.last_name !== undefined && !updateData.lastName) {
-                        updateTherapistData.lastName = updateData.last_name;
-                    }
-                    if (updateData.name && !updateData.firstName && !updateData.first_name) {
+                    if (updateData.name) {
                         const nameParts = updateData.name.split(' ');
                         updateTherapistData.firstName = nameParts[0] || '';
                         updateTherapistData.lastName = nameParts.slice(1).join(' ') || '';
                     }
+                    else {
+                        if (updateData.firstName !== undefined)
+                            updateTherapistData.firstName = updateData.firstName;
+                        if (updateData.lastName !== undefined)
+                            updateTherapistData.lastName = updateData.lastName;
+                    }
                     if (updateData.isActive !== undefined) {
                         updateTherapistData.isActive = updateData.isActive;
                     }
-                    // Map bio correctly — bio field takes priority over legacy title
+                    if (updateData.title !== undefined) {
+                        updateTherapistData.bio = updateData.title;
+                    }
                     if (updateData.bio !== undefined) {
                         updateTherapistData.bio = updateData.bio;
-                    } else if (updateData.title !== undefined) {
-                        updateTherapistData.bio = updateData.title;
                     }
                     if (updateData.gender !== undefined) {
                         updateTherapistData.gender = updateData.gender;
                     }
-                    if (updateData.phone !== undefined) {
-                        updateTherapistData.phone = updateData.phone;
-                    }
-                    if (updateData.phoneNumber !== undefined && !updateData.phone) {
-                        updateTherapistData.phone = updateData.phoneNumber;
-                    }
                     if (updateData.languagesSpoken !== undefined) {
                         updateTherapistData.languagesSpoken = updateData.languagesSpoken;
-                    } else if (updateData.language !== undefined) {
+                    }
+                    else if (updateData.languages !== undefined) {
+                        updateTherapistData.languagesSpoken = updateData.languages;
+                    }
+                    else if (updateData.language !== undefined) {
                         updateTherapistData.languagesSpoken = updateData.language;
+                    }
+                    if (updateData.phone !== undefined) {
+                        updateTherapistData.phone = updateData.phone;
                     }
                     if (updateData.rating !== undefined) {
                         updateTherapistData.rating = updateData.rating;
                     }
                     if (updateData.yearsExperience !== undefined) {
                         updateTherapistData.yearsOfExperience = updateData.yearsExperience;
-                    } else if (updateData.yearsOfExperience !== undefined) {
-                        updateTherapistData.yearsOfExperience = updateData.yearsOfExperience;
                     }
-                    if (updateData.profilePhoto !== undefined) {
-                        updateTherapistData.profilePhoto = updateData.profilePhoto;
-                    } else if (updateData.imagePath !== undefined) {
+                    if (updateData.imagePath !== undefined) {
                         updateTherapistData.profilePhoto = updateData.imagePath;
-                    } else if (updateData.profileImageUrl !== undefined) {
-                        updateTherapistData.profilePhoto = updateData.profileImageUrl;
                     }
                     if (updateData.location !== undefined) {
                         updateTherapistData.location = updateData.location;
                     }
+                    if (updateData.sessionFees !== undefined) {
+                        updateTherapistData.sessionFees = updateData.sessionFees;
+                    }
+                    if (updateData.introFee !== undefined) {
+                        updateTherapistData.introFee = updateData.introFee;
+                    }
                     if (updateData.licenseNumber !== undefined) {
                         updateTherapistData.licenseNumber = updateData.licenseNumber;
                     }
+                    if (updateData.licenseState !== undefined) {
+                        updateTherapistData.licenseState = updateData.licenseState;
+                    }
+                    if (updateData.npi !== undefined) {
+                        updateTherapistData.npi = updateData.npi;
+                    }
                     if (updateData.clinicalSpecialties !== undefined) {
                         updateTherapistData.clinicalSpecialties = updateData.clinicalSpecialties;
-                    } else if (updateData.clinical_specialties !== undefined) {
-                        updateTherapistData.clinicalSpecialties = updateData.clinical_specialties;
+                    }
+                    else if (updateData.specialties !== undefined) {
+                        updateTherapistData.clinicalSpecialties = updateData.specialties;
                     }
                     if (updateData.therapeuticModalities !== undefined) {
                         updateTherapistData.therapeuticModalities = updateData.therapeuticModalities;
                     }
-                    if (updateData.sessionFees !== undefined) {
-                        updateTherapistData.sessionFees = typeof updateData.sessionFees === 'string' ? parseFloat(updateData.sessionFees) : updateData.sessionFees;
-                    } else if (updateData.session_fees !== undefined) {
-                        updateTherapistData.sessionFees = typeof updateData.session_fees === 'string' ? parseFloat(updateData.session_fees) : updateData.session_fees;
+                    if (updateData.sessionLengthsOffered !== undefined) {
+                        updateTherapistData.sessionLengthsOffered = updateData.sessionLengthsOffered;
                     }
-                    if (updateData.introFee !== undefined) {
-                        updateTherapistData.introFee = typeof updateData.introFee === 'string' ? parseFloat(updateData.introFee) : updateData.introFee;
-                    }
-                    if (updateData.regularFee !== undefined) {
-                        updateTherapistData.regularFee = typeof updateData.regularFee === 'string' ? parseFloat(updateData.regularFee) : updateData.regularFee;
+                    if (updateData.acceptedInsurances !== undefined) {
+                        updateTherapistData.acceptedInsurances = updateData.acceptedInsurances;
                     }
                     if (Object.keys(updateTherapistData).length === 0) {
                         logger.logValidationError(['no fields to update'], doctorContext);
@@ -16016,7 +16290,7 @@ const handlerImpl = async (event) => {
                 const monitor = new logger_1.PerformanceMonitor(logger, 'delete_therapist', doctorContext);
                 logger.info('Deleting therapist', doctorContext);
                 try {
-                    const therapistId = parseInt(doctorId);
+                    const therapistId = await resolveTherapistId(doctorId, parsedEvent);
                     if (isNaN(therapistId)) {
                         logger.warn('Invalid therapist ID format', doctorContext);
                         monitor.end(false);
@@ -16070,7 +16344,7 @@ const handlerImpl = async (event) => {
                 const monitor = new logger_1.PerformanceMonitor(logger, 'get_therapist_profile', profileContext);
                 logger.info('Fetching therapist profile', profileContext);
                 try {
-                    const therapistIdNum = parseInt(therapistId);
+                    const therapistIdNum = await resolveTherapistId(therapistId, parsedEvent);
                     if (isNaN(therapistIdNum)) {
                         logger.warn('Invalid therapist ID format', profileContext);
                         monitor.end(false);
@@ -16117,7 +16391,7 @@ const handlerImpl = async (event) => {
                 const body = parsedEvent.body ? JSON.parse(parsedEvent.body) : {};
                 logger.info('Processing therapist profile creation request', profileContext);
                 try {
-                    const therapistIdNum = parseInt(therapistId);
+                    const therapistIdNum = await resolveTherapistId(therapistId, parsedEvent);
                     if (isNaN(therapistIdNum)) {
                         logger.warn('Invalid therapist ID format', profileContext);
                         monitor.end(false);
@@ -16188,7 +16462,7 @@ const handlerImpl = async (event) => {
                     fieldsToUpdate: Object.keys(body)
                 });
                 try {
-                    const therapistIdNum = parseInt(therapistId);
+                    const therapistIdNum = await resolveTherapistId(therapistId, parsedEvent);
                     if (isNaN(therapistIdNum)) {
                         logger.warn('Invalid therapist ID format', profileContext);
                         monitor.end(false);
@@ -16209,35 +16483,45 @@ const handlerImpl = async (event) => {
                         });
                         return jsonResponse(errorResponse.statusCode, errorResponse.body);
                     }
-                    // Build update data for TherapistProfile — map all Flutter-sent fields
+                    // Build update data
                     const therapistUpdateData = {};
-                    if (body.specialties) therapistUpdateData.clinicalSpecialties = body.specialties;
-                    if (body.clinicalSpecialties) therapistUpdateData.clinicalSpecialties = body.clinicalSpecialties;
-                    if (body.clinical_specialties) therapistUpdateData.clinicalSpecialties = body.clinical_specialties;
-                    if (body.therapeuticModalities) therapistUpdateData.therapeuticModalities = body.therapeuticModalities;
-                    if (body.bio) therapistUpdateData.bio = body.bio;
-                    if (body.location) therapistUpdateData.location = body.location;
-                    if (body.licenseNumber) therapistUpdateData.licenseNumber = body.licenseNumber;
-                    if (body.languagesSpoken) therapistUpdateData.languagesSpoken = body.languagesSpoken;
-                    if (body.yearsOfExperience !== undefined) therapistUpdateData.yearsOfExperience = body.yearsOfExperience;
-                    if (body.yearsExperience !== undefined) therapistUpdateData.yearsOfExperience = body.yearsExperience;
-                    if (body.sessionFees !== undefined) therapistUpdateData.sessionFees = typeof body.sessionFees === 'string' ? parseFloat(body.sessionFees) : body.sessionFees;
-                    if (body.session_fees !== undefined) therapistUpdateData.sessionFees = typeof body.session_fees === 'string' ? parseFloat(body.session_fees) : body.session_fees;
-                    if (body.introFee !== undefined) therapistUpdateData.introFee = typeof body.introFee === 'string' ? parseFloat(body.introFee) : body.introFee;
-                    if (body.regularFee !== undefined) therapistUpdateData.regularFee = typeof body.regularFee === 'string' ? parseFloat(body.regularFee) : body.regularFee;
-                    if (body.profilePhoto || body.profileImageUrl) therapistUpdateData.profilePhoto = body.profilePhoto || body.profileImageUrl;
-                    // Also update User-level fields (firstName, lastName, phone, gender) via TherapistService
-                    const userUpdateData = {};
-                    if (body.firstName) userUpdateData.firstName = body.firstName;
-                    if (body.first_name && !body.firstName) userUpdateData.firstName = body.first_name;
-                    if (body.lastName) userUpdateData.lastName = body.lastName;
-                    if (body.last_name && !body.lastName) userUpdateData.lastName = body.last_name;
-                    if (body.phone) userUpdateData.phone = body.phone;
-                    if (body.phoneNumber && !body.phone) userUpdateData.phone = body.phoneNumber;
-                    if (body.gender) userUpdateData.gender = body.gender;
-                    // Merge user fields into update if any exist
-                    const mergedUpdate = { ...userUpdateData, ...therapistUpdateData };
-                    const updated = await therapistService.updateTherapist(therapistIdNum, mergedUpdate);
+                    if (body.specialties !== undefined)
+                        therapistUpdateData.clinicalSpecialties = body.specialties;
+                    if (body.clinicalSpecialties !== undefined)
+                        therapistUpdateData.clinicalSpecialties = body.clinicalSpecialties;
+                    if (body.bio !== undefined)
+                        therapistUpdateData.bio = body.bio;
+                    if (body.therapeuticModalities !== undefined)
+                        therapistUpdateData.therapeuticModalities = body.therapeuticModalities;
+                    if (body.languagesSpoken !== undefined)
+                        therapistUpdateData.languagesSpoken = body.languagesSpoken;
+                    if (body.language !== undefined)
+                        therapistUpdateData.languagesSpoken = body.language;
+                    if (body.sessionLengthsOffered !== undefined)
+                        therapistUpdateData.sessionLengthsOffered = body.sessionLengthsOffered;
+                    if (body.acceptedInsurances !== undefined)
+                        therapistUpdateData.acceptedInsurances = body.acceptedInsurances;
+                    if (body.sessionFees !== undefined)
+                        therapistUpdateData.sessionFees = body.sessionFees;
+                    if (body.introFee !== undefined)
+                        therapistUpdateData.introFee = body.introFee;
+                    if (body.regularFee !== undefined)
+                        therapistUpdateData.regularFee = body.regularFee;
+                    if (body.location !== undefined)
+                        therapistUpdateData.location = body.location;
+                    if (body.licenseNumber !== undefined)
+                        therapistUpdateData.licenseNumber = body.licenseNumber;
+                    if (body.licenseState !== undefined)
+                        therapistUpdateData.licenseState = body.licenseState;
+                    if (body.npi !== undefined)
+                        therapistUpdateData.npi = body.npi;
+                    if (body.yearsOfExperience !== undefined)
+                        therapistUpdateData.yearsOfExperience = body.yearsOfExperience;
+                    if (body.yearsExperience !== undefined)
+                        therapistUpdateData.yearsOfExperience = body.yearsExperience;
+                    if (body.acceptingNewClients !== undefined)
+                        therapistUpdateData.acceptingNewClients = body.acceptingNewClients;
+                    const updated = await therapistProfileService.updateProfile(therapistIdNum, therapistUpdateData);
                     const updatedResponse = toSnakeCase({
                         ...updated,
                     });
@@ -16286,4 +16570,4 @@ exports.handler = (0, logger_1.withLogging)(handlerImpl, logger);
 
 module.exports = __webpack_exports__;
 /******/ })()
-;// Updated Sat Feb 28 17:53:44 PST 2026
+;

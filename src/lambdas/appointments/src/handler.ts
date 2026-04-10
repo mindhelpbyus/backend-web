@@ -5,15 +5,38 @@ import { NotificationService, EmailChannel, WhatsAppChannel } from '../../../sha
 
 const prisma = new PrismaClient();
 
+import { getSecretsManagerService } from '../../../lib/secrets-manager-service';
+
 // Initialize Razorpay instance
 let razorpayInstance: Razorpay | null = null;
 
-function getRazorpayInstance(): Razorpay {
+async function getRazorpayInstance(): Promise<Razorpay> {
   if (!razorpayInstance) {
-    const keyId = process.env.RAZORPAY_KEY_ID;
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    let keyId = process.env.RAZORPAY_KEY_ID;
+    let keySecret = process.env.RAZORPAY_KEY_SECRET;
 
-    if (!keyId || !keySecret) {
+    // Check if keys are empty or CloudFormation template literals
+    const isMissingOrTemplate = (val?: string) => !val || val === '' || val.includes('{{resolve:');
+    
+    if (isMissingOrTemplate(keyId) || isMissingOrTemplate(keySecret)) {
+      const secretName = process.env.THIRD_PARTY_SECRET_NAME;
+      if (secretName) {
+        try {
+          const secretsManager = getSecretsManagerService();
+          const secretStr = await secretsManager.getSecret(secretName);
+          const secretObj = JSON.parse(secretStr);
+          keyId = secretObj.razorpayKeyId;
+          keySecret = secretObj.razorpayKeySecret;
+          // Store in environment to make it available for crypto validation
+          if (keyId) process.env.RAZORPAY_KEY_ID = keyId;
+          if (keySecret) process.env.RAZORPAY_KEY_SECRET = keySecret;
+        } catch (error) {
+          console.warn('Failed to dynamically load secrets from Secrets Manager:', error);
+        }
+      }
+    }
+
+    if (!keyId || !keySecret || keyId === '' || keySecret === '') {
       throw new Error('RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET environment variables are required');
     }
 
@@ -351,7 +374,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       console.log('Creating Razorpay order with data:', body);
 
       try {
-        const razorpay = getRazorpayInstance();
+        const razorpay = await getRazorpayInstance();
 
         // Create order with Razorpay
         const options = {
@@ -417,7 +440,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       console.log('Confirming payment with data:', body);
 
       try {
-        const razorpay = getRazorpayInstance();
+        const razorpay = await getRazorpayInstance();
 
         // Verify payment signature if provided
         if (body.razorpay_order_id && body.razorpay_payment_id && body.razorpay_signature) {

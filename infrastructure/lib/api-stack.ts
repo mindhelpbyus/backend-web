@@ -232,6 +232,7 @@ export class ApiStack extends cdk.Stack {
       {
         ...commonEnvironment,
         SERVICE_NAME: 'therapist-profile',
+        THIRD_PARTY_SECRET_NAME: thirdPartySecret.secretName,
         RAZORPAY_KEY_ID: `{{resolve:secretsmanager:${thirdPartySecret.secretArn}:SecretString:razorpayKeyId}}`,
         RAZORPAY_KEY_SECRET: `{{resolve:secretsmanager:${thirdPartySecret.secretArn}:SecretString:razorpayKeySecret}}`,
         RAZORPAY_ACCOUNT_NUMBER: `{{resolve:secretsmanager:${thirdPartySecret.secretArn}:SecretString:razorpayAccountNumber}}`,
@@ -268,6 +269,7 @@ export class ApiStack extends cdk.Stack {
       {
         ...commonEnvironment,
         SERVICE_NAME: 'appointments',
+        THIRD_PARTY_SECRET_NAME: thirdPartySecret.secretName,
         RAZORPAY_KEY_ID: `{{resolve:secretsmanager:${thirdPartySecret.secretArn}:SecretString:razorpayKeyId}}`,
         RAZORPAY_KEY_SECRET: `{{resolve:secretsmanager:${thirdPartySecret.secretArn}:SecretString:razorpayKeySecret}}`,
       },

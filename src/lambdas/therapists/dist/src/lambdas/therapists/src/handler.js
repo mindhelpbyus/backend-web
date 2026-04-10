@@ -42,6 +42,45 @@ function jsonResponse(statusCode, body) {
         body
     });
 }
+async function resolveTherapistId(id, event) {
+    if (id === 'me') {
+        let cognitoId = null;
+        let email = null;
+        // First attempt: API Gateway Authorizer context
+        const claims = event.requestContext?.authorizer?.jwt?.claims || event.requestContext?.authorizer?.claims;
+        if (claims) {
+            cognitoId = claims.sub || claims.username;
+            email = claims.email;
+        }
+        // Second attempt: Decode Authorization header directly
+        if (!cognitoId && event.headers?.authorization) {
+            try {
+                const token = event.headers.authorization.replace('Bearer ', '');
+                const payloadStr = Buffer.from(token.split('.')[1], 'base64').toString('utf8');
+                const payload = JSON.parse(payloadStr);
+                cognitoId = payload.sub || payload.username;
+                email = payload.email;
+            }
+            catch (e) {
+                // ignore parsing error
+            }
+        }
+        // Attempt lookup by cognitoId
+        if (cognitoId) {
+            const t = await therapistService.getTherapistByCognitoId(cognitoId);
+            if (t)
+                return t.id;
+        }
+        // Fallback: lookup by email
+        if (email) {
+            const t = await therapistService.getTherapistByEmail(email);
+            if (t)
+                return t.id;
+        }
+        return NaN;
+    }
+    return parseInt(id);
+}
 const handlerImpl = async (event) => {
     // Parse event if it's a string
     let parsedEvent = event;
@@ -131,6 +170,10 @@ const handlerImpl = async (event) => {
                     yearsOfExperience: body.yearsExperience,
                     profilePhoto: body.imagePath,
                     location: body.location,
+                    bio: body.bio,
+                    phone: body.phone,
+                    sessionFees: body.sessionFees,
+                    introFee: body.introFee,
                 });
                 const dbTime = Date.now() - dbStart;
                 logger.logDatabaseOperation('create', 'therapist', true, dbTime, {
@@ -290,7 +333,7 @@ const handlerImpl = async (event) => {
                 const monitor = new logger_1.PerformanceMonitor(logger, 'get_therapist', doctorContext);
                 logger.info('Fetching therapist', doctorContext);
                 try {
-                    const therapistId = parseInt(doctorId);
+                    const therapistId = await resolveTherapistId(doctorId, parsedEvent);
                     if (isNaN(therapistId)) {
                         logger.warn('Invalid therapist ID format', doctorContext);
                         monitor.end(false);
@@ -361,7 +404,7 @@ const handlerImpl = async (event) => {
                     fieldsToUpdate: Object.keys(body)
                 });
                 try {
-                    const therapistId = parseInt(doctorId);
+                    const therapistId = await resolveTherapistId(doctorId, parsedEvent);
                     if (isNaN(therapistId)) {
                         logger.warn('Invalid therapist ID format', doctorContext);
                         monitor.end(false);
@@ -411,17 +454,35 @@ const handlerImpl = async (event) => {
                         updateTherapistData.firstName = nameParts[0] || '';
                         updateTherapistData.lastName = nameParts.slice(1).join(' ') || '';
                     }
+                    else {
+                        if (updateData.firstName !== undefined)
+                            updateTherapistData.firstName = updateData.firstName;
+                        if (updateData.lastName !== undefined)
+                            updateTherapistData.lastName = updateData.lastName;
+                    }
                     if (updateData.isActive !== undefined) {
                         updateTherapistData.isActive = updateData.isActive;
                     }
                     if (updateData.title !== undefined) {
                         updateTherapistData.bio = updateData.title;
                     }
+                    if (updateData.bio !== undefined) {
+                        updateTherapistData.bio = updateData.bio;
+                    }
                     if (updateData.gender !== undefined) {
                         updateTherapistData.gender = updateData.gender;
                     }
-                    if (updateData.language !== undefined) {
+                    if (updateData.languagesSpoken !== undefined) {
+                        updateTherapistData.languagesSpoken = updateData.languagesSpoken;
+                    }
+                    else if (updateData.languages !== undefined) {
+                        updateTherapistData.languagesSpoken = updateData.languages;
+                    }
+                    else if (updateData.language !== undefined) {
                         updateTherapistData.languagesSpoken = updateData.language;
+                    }
+                    if (updateData.phone !== undefined) {
+                        updateTherapistData.phone = updateData.phone;
                     }
                     if (updateData.rating !== undefined) {
                         updateTherapistData.rating = updateData.rating;
@@ -434,6 +495,36 @@ const handlerImpl = async (event) => {
                     }
                     if (updateData.location !== undefined) {
                         updateTherapistData.location = updateData.location;
+                    }
+                    if (updateData.sessionFees !== undefined) {
+                        updateTherapistData.sessionFees = updateData.sessionFees;
+                    }
+                    if (updateData.introFee !== undefined) {
+                        updateTherapistData.introFee = updateData.introFee;
+                    }
+                    if (updateData.licenseNumber !== undefined) {
+                        updateTherapistData.licenseNumber = updateData.licenseNumber;
+                    }
+                    if (updateData.licenseState !== undefined) {
+                        updateTherapistData.licenseState = updateData.licenseState;
+                    }
+                    if (updateData.npi !== undefined) {
+                        updateTherapistData.npi = updateData.npi;
+                    }
+                    if (updateData.clinicalSpecialties !== undefined) {
+                        updateTherapistData.clinicalSpecialties = updateData.clinicalSpecialties;
+                    }
+                    else if (updateData.specialties !== undefined) {
+                        updateTherapistData.clinicalSpecialties = updateData.specialties;
+                    }
+                    if (updateData.therapeuticModalities !== undefined) {
+                        updateTherapistData.therapeuticModalities = updateData.therapeuticModalities;
+                    }
+                    if (updateData.sessionLengthsOffered !== undefined) {
+                        updateTherapistData.sessionLengthsOffered = updateData.sessionLengthsOffered;
+                    }
+                    if (updateData.acceptedInsurances !== undefined) {
+                        updateTherapistData.acceptedInsurances = updateData.acceptedInsurances;
                     }
                     if (Object.keys(updateTherapistData).length === 0) {
                         logger.logValidationError(['no fields to update'], doctorContext);
@@ -480,7 +571,7 @@ const handlerImpl = async (event) => {
                 const monitor = new logger_1.PerformanceMonitor(logger, 'delete_therapist', doctorContext);
                 logger.info('Deleting therapist', doctorContext);
                 try {
-                    const therapistId = parseInt(doctorId);
+                    const therapistId = await resolveTherapistId(doctorId, parsedEvent);
                     if (isNaN(therapistId)) {
                         logger.warn('Invalid therapist ID format', doctorContext);
                         monitor.end(false);
@@ -534,7 +625,7 @@ const handlerImpl = async (event) => {
                 const monitor = new logger_1.PerformanceMonitor(logger, 'get_therapist_profile', profileContext);
                 logger.info('Fetching therapist profile', profileContext);
                 try {
-                    const therapistIdNum = parseInt(therapistId);
+                    const therapistIdNum = await resolveTherapistId(therapistId, parsedEvent);
                     if (isNaN(therapistIdNum)) {
                         logger.warn('Invalid therapist ID format', profileContext);
                         monitor.end(false);
@@ -581,7 +672,7 @@ const handlerImpl = async (event) => {
                 const body = parsedEvent.body ? JSON.parse(parsedEvent.body) : {};
                 logger.info('Processing therapist profile creation request', profileContext);
                 try {
-                    const therapistIdNum = parseInt(therapistId);
+                    const therapistIdNum = await resolveTherapistId(therapistId, parsedEvent);
                     if (isNaN(therapistIdNum)) {
                         logger.warn('Invalid therapist ID format', profileContext);
                         monitor.end(false);
@@ -652,7 +743,7 @@ const handlerImpl = async (event) => {
                     fieldsToUpdate: Object.keys(body)
                 });
                 try {
-                    const therapistIdNum = parseInt(therapistId);
+                    const therapistIdNum = await resolveTherapistId(therapistId, parsedEvent);
                     if (isNaN(therapistIdNum)) {
                         logger.warn('Invalid therapist ID format', profileContext);
                         monitor.end(false);
@@ -675,10 +766,42 @@ const handlerImpl = async (event) => {
                     }
                     // Build update data
                     const therapistUpdateData = {};
-                    if (body.specialties)
+                    if (body.specialties !== undefined)
                         therapistUpdateData.clinicalSpecialties = body.specialties;
-                    if (body.bio)
+                    if (body.clinicalSpecialties !== undefined)
+                        therapistUpdateData.clinicalSpecialties = body.clinicalSpecialties;
+                    if (body.bio !== undefined)
                         therapistUpdateData.bio = body.bio;
+                    if (body.therapeuticModalities !== undefined)
+                        therapistUpdateData.therapeuticModalities = body.therapeuticModalities;
+                    if (body.languagesSpoken !== undefined)
+                        therapistUpdateData.languagesSpoken = body.languagesSpoken;
+                    if (body.language !== undefined)
+                        therapistUpdateData.languagesSpoken = body.language;
+                    if (body.sessionLengthsOffered !== undefined)
+                        therapistUpdateData.sessionLengthsOffered = body.sessionLengthsOffered;
+                    if (body.acceptedInsurances !== undefined)
+                        therapistUpdateData.acceptedInsurances = body.acceptedInsurances;
+                    if (body.sessionFees !== undefined)
+                        therapistUpdateData.sessionFees = body.sessionFees;
+                    if (body.introFee !== undefined)
+                        therapistUpdateData.introFee = body.introFee;
+                    if (body.regularFee !== undefined)
+                        therapistUpdateData.regularFee = body.regularFee;
+                    if (body.location !== undefined)
+                        therapistUpdateData.location = body.location;
+                    if (body.licenseNumber !== undefined)
+                        therapistUpdateData.licenseNumber = body.licenseNumber;
+                    if (body.licenseState !== undefined)
+                        therapistUpdateData.licenseState = body.licenseState;
+                    if (body.npi !== undefined)
+                        therapistUpdateData.npi = body.npi;
+                    if (body.yearsOfExperience !== undefined)
+                        therapistUpdateData.yearsOfExperience = body.yearsOfExperience;
+                    if (body.yearsExperience !== undefined)
+                        therapistUpdateData.yearsOfExperience = body.yearsExperience;
+                    if (body.acceptingNewClients !== undefined)
+                        therapistUpdateData.acceptingNewClients = body.acceptingNewClients;
                     const updated = await therapistProfileService.updateProfile(therapistIdNum, therapistUpdateData);
                     const updatedResponse = toSnakeCase({
                         ...updated,
