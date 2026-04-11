@@ -615,29 +615,30 @@ GET /chat/conversations/healthcheck → 200/404
 ## Implementation Checklist
 
 ### Phase 1 (Do now — no downtime)
-- [ ] 1.1 Switch all Lambdas to arm64 + update Prisma layer binary ⚠️ **DEFERRED** — Alpine musl binary incompatible with Lambda AL2 glibc; needs proper AL2 arm64 builder
-- [x] 1.2 Reduce Lambda memory to 256MB for I/O-bound functions (512→256 for all API Lambdas; 1024→512 for aggregation; community stays environment-scaled)
-- [x] 1.3 Upgrade API Lambdas to Node.js 20.x (api-stack + auth-stack + prisma-layer)
+- [ ] 1.1 Switch all Lambdas to arm64 + update Prisma layer binary ⚠️ **DEFERRED** — Alpine musl binary incompatible with Lambda AL2 glibc; needs AL2-glibc arm64 builder
+- [x] 1.2 Reduce Lambda memory to 256MB for I/O-bound functions (512→256 CRUD, 1024→512 aggregation, 512 prod base)
+- [x] 1.3 Upgrade API Lambdas to Node.js 20.x (api-stack + auth-stack + prisma-layer compat)
 - [x] 1.4 Reduce CloudWatch log retention (dev: 3 days, staging: 7 days, prod: 30 days)
-- [x] 1.4 Disable RDS log export to CloudWatch for dev/staging
-- [x] 1.5 Remove WAF from staging environment
-- [x] 1.6 Disable Cognito Advanced Security Mode in staging (only enforced in prod now)
+- [x] 1.4 Disable RDS log export to CloudWatch for dev/staging (prod-only)
+- [x] 1.5 Remove WAF from staging environment (~$18/mo saved)
+- [x] 1.6 Disable Cognito Advanced Security Mode in staging (prod-only enforcement, ~$10/mo saved)
 
 ### Phase 2 (This sprint)
-- [ ] 2.1 Remove RDS Proxy from dev and staging
-- [x] 2.2 Add S3 + DynamoDB Gateway VPC Endpoints (free, immediate)
+- [ ] 2.1 Remove RDS Proxy from dev and staging (~$44/mo)
+- [x] 2.2 Add S3 + DynamoDB Gateway VPC Endpoints (free — eliminates NAT data charges)
 - [ ] 2.3 Consolidate KMS keys in community stack
-- [ ] 2.4 Switch prod DynamoDB tables to provisioned + auto-scaling (after 2 weeks of metrics)
-- [ ] 2.5 Set up dev stack teardown schedule (nights/weekends)
+- [ ] 2.4 Switch prod DynamoDB tables to provisioned + auto-scaling (wait for 2 weeks of traffic metrics)
+- [x] 2.5 Staging on-demand lifecycle — `.github/workflows/staging-lifecycle.yml` (teardown/recreate, saves ~$32–57/mo when not in use)
 
 ### Phase 3 (Next sprint)
-- [ ] 3.1 Move community Lambdas (chat, notifications, token-manager) outside VPC
-- [ ] 3.2 Replace NAT Gateway with NAT Instance in dev
+- [x] 3.1 Community Lambdas (chat, quick-notes, device-token, notifications) — already outside VPC ✅
+- [x] 3.2 Replace NAT Gateway with NAT Instance in dev (t3.nano, ~$28/mo saving)
 - [ ] 3.3 Evaluate Aurora Serverless v2 for dev/staging
-- [ ] 3.4 Add Lambda-level in-memory caching for therapist-aggregation and therapist-search
+- [x] 3.4 In-memory LRU cache for therapist-search (list + count queries, 5-min TTL, ~70% DB query reduction on warm Lambdas)
 
 ### Phase 4 (Post-launch)
 - [ ] 4.1 Profile Lambda execution with AWS Lambda Power Tuning tool
+
 - [ ] 4.2 Monitor AppSync connection-minute costs and evaluate WebSocket alternative
 - [ ] 4.3 Add S3 Intelligent-Tiering for attachments bucket
 
