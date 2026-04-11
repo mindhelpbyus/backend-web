@@ -235,7 +235,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           const profile = therapist.therapistProfile;
           if (!profile) return false;
 
-          if (specialty && !profile.clinicalSpecialties?.some(s =>
+          if (specialty && !profile.clinicalSpecialties?.some((s: string) =>
             s.toLowerCase().includes(specialty.toLowerCase())
           )) {
             return false;
@@ -286,7 +286,7 @@ const handlerImpl = async (event: any): Promise<APIGatewayProxyResultV2> => {
           }
 
           if (languages.length > 0) {
-            const therapistLanguages = profile.languagesSpoken?.map(l => l.toLowerCase()) || [];
+            const therapistLanguages = profile.languagesSpoken?.map((l: string) => l.toLowerCase()) || [];
             if (!languages.some((lang: string) => therapistLanguages.includes(lang.toLowerCase()))) {
               return false;
             }
