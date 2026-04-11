@@ -54,6 +54,21 @@ export class DatabaseStack extends cdk.Stack {
     });
 
     // -------------------------------------------------------
+    // Phase 2.2: Gateway VPC Endpoints (FREE — no hourly charge)
+    // Eliminates NAT data processing charges for S3 and DynamoDB
+    // which are the highest-volume AWS service calls from Lambdas.
+    // These are Gateway-type endpoints (not Interface), so they have
+    // ZERO cost and only add a private route to the routing tables.
+    // -------------------------------------------------------
+    this.vpc.addGatewayEndpoint('S3Endpoint', {
+      service: ec2.GatewayVpcEndpointAwsService.S3,
+    });
+
+    this.vpc.addGatewayEndpoint('DynamoDbEndpoint', {
+      service: ec2.GatewayVpcEndpointAwsService.DYNAMODB,
+    });
+
+    // -------------------------------------------------------
     // Security Groups
     // -------------------------------------------------------
     const rdsSecurityGroup = new ec2.SecurityGroup(this, 'RdsSecurityGroup', {
@@ -120,7 +135,9 @@ export class DatabaseStack extends cdk.Stack {
       backupRetention: cdk.Duration.days(config.rds.backupRetentionDays),
       deletionProtection: config.rds.deletionProtection,
       removalPolicy,
-      cloudwatchLogsExports: ['postgresql'],
+      // Phase 1: RDS log export only in prod — dev/staging generates significant
+      // CloudWatch log volume with no operational benefit.
+      cloudwatchLogsExports: environment === 'prod' ? ['postgresql'] : [],
       monitoringInterval: cdk.Duration.seconds(60),
       storageEncrypted: true,
       autoMinorVersionUpgrade: true,

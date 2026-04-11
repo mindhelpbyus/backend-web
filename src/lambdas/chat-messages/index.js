@@ -5,6 +5,7 @@ const {
   DynamoDBDocumentClient,
   QueryCommand,
   GetCommand,
+  UpdateCommand,
 } = require('@aws-sdk/lib-dynamodb');
 
 const client = new DynamoDBClient({ region: process.env.AWS_REGION });
@@ -167,6 +168,36 @@ exports.handler = async (event) => {
         return res(404, { error: 'Conversation not found' });
       }
       return res(200, { conversation: formatConversation(result.Item) });
+    }
+
+    // ── PATCH /chat/conversations/{conversationId}/read ───────────────────────
+    if (method === 'PATCH' && rawPath.match(/\/chat\/conversations\/[^/]+\/read$/)) {
+      const conversationId = pathParams.conversationId;
+      if (!conversationId) {
+        return res(400, { error: 'Missing conversationId path parameter' });
+      }
+
+      let body = {};
+      try {
+        body = JSON.parse(event.body || '{}');
+      } catch {
+        return res(400, { error: 'Invalid JSON body' });
+      }
+
+      const userId = body.userId;
+      if (!userId) {
+        return res(400, { error: 'userId required in request body' });
+      }
+
+      await dynamo.send(new UpdateCommand({
+        TableName: USER_CONV_MAP_TABLE,
+        Key: { userId, conversationId },
+        UpdateExpression: 'SET unreadCount = :zero',
+        ExpressionAttributeValues: { ':zero': 0 },
+        ConditionExpression: 'attribute_exists(userId)', // only update if record exists
+      }));
+
+      return res(200, { success: true });
     }
 
     return res(404, { error: `Route not found: ${method} ${rawPath}` });

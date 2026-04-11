@@ -60,12 +60,14 @@ export class AuthStack extends cdk.Stack {
 
     const postConfirmationFn = new lambda.Function(this, 'PostConfirmationFunction', {
       functionName: `${prefix}-cognito-post-confirmation`,
-      runtime: lambda.Runtime.NODEJS_18_X,
+      // Phase 1: upgraded to Node.js 20.x (aligns with API Lambdas)
+      runtime: lambda.Runtime.NODEJS_20_X,
       handler: 'handler.handler',
       code: lambda.Code.fromAsset('../src/lambdas/cognito-post-confirmation/dist'),
       role: postConfirmationRole,
       timeout: cdk.Duration.seconds(30),
       memorySize: 256,
+      architecture: lambda.Architecture.ARM_64,
       logGroup: postConfirmationLogGroup,
       environment: {
         ENVIRONMENT: environment,
@@ -134,8 +136,9 @@ export class AuthStack extends cdk.Stack {
         otp: true,
       },
 
-      // Advanced security
-      advancedSecurityMode: isNonDev
+      // Phase 1: Advanced Security only in prod (enforced).
+      // Staging and dev: OFF — saves ~$10/month in staging (no real user traffic).
+      advancedSecurityMode: isProd
         ? cognito.AdvancedSecurityMode.ENFORCED
         : cognito.AdvancedSecurityMode.OFF,
 

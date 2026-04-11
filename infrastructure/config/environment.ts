@@ -2,7 +2,9 @@
 // Prisma engine constants — single source of truth.
 // Referenced by api-stack.ts and webpack.lambda.js.
 // ─────────────────────────────────────────────────────────────────────────────
-export const PRISMA_ENGINE_BINARY_NAME = 'libquery_engine-rhel-openssl-1.0.x.so.node';
+// Phase 1: arm64 binary — matches arm64 Lambda architecture (Graviton2).
+// build-prisma-layer.sh must produce this binary for Amazon Linux 2 arm64.
+export const PRISMA_ENGINE_BINARY_NAME = 'libquery_engine-linux-arm64-openssl-1.0.x.so.node';
 export const PRISMA_LAYER_ENGINE_PATH = `/opt/nodejs/node_modules/.prisma/client/${PRISMA_ENGINE_BINARY_NAME}`;
 
 export interface EnvironmentConfig {
@@ -148,9 +150,12 @@ const baseConfig: Omit<EnvironmentConfig, 'nodeEnv'> = {
   },
 
   lambda: {
-    runtime: 'nodejs18.x',
+    // Phase 1: upgraded to 20.x across all environments
+    runtime: 'nodejs20.x',
     timeout: 30,
-    memorySize: 512,
+    // Phase 1: right-sized from 512 → 256MB for I/O-bound CRUD Lambdas.
+    // Compute-intensive Lambdas (therapist-aggregation) override this to 512MB.
+    memorySize: 256,
     logRetention: 30,
     enableXRay: false,
   },
@@ -275,7 +280,8 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     },
     lambda: {
       ...baseConfig.lambda,
-      logRetention: 14,
+      // Phase 1: reduced from 14 → 3 days for dev (only active debugging needed)
+      logRetention: 3,
     },
     api: {
       ...baseConfig.api,
@@ -323,7 +329,8 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     },
     lambda: {
       ...baseConfig.lambda,
-      logRetention: 30,
+      // Phase 1: reduced from 30 → 7 days for staging
+      logRetention: 7,
       enableXRay: true,
     },
     api: {
@@ -340,7 +347,8 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     },
     security: {
       ...baseConfig.security,
-      enableWAF: true,
+      // Phase 1: WAF removed from staging — saves ~$18/month, no real user traffic
+      enableWAF: false,
     },
     secrets: {
       ...baseConfig.secrets,
@@ -382,9 +390,11 @@ const environmentConfigs: Record<string, EnvironmentConfig> = {
     },
     lambda: {
       ...baseConfig.lambda,
-      logRetention: 90,
+      // Phase 1: reduced from 90 → 30 days for prod CloudWatch cost
+      logRetention: 30,
       enableXRay: true,
-      memorySize: 1024,
+      // Prod: 512MB (reduced from 1024MB — still appropriate for higher concurrency)
+      memorySize: 512,
     },
     api: {
       ...baseConfig.api,

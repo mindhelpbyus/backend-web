@@ -859,6 +859,11 @@ export class CommunityStack extends cdk.Stack {
         userConvMapTable.tableArn,   `${userConvMapTable.tableArn}/index/*`,
       ],
     }));
+    chatMessagesRole.addToPolicy(new iam.PolicyStatement({
+      sid: 'ChatMessagesMarkReadDdb',
+      actions: ['dynamodb:UpdateItem'],
+      resources: [userConvMapTable.tableArn],
+    }));
     communityKey.grantDecrypt(chatMessagesRole);
 
     const chatMessagesFn = new lambda.Function(this, 'ChatMessagesFunction', {
@@ -893,9 +898,10 @@ export class CommunityStack extends cdk.Stack {
     });
 
     const chatRouteConfigs: Array<{ id: string; method: string; path: string }> = [
-      { id: 'ChatMessagesGetRoute',      method: 'GET', path: '/chat/messages/{conversationId}' },
-      { id: 'ChatConversationsGetRoute', method: 'GET', path: '/chat/conversations/{userId}' },
-      { id: 'ChatConversationGetRoute',  method: 'GET', path: '/chat/conversation/{conversationId}' },
+      { id: 'ChatMessagesGetRoute',         method: 'GET',   path: '/chat/messages/{conversationId}' },
+      { id: 'ChatConversationsGetRoute',    method: 'GET',   path: '/chat/conversations/{userId}' },
+      { id: 'ChatConversationGetRoute',     method: 'GET',   path: '/chat/conversation/{conversationId}' },
+      { id: 'ChatConversationMarkReadRoute', method: 'PATCH', path: '/chat/conversations/{conversationId}/read' },
     ];
 
     chatRouteConfigs.forEach(({ id, method, path }) => {

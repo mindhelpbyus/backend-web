@@ -73,10 +73,12 @@ export class PrismaLayerStack extends cdk.Stack {
         path.join(__dirname, '../../layers/prisma-engine'),
       ),
       compatibleRuntimes: [
-        lambda.Runtime.NODEJS_18_X,
         lambda.Runtime.NODEJS_20_X,
+        lambda.Runtime.NODEJS_18_X, // Keep 18.x for backward-compatibility during rollout
       ],
-      compatibleArchitectures: [lambda.Architecture.X86_64],
+      // Phase 1: arm64 (Graviton2) — 20% cheaper + faster cold starts.
+      // build-prisma-layer.sh must produce linux-arm64-openssl-1.0.x binary.
+      compatibleArchitectures: [lambda.Architecture.ARM_64],
       // Keep old versions for rollback safety; Lambda version retention
       // is managed via removal policy.
       removalPolicy: cdk.RemovalPolicy.DESTROY,

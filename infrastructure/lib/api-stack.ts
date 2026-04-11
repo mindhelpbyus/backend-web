@@ -261,7 +261,9 @@ export class ApiStack extends cdk.Stack {
         CACHE_MAX_ENTRIES: '1000',
       },
       vpcConfig, prismaLayer,
-      1024,
+      // Phase 1: reduced from 1024 → 512MB. Aggregation is more CPU-intensive
+      // than CRUD Lambdas but 512MB is sufficient for concurrent DB queries.
+      512,
     );
 
     this.appointmentsFunction = this.createLambdaFunction(
@@ -500,12 +502,15 @@ export class ApiStack extends cdk.Stack {
 
     return new lambda.Function(this, constructId, {
       functionName: getLambdaFunctionName(serviceName, environment),
-      runtime: lambda.Runtime.NODEJS_18_X,
+      runtime: lambda.Runtime.NODEJS_20_X,
       handler: 'handler.handler',
       code: lambda.Code.fromAsset(`../src/lambdas/${serviceName}/dist`),
       role: this.lambdaRole,
       timeout: cdk.Duration.seconds(config.lambda.timeout),
+      // Phase 1: right-sized to 256MB — all API Lambdas are I/O-bound via Prisma+RDS.
+      // Callers that need more (e.g. therapist-aggregation) pass an explicit memorySize.
       memorySize: memorySize || config.lambda.memorySize,
+      architecture: lambda.Architecture.ARM_64,
       logGroup,
       layers: [prismaLayer],
       ...vpcConfig,
