@@ -1,0 +1,250 @@
+name: Staging Lifecycle
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Staging Breakdown Workflow
+#
+# Staging is NOT needed 24/7. This workflow lets you:
+#   - teardown: destroy all staging stacks (API, community, monitoring, auth,
+#               prisma-layer) while PRESERVING the database stack — so data
+#               survives and the next recreate is fast.
+#   - teardown-full: destroy EVERYTHING including RDS (use when done with a
+#                    test cycle and want maximum savings).
+#   - recreate: bring staging back up from scratch.
+#
+# Savings when torn down:
+#   - NAT Gateway:  ~$32/mo
+#   - RDS t3.small: ~$25/mo  (teardown-full only)
+#   - Lambda/APIGW: negligible at rest but warm re-deploys cost ~$0
+#   - Total:        ~$32–57/mo depending on action chosen
+#
+# Trigger: Manual only (workflow_dispatch).
+# ─────────────────────────────────────────────────────────────────────────────
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Action to perform'
+        required: true
+        type: choice
+        options:
+          - teardown          # Destroys app stacks, keeps DB
+          - teardown-full     # Destroys everything including RDS
+          - recreate          # Brings staging back up
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ap-south-1
+  NODE_VERSION: '20'
+
+jobs:
+  staging-lifecycle:
+    name: Staging ${{ github.event.inputs.action }}
+    runs-on: ubuntu-latest
+    environment: staging
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: GitHubActions-StagingLifecycle
+          role-duration-seconds: 7200
+
+      - name: Install infrastructure dependencies
+        working-directory: infrastructure
+        run: npm ci
+
+      - name: Install root dependencies
+        run: npm ci
+
+      # ── TEARDOWN (keep DB) ────────────────────────────────────────────────
+      - name: Teardown staging app stacks (keep database)
+        if: github.event.inputs.action == 'teardown'
+        working-directory: infrastructure
+        run: |
+          npm run build
+          echo "Destroying app/monitoring/auth/layer stacks — DB preserved for fast recreate..."
+          # Destroy in reverse dependency order
+          for STACK in \
+            telehealth-staging-monitoring \
+            telehealth-staging-community \
+            telehealth-staging-api \
+            telehealth-staging-auth \
+            telehealth-staging-prisma-layer; do
+            STATUS=$(aws cloudformation describe-stacks \
+              --stack-name "$STACK" \
+              --region ${{ env.AWS_REGION }} \
+              --query 'Stacks[0].StackStatus' \
+              --output text 2>/dev/null || echo "DOES_NOT_EXIST")
+            if [ "$STATUS" == "DOES_NOT_EXIST" ]; then
+              echo "$STACK — not deployed, skipping"
+            else
+              echo "Destroying $STACK (current: $STATUS)..."
+              npx cdk destroy "$STACK" \
+                --context environment=staging \
+                --force
+            fi
+          done
+          echo "✅ App stacks destroyed. Database stack preserved."
+          echo "   RDS is still running — stop it manually in Console for maximum savings"
+          echo "   or run 'teardown-full' to destroy everything."
+
+      # ── TEARDOWN FULL (everything including DB) ───────────────────────────
+      - name: Teardown ALL staging stacks (including database)
+        if: github.event.inputs.action == 'teardown-full'
+        working-directory: infrastructure
+        run: |
+          npm run build
+          echo "⚠️  Destroying ALL staging stacks including RDS. Data will be lost!"
+          echo "    The RDS removal policy is SNAPSHOT — a final snapshot will be taken."
+          for STACK in \
+            telehealth-staging-monitoring \
+            telehealth-staging-community \
+            telehealth-staging-api \
+            telehealth-staging-auth \
+            telehealth-staging-prisma-layer \
+            telehealth-staging-database \
+            telehealth-staging-bootstrap; do
+            STATUS=$(aws cloudformation describe-stacks \
+              --stack-name "$STACK" \
+              --region ${{ env.AWS_REGION }} \
+              --query 'Stacks[0].StackStatus' \
+              --output text 2>/dev/null || echo "DOES_NOT_EXIST")
+            if [ "$STATUS" == "DOES_NOT_EXIST" ]; then
+              echo "$STACK — not deployed, skipping"
+            else
+              echo "Destroying $STACK..."
+              npx cdk destroy "$STACK" \
+                --context environment=staging \
+                --force
+            fi
+          done
+          echo "✅ All staging stacks destroyed."
+
+      # ── RECREATE ─────────────────────────────────────────────────────────
+      - name: Build Prisma Lambda layer (for recreate)
+        if: github.event.inputs.action == 'recreate'
+        run: |
+          chmod +x ./scripts/build-prisma-layer.sh
+          ./scripts/build-prisma-layer.sh
+
+      - name: Build all Lambda functions (for recreate)
+        if: github.event.inputs.action == 'recreate'
+        run: |
+          chmod +x ./scripts/build-all.sh
+          ./scripts/build-all.sh
+
+      - name: CDK Bootstrap (for recreate)
+        if: github.event.inputs.action == 'recreate'
+        working-directory: infrastructure
+        run: npx cdk bootstrap --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
+
+      - name: Wait for stacks to stabilize (for recreate)
+        if: github.event.inputs.action == 'recreate'
+        run: |
+          wait_for_stack() {
+            local STACK=$1
+            local MAX_WAIT=1200
+            local ELAPSED=0
+            while [ $ELAPSED -lt $MAX_WAIT ]; do
+              STATUS=$(aws cloudformation describe-stacks --stack-name "$STACK" \
+                --region ${{ env.AWS_REGION }} \
+                --query 'Stacks[0].StackStatus' --output text 2>/dev/null || echo "DOES_NOT_EXIST")
+              if [[ "$STATUS" != *"_IN_PROGRESS" ]]; then
+                echo "$STACK: $STATUS"
+                return 0
+              fi
+              echo "$STACK: $STATUS — waiting 30s..."
+              sleep 30
+              ELAPSED=$((ELAPSED + 30))
+            done
+            echo "::error::Timed out waiting for $STACK"
+            return 1
+          }
+          for STACK in \
+            telehealth-staging-bootstrap \
+            telehealth-staging-prisma-layer \
+            telehealth-staging-database \
+            telehealth-staging-auth \
+            telehealth-staging-api \
+            telehealth-staging-community \
+            telehealth-staging-monitoring; do
+            wait_for_stack "$STACK"
+          done
+
+      - name: CDK Deploy — all staging stacks (recreate)
+        if: github.event.inputs.action == 'recreate'
+        working-directory: infrastructure
+        run: |
+          npm run build
+          npx cdk deploy \
+            telehealth-staging-bootstrap \
+            telehealth-staging-prisma-layer \
+            telehealth-staging-database \
+            telehealth-staging-auth \
+            telehealth-staging-api \
+            telehealth-staging-community \
+            telehealth-staging-monitoring \
+            --context environment=staging \
+            --require-approval never \
+            --outputs-file ../cdk-outputs.json
+          echo "✅ Staging recreated successfully"
+          cat ../cdk-outputs.json | jq '.["telehealth-staging-api"] // {}' || true
+
+      - name: Post-recreate health check
+        if: github.event.inputs.action == 'recreate'
+        run: |
+          API_URL=$(jq -r '."telehealth-staging-api".ApiCustomDomainUrl // ."telehealth-staging-api".HttpApiUrl // empty' cdk-outputs.json 2>/dev/null || echo "")
+          if [ -z "$API_URL" ]; then
+            echo "::warning::Could not extract API URL from outputs"
+            exit 0
+          fi
+          echo "API URL: $API_URL"
+          sleep 10
+          ENDPOINTS=("therapists" "clients" "appointments" "quick-notes")
+          FAILED=0
+          for EP in "${ENDPOINTS[@]}"; do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}${EP}" --max-time 30 || echo "000")
+            if [[ "$STATUS" =~ ^(200|400|401|403|404)$ ]]; then
+              echo "✅ /${EP} → ${STATUS}"
+            else
+              echo "❌ /${EP} → ${STATUS}"
+              FAILED=1
+            fi
+          done
+          [ $FAILED -eq 1 ] && echo "::warning::Some endpoints unhealthy after recreate" || echo "All staging endpoints healthy"
+
+      - name: Summary
+        run: |
+          ACTION="${{ github.event.inputs.action }}"
+          case "$ACTION" in
+            teardown)
+              echo "## Staging Teardown Complete" >> $GITHUB_STEP_SUMMARY
+              echo "App stacks destroyed, database preserved." >> $GITHUB_STEP_SUMMARY
+              echo "**Estimated savings while torn down: ~\$32/mo** (NAT Gateway)" >> $GITHUB_STEP_SUMMARY
+              echo "To restore: run this workflow with action = **recreate**" >> $GITHUB_STEP_SUMMARY
+              ;;
+            teardown-full)
+              echo "## Staging Full Teardown Complete" >> $GITHUB_STEP_SUMMARY
+              echo "All stacks destroyed (RDS final snapshot taken)." >> $GITHUB_STEP_SUMMARY
+              echo "**Estimated savings while torn down: ~\$57/mo** (NAT GW + RDS)" >> $GITHUB_STEP_SUMMARY
+              echo "To restore: run this workflow with action = **recreate**" >> $GITHUB_STEP_SUMMARY
+              ;;
+            recreate)
+              echo "## Staging Recreated" >> $GITHUB_STEP_SUMMARY
+              echo "All staging stacks are back online." >> $GITHUB_STEP_SUMMARY
+              ;;
+          esac

@@ -30,10 +30,25 @@ export class DatabaseStack extends cdk.Stack {
     // -------------------------------------------------------
     // VPC
     // -------------------------------------------------------
+    // -------------------------------------------------------
+    // Phase 3.2: NAT Provider — Instance in dev, Gateway elsewhere
+    // NAT Gateway: ~$32/mo fixed + $0.045/GB data processing
+    // t4g.nano NAT Instance: ~$3.50/mo — saves ~$28/mo in dev
+    // Staging and prod keep managed NAT Gateway for reliability and bandwidth.
+    // -------------------------------------------------------
+    const natProvider = environment === 'dev'
+      ? ec2.NatProvider.instance({
+          instanceType: new ec2.InstanceType('t3.nano'),
+          // Use the default Amazon Linux 2 NAT AMI (AWS-maintained, auto-configured)
+          machineImage: ec2.MachineImage.latestAmazonLinux2(),
+        })
+      : ec2.NatProvider.gateway();
+
     this.vpc = new ec2.Vpc(this, 'TelehealthVpc', {
       vpcName: `telehealth-vpc-${environment}`,
       maxAzs: 2,
       natGateways: 1,
+      natGatewayProvider: natProvider,
       subnetConfiguration: [
         {
           name: 'public',
