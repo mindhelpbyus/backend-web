@@ -45,14 +45,6 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
-      - name: Enable Docker multi-arch (arm64 QEMU for Prisma layer build)
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: arm64
-
-      - name: Enable multi-arch Docker buildx
-        uses: docker/setup-buildx-action@v3
-
       - name: Build Prisma Lambda layer
         run: |
           chmod +x ./scripts/build-prisma-layer.sh
@@ -60,13 +52,14 @@ jobs:
 
       - name: Verify Prisma engine binary
         run: |
-          FOUND=$(find layers/prisma-engine -name "libquery_engine-*arm64*.so.node" -type f | head -1)
+          EXPECTED="libquery_engine-rhel-openssl-1.0.x.so.node"
+          FOUND=$(find layers/prisma-engine -name "$EXPECTED" -type f)
           if [ -z "$FOUND" ]; then
-            echo "::error::No arm64 Prisma engine binary found in layers/prisma-engine"
-            find layers/prisma-engine -name "*.so.node" -type f || echo "  (no .so.node files found)"
+            echo "::error::Prisma engine binary '$EXPECTED' not found in layers/prisma-engine"
+            find layers/prisma-engine -name "*.so.node" -type f
             exit 1
           fi
-          echo "Engine binary found: $FOUND"
+          echo "Engine binary found at: $FOUND"
 
       - name: Build all Lambda functions
         run: |
@@ -199,14 +192,6 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
-      - name: Enable Docker multi-arch (arm64 QEMU for Prisma layer build)
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: arm64
-
-      - name: Enable multi-arch Docker buildx
-        uses: docker/setup-buildx-action@v3
-
       - name: Build Prisma Lambda layer
         run: |
           chmod +x ./scripts/build-prisma-layer.sh
@@ -307,14 +292,6 @@ jobs:
 
       - name: Install root dependencies
         run: npm ci
-
-      - name: Enable Docker multi-arch (arm64 QEMU for Prisma layer build)
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: arm64
-
-      - name: Enable multi-arch Docker buildx
-        uses: docker/setup-buildx-action@v3
 
       - name: Build Prisma Lambda layer
         run: |

@@ -510,7 +510,6 @@ export class ApiStack extends cdk.Stack {
       // Phase 1: right-sized to 256MB — all API Lambdas are I/O-bound via Prisma+RDS.
       // Callers that need more (e.g. therapist-aggregation) pass an explicit memorySize.
       memorySize: memorySize || config.lambda.memorySize,
-      architecture: lambda.Architecture.ARM_64,
       logGroup,
       layers: [prismaLayer],
       ...vpcConfig,

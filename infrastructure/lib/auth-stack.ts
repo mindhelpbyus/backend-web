@@ -67,7 +67,6 @@ export class AuthStack extends cdk.Stack {
       role: postConfirmationRole,
       timeout: cdk.Duration.seconds(30),
       memorySize: 256,
-      architecture: lambda.Architecture.ARM_64,
       logGroup: postConfirmationLogGroup,
       environment: {
         ENVIRONMENT: environment,

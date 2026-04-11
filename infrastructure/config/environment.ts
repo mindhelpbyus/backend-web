@@ -2,9 +2,9 @@
 // Prisma engine constants — single source of truth.
 // Referenced by api-stack.ts and webpack.lambda.js.
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 1: arm64 binary — matches arm64 Lambda architecture (Graviton2).
-// build-prisma-layer.sh must produce this binary for Amazon Linux 2 arm64.
-export const PRISMA_ENGINE_BINARY_NAME = 'libquery_engine-linux-arm64-openssl-1.0.x.so.node';
+// x86_64 binary for Lambda Amazon Linux 2.
+// arm64 migration deferred to Phase 1.1 (needs AL2 glibc builder, not Alpine musl).
+export const PRISMA_ENGINE_BINARY_NAME = 'libquery_engine-rhel-openssl-1.0.x.so.node';
 export const PRISMA_LAYER_ENGINE_PATH = `/opt/nodejs/node_modules/.prisma/client/${PRISMA_ENGINE_BINARY_NAME}`;
 
 export interface EnvironmentConfig {

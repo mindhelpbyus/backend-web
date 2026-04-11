@@ -615,7 +615,7 @@ GET /chat/conversations/healthcheck → 200/404
 ## Implementation Checklist
 
 ### Phase 1 (Do now — no downtime)
-- [x] 1.1 Switch all Lambdas to arm64 + update Prisma layer binary
+- [ ] 1.1 Switch all Lambdas to arm64 + update Prisma layer binary ⚠️ **DEFERRED** — Alpine musl binary incompatible with Lambda AL2 glibc; needs proper AL2 arm64 builder
 - [x] 1.2 Reduce Lambda memory to 256MB for I/O-bound functions (512→256 for all API Lambdas; 1024→512 for aggregation; community stays environment-scaled)
 - [x] 1.3 Upgrade API Lambdas to Node.js 20.x (api-stack + auth-stack + prisma-layer)
 - [x] 1.4 Reduce CloudWatch log retention (dev: 3 days, staging: 7 days, prod: 30 days)
