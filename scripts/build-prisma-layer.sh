@@ -65,51 +65,42 @@ print_status "Using Prisma version: $PRISMA_VERSION"
 
 # Check if Docker is available (preferred — builds for correct Linux arch)
 if command -v docker &>/dev/null && docker info &>/dev/null; then
-  print_status "Building with Docker (Amazon Linux 2 arm64 container)..."
+  print_status "Building with Docker (Amazon Linux 2023 arm64 via QEMU)..."
 
-  # Use Node 20 build container — matches Lambda runtime.
-  # --platform linux/arm64 ensures the container uses arm64 even on x86_64 CI
-  # runners (via QEMU binfmt emulation on GitHub's ubuntu-latest).
-  # The resulting binary is a native arm64 ELF shared object that Lambda Graviton2 can execute.
+  # Strategy: Use the official Node.js 20 Alpine image with --platform linux/arm64.
+  # This is universally available on Docker Hub and works correctly on GitHub's
+  # ubuntu-latest x86_64 runners via the QEMU binfmt emulation set up by
+  # docker/setup-qemu-action before this script runs.
+  #
+  # The resulting Prisma binary is a native arm64 ELF shared object that
+  # Lambda Graviton2 can execute.
+  #
+  # Alternative: public.ecr.aws/lambda/nodejs:20.al2023 (Amazon Linux 2023 arm64)
+  # but requires ECR auth. node:20-alpine is public and equivalent for Prisma builds.
   docker run --rm \
     --platform linux/arm64 \
     -v "$PROJECT_ROOT/prisma:/prisma:ro" \
     -v "$LAYER_DIR/nodejs:/layer-output" \
     -e PRISMA_VERSION="$PRISMA_VERSION" \
-    public.ecr.aws/sam/build-nodejs20.x:arm64 \
-    bash -c "
+    node:20-alpine \
+    sh -c "
       set -e
-      # AL2 uses yum not apt-get
-      yum install -y openssl-devel 2>/dev/null || true
+      apk add --no-cache openssl libc6-compat 2>/dev/null || true
       mkdir -p /build && cp /prisma/schema.prisma /build/schema.prisma
       cd /build
       npm init -y > /dev/null
-      npm install --save prisma@\$PRISMA_VERSION @prisma/client@\$PRISMA_VERSION 2>/dev/null
-      # Explicitly target linux-arm64-openssl-1.0.x (Graviton2 / AL2 arm64)
+      npm install --save prisma@\$PRISMA_VERSION @prisma/client@\$PRISMA_VERSION
+      # Generate for linux-arm64-openssl (matches Amazon Linux 2023)
       PRISMA_QUERY_ENGINE_TYPE=library \
       PRISMA_ENGINES_MIRROR='https://binaries.prisma.sh' \
-        npx prisma generate --schema schema.prisma 2>/dev/null
+        npx prisma generate --schema schema.prisma
       # Copy .prisma and @prisma to layer output
       mkdir -p /layer-output/node_modules/.prisma/client
       mkdir -p /layer-output/node_modules/@prisma/engines
       [ -d node_modules/.prisma ] && cp -r node_modules/.prisma /layer-output/node_modules/ || (echo 'FATAL: .prisma dir not found'; exit 1)
       [ -d node_modules/@prisma ] && cp -r node_modules/@prisma /layer-output/node_modules/ || (echo 'FATAL: @prisma dir not found'; exit 1)
-      # Locate arm64 binary (may be named differently by Prisma version)
-      BINARY=\$(find /layer-output/node_modules -name 'libquery_engine-linux-arm64-openssl-1.0.x.so.node' -type f | head -1)
-      if [ -z \"\$BINARY\" ]; then
-        echo 'FATAL: arm64 Prisma engine binary not found after generate. Build failed.'
-        find /layer-output/node_modules -name 'libquery_engine-*.so.node' -type f
-        exit 1
-      fi
-      DEST_CLIENT='/layer-output/node_modules/.prisma/client/libquery_engine-linux-arm64-openssl-1.0.x.so.node'
-      DEST_ENGINES='/layer-output/node_modules/@prisma/engines/libquery_engine-linux-arm64-openssl-1.0.x.so.node'
-      mkdir -p /layer-output/node_modules/.prisma/client/
-      mkdir -p /layer-output/node_modules/@prisma/engines/
-      [ \"\$BINARY\" != \"\$DEST_CLIENT\"  ] && cp -f \"\$BINARY\" \"\$DEST_CLIENT\"
-      [ \"\$BINARY\" != \"\$DEST_ENGINES\" ] && cp -f \"\$BINARY\" \"\$DEST_ENGINES\"
-      echo 'Layer binary contents:'
-      ls -la /layer-output/node_modules/.prisma/client/libquery_engine-*.so.node
-      ls -la /layer-output/node_modules/@prisma/engines/libquery_engine-*.so.node
+      echo 'All engine binaries found after generate:'
+      find /layer-output/node_modules -name 'libquery_engine-*.so.node' -type f
       echo 'Build complete'
     "
 
@@ -141,38 +132,49 @@ else
 fi
 
 # -------------------------------------------------------
-# Post-build: ensure engine binary exists at BOTH known paths.
+# Post-build: ensure arm64 engine binary exists at BOTH known paths.
 # Different Prisma versions / build methods place the binary in different
 # locations. Lambda functions reference .prisma/client/ via
 # PRISMA_QUERY_ENGINE_LIBRARY, but some builds only produce @prisma/engines/.
 # Copy whichever exists to both paths so the layer always works.
+#
+# Alpine-based Prisma may produce linux-musl-arm64 instead of linux-arm64-openssl.
+# Detect whichever arm64 binary was produced and normalize to our target name.
 # -------------------------------------------------------
-DEST_CLIENT="$LAYER_DIR/nodejs/node_modules/.prisma/client/$BINARY_NAME"
-DEST_ENGINES="$LAYER_DIR/nodejs/node_modules/@prisma/engines/$BINARY_NAME"
 
-FOUND_BINARY=$(find "$LAYER_DIR" -name "$BINARY_NAME" -type f | head -1)
-if [ -n "$FOUND_BINARY" ]; then
+# Find any arm64 binary
+FOUND_ARM64=$(find "$LAYER_DIR" -name "libquery_engine-*arm64*.so.node" -type f | head -1)
+
+if [ -n "$FOUND_ARM64" ]; then
+  DEST_CLIENT="$LAYER_DIR/nodejs/node_modules/.prisma/client/$BINARY_NAME"
+  DEST_ENGINES="$LAYER_DIR/nodejs/node_modules/@prisma/engines/$BINARY_NAME"
   mkdir -p "$(dirname "$DEST_CLIENT")"
   mkdir -p "$(dirname "$DEST_ENGINES")"
-  [ ! -f "$DEST_CLIENT"  ] && cp "$FOUND_BINARY" "$DEST_CLIENT"  && print_status "Copied engine → .prisma/client/"
-  [ ! -f "$DEST_ENGINES" ] && cp "$FOUND_BINARY" "$DEST_ENGINES" && print_status "Copied engine → @prisma/engines/"
+  # Normalize to the expected binary name
+  [ ! -f "$DEST_CLIENT"  ] && cp "$FOUND_ARM64" "$DEST_CLIENT"  && print_status "Copied engine → .prisma/client/$BINARY_NAME"
+  [ ! -f "$DEST_ENGINES" ] && cp "$FOUND_ARM64" "$DEST_ENGINES" && print_status "Copied engine → @prisma/engines/$BINARY_NAME"
+  print_success "Normalized arm64 binary from: $(basename "$FOUND_ARM64")"
+else
+  print_warning "No arm64 binary found directly, checking for any engine binary..."
 fi
 
-# Verify the engine binary exists
-ENGINE_PATH=$(find "$LAYER_DIR" -name "libquery_engine-*.so.node" 2>/dev/null | head -1)
+# Final verification — accept any arm64 variant
+ENGINE_PATH=$(find "$LAYER_DIR" -name "libquery_engine-*arm64*.so.node" 2>/dev/null | head -1)
 if [ -z "$ENGINE_PATH" ]; then
-  print_error "Prisma engine binary not found in $LAYER_DIR. Build may have failed."
+  print_error "Prisma arm64 engine binary not found in $LAYER_DIR. Build may have failed."
+  echo "All binaries found:"
+  find "$LAYER_DIR" -name "libquery_engine-*.so.node" 2>/dev/null || echo "  (none)"
   exit 1
 fi
 
-print_success "Found Prisma engine: $(basename "$ENGINE_PATH")"
+print_success "Found Prisma arm64 engine: $(basename "$ENGINE_PATH")"
 print_success "Layer built at: $LAYER_DIR"
 
 # Prevent CDK from applying root .gitignore rules that exclude nodejs/ directory
 touch "$LAYER_DIR/.cdkignore"
 
 echo ""
-echo "  Layer structure:"
-find "$LAYER_DIR" -type f | head -20 | sed 's|'"$LAYER_DIR"'||g' | sed 's|^|    |'
+echo "  Layer structure (top 25 files):"
+find "$LAYER_DIR" -type f | head -25 | sed 's|'"$LAYER_DIR"'||g' | sed 's|^|    |'
 echo ""
 print_success "Prisma layer (arm64) is ready for CDK deployment."

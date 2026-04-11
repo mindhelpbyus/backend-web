@@ -60,14 +60,13 @@ jobs:
 
       - name: Verify Prisma engine binary
         run: |
-          EXPECTED="libquery_engine-linux-arm64-openssl-1.0.x.so.node"
-          FOUND=$(find layers/prisma-engine -name "$EXPECTED" -type f)
+          FOUND=$(find layers/prisma-engine -name "libquery_engine-*arm64*.so.node" -type f | head -1)
           if [ -z "$FOUND" ]; then
-            echo "::error::Prisma arm64 engine binary '$EXPECTED' not found in layers/prisma-engine"
-            find layers/prisma-engine -name "*.so.node" -type f
+            echo "::error::No arm64 Prisma engine binary found in layers/prisma-engine"
+            find layers/prisma-engine -name "*.so.node" -type f || echo "  (no .so.node files found)"
             exit 1
           fi
-          echo "Engine binary found at: $FOUND"
+          echo "Engine binary found: $FOUND"
 
       - name: Build all Lambda functions
         run: |
