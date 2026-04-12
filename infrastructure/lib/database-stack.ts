@@ -2,6 +2,11 @@ import * as cdk from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as rds from 'aws-cdk-lib/aws-rds';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as events from 'aws-cdk-lib/aws-events';
+import * as targets from 'aws-cdk-lib/aws-events-targets';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as logs from 'aws-cdk-lib/aws-logs';
 
 import { Construct } from 'constructs';
 import { EnvironmentConfig } from '../config/environment';
@@ -204,6 +209,131 @@ export class DatabaseStack extends cdk.Stack {
       new cdk.CfnOutput(this, 'RdsProxyEndpoint', {
         value: this.rdsProxy.endpoint,
         exportName: `${environment}-rds-proxy-endpoint`,
+      });
+    }
+
+    // -------------------------------------------------------
+    // Dev RDS Auto-Stop/Start Schedule (Phase 2.5)
+    // Stop at 12:00 AM PST = 07:00 UTC daily
+    // Start at  9:00 AM PST = 16:00 UTC daily
+    // Saves ~70% of RDS compute (~$8/mo on t3.micro)
+    // Note: AWS RDS auto-restarts a stopped instance after 7 days max;
+    //       the start rule fires before that threshold.
+    // -------------------------------------------------------
+    if (environment === 'dev') {
+      // Shared IAM role for both scheduler Lambdas
+      const rdsScheduleRole = new iam.Role(this, 'RdsScheduleRole', {
+        roleName: `telehealth-dev-rds-schedule-role`,
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        managedPolicies: [
+          iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole'),
+        ],
+      });
+      rdsScheduleRole.addToPolicy(new iam.PolicyStatement({
+        actions: ['rds:StopDBInstance', 'rds:StartDBInstance', 'rds:DescribeDBInstances'],
+        resources: [this.rdsInstance.instanceArn],
+      }));
+
+      // ── Stop Lambda ───────────────────────────────────────
+      const rdsStopFn = new lambda.Function(this, 'RdsStopFunction', {
+        functionName: `telehealth-dev-rds-stop`,
+        runtime: lambda.Runtime.NODEJS_20_X,
+        handler: 'index.handler',
+        role: rdsScheduleRole,
+        timeout: cdk.Duration.seconds(30),
+        logGroup: new logs.LogGroup(this, 'RdsStopLogGroup', {
+          logGroupName: `/aws/lambda/telehealth-dev-rds-stop`,
+          retention: logs.RetentionDays.THREE_DAYS,
+          removalPolicy: cdk.RemovalPolicy.DESTROY,
+        }),
+        environment: {
+          DB_INSTANCE_ID: this.rdsInstance.instanceIdentifier,
+        },
+        code: lambda.Code.fromInline(`
+const { RDSClient, StopDBInstanceCommand } = require('@aws-sdk/client-rds');
+const client = new RDSClient({});
+exports.handler = async () => {
+  const id = process.env.DB_INSTANCE_ID;
+  console.log('Stopping dev RDS:', id);
+  try {
+    await client.send(new StopDBInstanceCommand({ DBInstanceIdentifier: id }));
+    console.log('Stop command sent successfully');
+  } catch (e) {
+    if (e.name === 'InvalidDBInstanceState') {
+      console.log('Already stopped or stopping — skipping:', e.message);
+    } else { throw e; }
+  }
+};
+        `),
+      });
+
+      // ── Start Lambda ──────────────────────────────────────
+      const rdsStartFn = new lambda.Function(this, 'RdsStartFunction', {
+        functionName: `telehealth-dev-rds-start`,
+        runtime: lambda.Runtime.NODEJS_20_X,
+        handler: 'index.handler',
+        role: rdsScheduleRole,
+        timeout: cdk.Duration.seconds(30),
+        logGroup: new logs.LogGroup(this, 'RdsStartLogGroup', {
+          logGroupName: `/aws/lambda/telehealth-dev-rds-start`,
+          retention: logs.RetentionDays.THREE_DAYS,
+          removalPolicy: cdk.RemovalPolicy.DESTROY,
+        }),
+        environment: {
+          DB_INSTANCE_ID: this.rdsInstance.instanceIdentifier,
+        },
+        code: lambda.Code.fromInline(`
+const { RDSClient, StartDBInstanceCommand } = require('@aws-sdk/client-rds');
+const client = new RDSClient({});
+exports.handler = async () => {
+  const id = process.env.DB_INSTANCE_ID;
+  console.log('Starting dev RDS:', id);
+  try {
+    await client.send(new StartDBInstanceCommand({ DBInstanceIdentifier: id }));
+    console.log('Start command sent successfully');
+  } catch (e) {
+    if (e.name === 'InvalidDBInstanceState') {
+      console.log('Already running or starting — skipping:', e.message);
+    } else { throw e; }
+  }
+};
+        `),
+      });
+
+      // ── EventBridge Rules ─────────────────────────────────
+      // All times UTC. PST = UTC-7 (PDT). Adjust for DST by reviewing seasonally.
+      //   12:00 AM PST = 07:00 UTC  →  STOP
+      //    9:00 AM PST = 16:00 UTC  →  START
+
+      new events.Rule(this, 'RdsStopRule', {
+        ruleName: `telehealth-dev-rds-stop`,
+        description: 'Stop dev RDS at 12:00 AM PST (07:00 UTC) every day',
+        schedule: events.Schedule.cron({
+          minute: '0',
+          hour: '7',    // 07:00 UTC = 12:00 AM PST
+          day: '*',
+          month: '*',
+          year: '*',
+        }),
+        targets: [new targets.LambdaFunction(rdsStopFn, { retryAttempts: 2 })],
+      });
+
+      new events.Rule(this, 'RdsStartRule', {
+        ruleName: `telehealth-dev-rds-start`,
+        description: 'Start dev RDS at 9:00 AM PST (16:00 UTC) every day',
+        schedule: events.Schedule.cron({
+          minute: '0',
+          hour: '16',   // 16:00 UTC = 9:00 AM PST
+          day: '*',
+          month: '*',
+          year: '*',
+        }),
+        targets: [new targets.LambdaFunction(rdsStartFn, { retryAttempts: 2 })],
+      });
+
+      new cdk.CfnOutput(this, 'RdsScheduleInfo', {
+        value: 'Stop: 12:00 AM PST (07:00 UTC) | Start: 9:00 AM PST (16:00 UTC) | Daily',
+        description: 'Dev RDS auto-stop/start schedule',
       });
     }
   }
