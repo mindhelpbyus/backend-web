@@ -16,7 +16,8 @@ export class DatabaseStack extends cdk.Stack {
   // RDS PostgreSQL
   public readonly vpc: ec2.Vpc;
   public readonly rdsInstance: rds.DatabaseInstance;
-  public readonly rdsProxy: rds.DatabaseProxy;
+  // RDS Proxy — prod only (Phase 2.1: removed from dev/staging, saves ~$22/mo per env)
+  public readonly rdsProxy?: rds.DatabaseProxy;
   public readonly dbCredentials: secretsmanager.Secret;
   public readonly lambdaSecurityGroup: ec2.SecurityGroup;
 
@@ -159,17 +160,24 @@ export class DatabaseStack extends cdk.Stack {
     });
 
     // -------------------------------------------------------
-    // RDS Proxy (connection pooling for Lambda)
+    // RDS Proxy (connection pooling) — prod ONLY
+    // Phase 2.1: Removed from dev and staging.
+    //   - Proxy cost: ~$22/mo fixed per environment
+    //   - Dev/staging Lambda concurrency is low enough that direct RDS
+    //     connections are safe with connection_limit=1 on the Prisma URL.
+    //   - Prod keeps the proxy for burst concurrency protection.
     // -------------------------------------------------------
-    this.rdsProxy = new rds.DatabaseProxy(this, 'TelehealthProxy', {
-      proxyTarget: rds.ProxyTarget.fromInstance(this.rdsInstance),
-      secrets: [this.dbCredentials],
-      vpc: this.vpc,
-      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
-      securityGroups: [rdsSecurityGroup],
-      requireTLS: false,
-      dbProxyName: `telehealth-proxy-${environment}`,
-    });
+    if (environment === 'prod') {
+      this.rdsProxy = new rds.DatabaseProxy(this, 'TelehealthProxy', {
+        proxyTarget: rds.ProxyTarget.fromInstance(this.rdsInstance),
+        secrets: [this.dbCredentials],
+        vpc: this.vpc,
+        vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
+        securityGroups: [rdsSecurityGroup],
+        requireTLS: false,
+        dbProxyName: `telehealth-proxy-${environment}`,
+      });
+    }
 
 
 
@@ -186,15 +194,17 @@ export class DatabaseStack extends cdk.Stack {
       exportName: `${environment}-rds-endpoint`,
     });
 
-    new cdk.CfnOutput(this, 'RdsProxyEndpoint', {
-      value: this.rdsProxy.endpoint,
-      exportName: `${environment}-rds-proxy-endpoint`,
-    });
-
     new cdk.CfnOutput(this, 'DBSecretArn', {
       value: this.dbCredentials.secretArn,
       exportName: `${environment}-db-secret-arn`,
     });
 
+    // Proxy endpoint output — only when proxy exists (prod only)
+    if (this.rdsProxy) {
+      new cdk.CfnOutput(this, 'RdsProxyEndpoint', {
+        value: this.rdsProxy.endpoint,
+        exportName: `${environment}-rds-proxy-endpoint`,
+      });
+    }
   }
 }

@@ -188,7 +188,18 @@ export class ApiStack extends cdk.Stack {
     // This avoids unsafeUnwrap() which embeds a broken CFn token at synth time.
     const dbPassword = `{{resolve:secretsmanager:${databaseStack.dbCredentials.secretArn}:SecretString:password}}`;
     const dbHost = databaseStack.rdsInstance.dbInstanceEndpointAddress;
-    const databaseUrl = `postgresql://postgres:${dbPassword}@${dbHost}:5432/telehealth_db?sslmode=require`;
+
+    // Phase 2.1: dev/staging go direct to RDS (no proxy).
+    // connection_limit=1  → each Lambda instance holds at most 1 DB connection.
+    //                        Safe up to ~150 concurrent Lambdas on t3.small.
+    // pool_timeout=10     → fail fast if no connection available within 10s
+    //                        (avoids Lambda timeouts stacking behind a slow connection).
+    // Prod connects to RDS Proxy which manages its own pool — no limits needed.
+    const connectionParams = environment !== 'prod'
+      ? '?sslmode=require&connection_limit=1&pool_timeout=10'
+      : '?sslmode=require';
+    const databaseUrl = `postgresql://postgres:${dbPassword}@${dbHost}:5432/telehealth_db${connectionParams}`;
+
 
     const commonEnvironment: Record<string, string> = {
       NODE_ENV: config.nodeEnv,

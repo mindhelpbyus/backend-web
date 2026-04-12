@@ -624,7 +624,7 @@ GET /chat/conversations/healthcheck → 200/404
 - [x] 1.6 Disable Cognito Advanced Security Mode in staging (prod-only enforcement, ~$10/mo saved)
 
 ### Phase 2 (This sprint)
-- [ ] 2.1 Remove RDS Proxy from dev and staging (~$44/mo)
+- [x] 2.1 Remove RDS Proxy from dev and staging — prod keeps proxy; direct RDS with connection_limit=1 (~$44/mo saved)
 - [x] 2.2 Add S3 + DynamoDB Gateway VPC Endpoints (free — eliminates NAT data charges)
 - [ ] 2.3 Consolidate KMS keys in community stack
 - [ ] 2.4 Switch prod DynamoDB tables to provisioned + auto-scaling (wait for 2 weeks of traffic metrics)
