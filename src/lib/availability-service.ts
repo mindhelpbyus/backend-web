@@ -345,7 +345,12 @@ export class AvailabilityService {
       const appointments = await this.prisma.appointment.findMany({
         where: {
           therapistId: userId,
+          startTime: {
+            gte: new Date(date.setHours(0, 0, 0, 0)),
+            lt: new Date(date.setHours(23, 59, 59, 999)),
+          },
           status: { in: ['scheduled', 'confirmed'] },
+        },
       });
 
       const availableSlots = slots.filter((slot) => {
