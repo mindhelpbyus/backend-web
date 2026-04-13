@@ -12,6 +12,8 @@ import { Construct } from 'constructs';
 import { EnvironmentConfig } from '../config/environment';
 
 
+import { FckNatInstanceProvider } from 'cdk-fck-nat';
+
 export interface DatabaseStackProps extends cdk.StackProps {
   environment: string;
   config: EnvironmentConfig;
@@ -43,13 +45,8 @@ export class DatabaseStack extends cdk.Stack {
     // Staging and prod keep managed NAT Gateway for reliability and bandwidth.
     // -------------------------------------------------------
     const natProvider = environment === 'dev'
-      ? ec2.NatProvider.instance({
+      ? new FckNatInstanceProvider({
           instanceType: new ec2.InstanceType('t3.nano'),
-          // Use the correct AWS-maintained NAT instance AMI which has iptables pre-configured
-          machineImage: ec2.MachineImage.lookup({
-            name: 'amzn-ami-vpc-nat-*',
-            owners: ['amazon'],
-          }),
         })
       : ec2.NatProvider.gateway();
 
