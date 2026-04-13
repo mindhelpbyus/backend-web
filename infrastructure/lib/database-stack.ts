@@ -11,9 +11,6 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
 import { EnvironmentConfig } from '../config/environment';
 
-
-import { FckNatInstanceProvider } from 'cdk-fck-nat';
-
 export interface DatabaseStackProps extends cdk.StackProps {
   environment: string;
   config: EnvironmentConfig;
@@ -45,8 +42,13 @@ export class DatabaseStack extends cdk.Stack {
     // Staging and prod keep managed NAT Gateway for reliability and bandwidth.
     // -------------------------------------------------------
     const natProvider = environment === 'dev'
-      ? new FckNatInstanceProvider({
+      ? ec2.NatProvider.instance({
           instanceType: new ec2.InstanceType('t3.nano'),
+          // Lookup the publicly verified fck-nat AMI (ensure strictly x86_64 for t3.nano)
+          machineImage: ec2.MachineImage.lookup({
+            name: 'fck-nat-al2023-*-x86_64-ebs',
+            owners: ['568608671756'],
+          }),
         })
       : ec2.NatProvider.gateway();
 
