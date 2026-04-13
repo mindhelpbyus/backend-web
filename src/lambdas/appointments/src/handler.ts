@@ -416,8 +416,20 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
             }
           })
         };
-      } catch (error) {
+      } catch (error: any) {
         console.error('Razorpay order creation failed:', error);
+        
+        let errorMessage = error instanceof Error ? error.message : String(error);
+        
+        // Handle known axios/Razorpay SDK internal bug where it accesses undefined error.response
+        if (errorMessage.includes("undefined (reading 'status')") || errorMessage.includes("Cannot read property 'status'")) {
+          errorMessage = "Failed to communicate with Razorpay API. Please check internet connectivity (NAT) or credentials.";
+        } else if (error?.error?.description) {
+          errorMessage = error.error.description;
+        } else if (error?.statusCode) {
+          errorMessage = `Razorpay API Error (${error.statusCode}): ${JSON.stringify(error.error)}`;
+        }
+
         return {
           statusCode: 500,
           headers: {
@@ -427,7 +439,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           body: JSON.stringify({
             success: false,
             error: 'Failed to create Razorpay order',
-            message: error instanceof Error ? error.message : String(error)
+            message: errorMessage
           })
         };
       }

@@ -45,8 +45,11 @@ export class DatabaseStack extends cdk.Stack {
     const natProvider = environment === 'dev'
       ? ec2.NatProvider.instance({
           instanceType: new ec2.InstanceType('t3.nano'),
-          // Use the default Amazon Linux 2 NAT AMI (AWS-maintained, auto-configured)
-          machineImage: ec2.MachineImage.latestAmazonLinux2(),
+          // Use the correct AWS-maintained NAT instance AMI which has iptables pre-configured
+          machineImage: ec2.MachineImage.lookup({
+            name: 'amzn-ami-vpc-nat-*',
+            owners: ['amazon'],
+          }),
         })
       : ec2.NatProvider.gateway();
 
