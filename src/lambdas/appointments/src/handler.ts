@@ -308,7 +308,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       const conflict = await prisma.appointment.findFirst({
         where: {
           therapistId: therapistInternalId,
-          status: 'confirmed',
+          status: { in: ['scheduled', 'confirmed'] },
           startTime: { lt: checkEnd },
           endTime: { gt: checkStart },
         }

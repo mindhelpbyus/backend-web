@@ -281,10 +281,9 @@ export class AppointmentService {
 
     const checkEnd = new Date(endTime);
     checkEnd.setMinutes(checkEnd.getMinutes() + 60);
-
     const where: any = {
       therapistId,
-      status: 'confirmed',
+      status: { in: ['scheduled', 'confirmed'] },
       OR: [
         {
           startTime: { lt: checkEnd },
@@ -323,7 +322,7 @@ export class AppointmentService {
       where: {
         therapistId,
         startTime: { gte: dayStart, lte: dayEnd },
-        status: 'confirmed',
+        status: { in: ['scheduled', 'confirmed'] },
       },
       orderBy: { startTime: 'asc' },
       select: { startTime: true, endTime: true },
