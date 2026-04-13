@@ -438,6 +438,22 @@ export class AvailabilityService {
       const availability: any = {};
       const currentDate = new Date(startDate);
 
+      const rangeStart = new Date(startDate);
+      rangeStart.setHours(0, 0, 0, 0);
+      const rangeEnd = new Date(endDate);
+      rangeEnd.setHours(23, 59, 59, 999);
+
+      const appointments = await this.prisma.appointment.findMany({
+        where: {
+          therapistId: userId,
+          startTime: {
+            gte: rangeStart,
+            lt: rangeEnd,
+          },
+          status: 'confirmed',
+        },
+      });
+
       while (currentDate <= endDate) {
         const dayName = this.getDayName(currentDate);
         const weeklySchedule = (profile.weeklySchedule as any) || {};
@@ -445,10 +461,27 @@ export class AvailabilityService {
 
         if (daySchedule) {
           const dateKey = currentDate.toISOString().split('T')[0];
+          const rawSlots = this.generateTimeSlots(currentDate, daySchedule, slotDurationMinutes);
+
+          const filteredSlots = rawSlots.filter((slot) => {
+            const slotStart = new Date(slot.startTime);
+            const slotEnd = new Date(slot.endTime);
+
+            return !appointments.some((apt) => {
+              const blockedStart = new Date(apt.startTime);
+              blockedStart.setMinutes(blockedStart.getMinutes() - 60);
+
+              const blockedEnd = new Date(apt.endTime);
+              blockedEnd.setMinutes(blockedEnd.getMinutes() + 30);
+
+              return slotStart < blockedEnd && slotEnd > blockedStart;
+            });
+          });
+
           availability[dateKey] = {
             dayName,
             schedule: daySchedule,
-            slots: this.generateTimeSlots(currentDate, daySchedule, slotDurationMinutes),
+            slots: filteredSlots,
           };
         }
 
