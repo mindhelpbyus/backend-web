@@ -276,13 +276,19 @@ export class AppointmentService {
     endTime: Date,
     excludeAppointmentId?: number
   ): Promise<boolean> {
+    const checkStart = new Date(startTime);
+    checkStart.setMinutes(checkStart.getMinutes() - 30);
+
+    const checkEnd = new Date(endTime);
+    checkEnd.setMinutes(checkEnd.getMinutes() + 60);
+
     const where: any = {
       therapistId,
-      status: { not: 'cancelled' },
+      status: 'confirmed',
       OR: [
         {
-          startTime: { lt: endTime },
-          endTime: { gt: startTime },
+          startTime: { lt: checkEnd },
+          endTime: { gt: checkStart },
         },
       ],
     };
@@ -317,7 +323,7 @@ export class AppointmentService {
       where: {
         therapistId,
         startTime: { gte: dayStart, lte: dayEnd },
-        status: { not: 'cancelled' },
+        status: 'confirmed',
       },
       orderBy: { startTime: 'asc' },
       select: { startTime: true, endTime: true },
@@ -340,8 +346,15 @@ export class AppointmentService {
 
       // Check if slot conflicts with any appointment
       const hasConflict = appointments.some(
-        (apt) =>
-          currentSlotStart < apt.endTime && currentSlotEnd > apt.startTime
+        (apt) => {
+          const blockedStart = new Date(apt.startTime);
+          blockedStart.setMinutes(blockedStart.getMinutes() - 60);
+
+          const blockedEnd = new Date(apt.endTime);
+          blockedEnd.setMinutes(blockedEnd.getMinutes() + 30);
+
+          return currentSlotStart < blockedEnd && currentSlotEnd > blockedStart;
+        }
       );
 
       if (!hasConflict) {

@@ -349,9 +349,7 @@ export class AvailabilityService {
             gte: new Date(date.setHours(0, 0, 0, 0)),
             lt: new Date(date.setHours(23, 59, 59, 999)),
           },
-          status: {
-            in: ['scheduled', 'confirmed'],
-          },
+          status: 'confirmed',
         },
       });
 
@@ -360,9 +358,13 @@ export class AvailabilityService {
         const slotEnd = new Date(slot.endTime);
 
         return !appointments.some((apt) => {
-          const aptStart = new Date(apt.startTime);
-          const aptEnd = new Date(apt.endTime);
-          return slotStart < aptEnd && slotEnd > aptStart;
+          const blockedStart = new Date(apt.startTime);
+          blockedStart.setMinutes(blockedStart.getMinutes() - 60);
+
+          const blockedEnd = new Date(apt.endTime);
+          blockedEnd.setMinutes(blockedEnd.getMinutes() + 30);
+
+          return slotStart < blockedEnd && slotEnd > blockedStart;
         });
       });
 
@@ -384,18 +386,22 @@ export class AvailabilityService {
    */
   async isTimeSlotAvailable(userId: number, startTime: Date, endTime: Date): Promise<boolean> {
     try {
+      const checkStart = new Date(startTime);
+      checkStart.setMinutes(checkStart.getMinutes() - 30);
+
+      const checkEnd = new Date(endTime);
+      checkEnd.setMinutes(checkEnd.getMinutes() + 60);
+
       const conflict = await this.prisma.appointment.findFirst({
         where: {
           therapistId: userId,
           startTime: {
-            lt: endTime,
+            lt: checkEnd,
           },
           endTime: {
-            gt: startTime,
+            gt: checkStart,
           },
-          status: {
-            in: ['scheduled', 'confirmed'],
-          },
+          status: 'confirmed',
         },
       });
 
